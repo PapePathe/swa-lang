@@ -24,7 +24,7 @@ if [[ "$1" == "test" ]]; then
  ./compiler_tests
 elif [[ "$1" == "swa" ]]; then
  cmake --build . --target swa
-./swa run
-./swa build
-./swa test
+./swa run ../examples/hello.swa
+./swa build ../examples/hello.swa
+./swa test ../examples/hello.swa
 fi

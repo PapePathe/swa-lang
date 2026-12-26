@@ -12,9 +12,12 @@
 class SwaCompiler {
 public:
   SwaCompiler() {}
-  void Build(const std::string &_source);
-  void Run(const std::string &_source);
-  int Test(const std::string &_source);
+  int Build(const std::string &_source,
+            const std::string &sourceName = "swa_source");
+  int Run(const std::string &_source,
+          const std::string &sourceName = "swa_source");
+  int Test(const std::string &_source,
+           const std::string &sourceName = "swa_source");
 };
 
 void link(const std::string &objectFile, const std::string &executableName);

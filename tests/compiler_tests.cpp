@@ -1,11 +1,16 @@
 #include <unistd.h>
 
+#include <cli.h>
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
+#include <cstdlib>
 #include <fcntl.h>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <stdexcept>
 #include <string>
+#include <sys/wait.h>
 
 class JITOutputTest : public ::testing::Test {
 protected:
@@ -2506,4 +2511,135 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
   std::string expected_diagnostic =
       "0 0 0.000000 0.0000000 0 0.000000 0.000000";
   assertSwaOutput(input, expected_diagnostic);
+}
+
+class CliTest : public ::testing::Test {
+protected:
+  std::filesystem::path dir;
+  std::filesystem::path previousDir;
+
+  void SetUp() override {
+    dir = std::filesystem::temp_directory_path() / "swa_cli_test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "examples");
+    previousDir = std::filesystem::current_path();
+  }
+
+  void TearDown() override {
+    std::filesystem::current_path(previousDir);
+    std::filesystem::remove_all(dir);
+  }
+
+  std::string writeSource(const std::string &name, const std::string &code) {
+    auto path = dir / "examples" / name;
+    std::ofstream(path) << code;
+    return path.string();
+  }
+
+  int run(const std::vector<std::string> &args, std::string &out,
+          std::string &err) {
+    testing::internal::CaptureStdout();
+    testing::internal::CaptureStderr();
+    int status = runCli(args);
+    out = testing::internal::GetCapturedStdout();
+    err = testing::internal::GetCapturedStderr();
+    return status;
+  }
+};
+
+TEST_F(CliTest, Run_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 3);
+  EXPECT_EQ(out, "hello");
+}
+
+TEST_F(CliTest, Run_File_With_Relative_Path) {
+  writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "examples/hello.swa"}, out, err), 0);
+  EXPECT_EQ(out, "hello");
+}
+
+TEST_F(CliTest, Test_File) {
+  auto path = writeSource("tests.swa", R"(
+    dialect:english;
+    test "fails" {
+      assert_equal 1, 2;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 1);
+  EXPECT_EQ(out, "[RUN] swa_test_fails\n  -> \x1B[31m[FAIL]\x1B[0m "
+                 "Expected 2, but got 1\n");
+}
+
+TEST_F(CliTest, Build_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./output > /dev/null")), 3);
+}
+
+TEST_F(CliTest, Diagnostic_Shows_File_Path) {
+  auto path = writeSource("bad.swa", R"(
+    dialect:english;
+    start() int {
+      let x int := "no";
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("  --> " + path + ":4:20\n"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Missing_File) {
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot read missing.swa\n");
+}
+
+TEST_F(CliTest, Directory_Instead_Of_File) {
+  std::string out, err;
+  EXPECT_EQ(run({"run", dir.string()}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot read " + dir.string() + "\n");
+}
+
+TEST_F(CliTest, Missing_File_Argument) {
+  std::string out, err;
+  EXPECT_EQ(run({"run"}, out, err), 1);
+  EXPECT_EQ(err, "Usage: swa <run|build|test> <file> [--release]\n");
+}
+
+TEST_F(CliTest, Unknown_Command) {
+  std::string out, err;
+  EXPECT_EQ(run({"frob", "x.swa"}, out, err), 1);
+  EXPECT_EQ(err, "Unknown subcommand: frob\n"
+                 "Usage: swa <run|build|test> <file> [--release]\n");
 }
