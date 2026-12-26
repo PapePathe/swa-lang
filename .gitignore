@@ -40,4 +40,9 @@ googletest-build/
 llvm-install/
 *.profraw
 *.profdata
-typecheck_debug.log
+
+# --- Compiler Output ---
+*_debug.log
+
+# --- clangd ---
+.cache/
