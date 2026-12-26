@@ -32,8 +32,6 @@ inline std::string tokenTypeToString(TokenType type) {
     return "BOOL";
   case TokenType::BYTE:
     return "BYTE";
-  case TokenType::VOID:
-    return "VOID";
   case TokenType::STRUCT:
     return "STRUCT";
   case TokenType::PRINT_F:
