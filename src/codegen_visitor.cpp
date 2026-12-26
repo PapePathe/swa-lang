@@ -85,6 +85,10 @@ CodeGenVisitor::buildFormatStringAndArgs(
       val = driver->Builder.CreateSelect(val, trueStr, falseStr, "bool_to_str");
     }
 
+    if (val->getType()->isFloatTy()) {
+      val = driver->Builder.CreateFPExt(val, driver->Builder.getDoubleTy());
+    }
+
     if (i < size - 1) {
       formatStr += " ";
     }
@@ -150,7 +154,9 @@ CodeGenVisitor::evaluate_bin_expr(Expr *left, Expr *right) {
 
 void CodeGenVisitor::Visit(AddExpr *expr) {
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
-  auto res = driver->Builder.CreateAdd(l, r);
+  auto res = l->getType()->isFloatingPointTy()
+                 ? driver->Builder.CreateFAdd(l, r)
+                 : driver->Builder.CreateAdd(l, r);
 
   setLastValue(res);
 }
@@ -263,8 +269,10 @@ void CodeGenVisitor::Visit(DeclarationExpr *expr) {
 
 void CodeGenVisitor::Visit(DivExpr *expr) {
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
+  auto res = l->getType()->isFloatingPointTy()
+                 ? driver->Builder.CreateFDiv(l, r)
+                 : driver->Builder.CreateSDiv(l, r);
 
-  auto res = driver->Builder.CreateSDiv(l, r);
   setLastValue(res);
 }
 
@@ -395,8 +403,10 @@ void CodeGenVisitor::Visit(MainExpr *expr) {
 
 void CodeGenVisitor::Visit(MulExpr *expr) {
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
+  auto res = l->getType()->isFloatingPointTy()
+                 ? driver->Builder.CreateFMul(l, r)
+                 : driver->Builder.CreateMul(l, r);
 
-  auto res = driver->Builder.CreateMul(l, r);
   setLastValue(res);
 }
 
@@ -514,14 +524,18 @@ void CodeGenVisitor::Visit(StructDefExpr *expr) {
 }
 void CodeGenVisitor::Visit(SubExpr *expr) {
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
+  auto res = l->getType()->isFloatingPointTy()
+                 ? driver->Builder.CreateFSub(l, r)
+                 : driver->Builder.CreateSub(l, r);
 
-  auto res = driver->Builder.CreateSub(l, r);
   setLastValue(res);
 }
 
 void CodeGenVisitor::Visit(UnaryMinusExpr *expr) {
   auto val = loadIfAddress(evaluate(expr->Right.get()));
-  auto res = driver->Builder.CreateNeg(val);
+  auto res = val->getType()->isFloatingPointTy()
+                 ? driver->Builder.CreateFNeg(val)
+                 : driver->Builder.CreateNeg(val);
 
   setLastValue(res);
 }
