@@ -13,7 +13,8 @@ class SwaCompiler {
 public:
   SwaCompiler() {}
   int Build(const std::string &_source,
-            const std::string &sourceName = "swa_source");
+            const std::string &sourceName = "swa_source",
+            const std::string &outputPath = "output");
   int Run(const std::string &_source,
           const std::string &sourceName = "swa_source");
   int Test(const std::string &_source,
@@ -23,5 +24,5 @@ public:
 void link(const std::string &objectFile, const std::string &executableName);
 void verifyModule(llvm::Module *module);
 void dumpModuleToFile(llvm::Module *module, const std::string &filename);
-void emitObjectFile(llvm::Module *TheModule,
-                    llvm::TargetMachine *TargetMachine);
+void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
+                    const std::string &objectFile);

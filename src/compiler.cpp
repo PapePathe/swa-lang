@@ -16,6 +16,7 @@
 #include <llvm/Passes/StandardInstrumentations.h>
 #include <llvm/Support/CodeGen.h>
 #include <llvm/Support/FileSystem.h>
+#include <llvm/Support/Program.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Target/TargetMachine.h>
@@ -90,7 +91,8 @@ int SwaCompiler::Run(const std::string &_source,
 }
 
 int SwaCompiler::Build(const std::string &_source,
-                       const std::string &sourceName) {
+                       const std::string &sourceName,
+                       const std::string &outputPath) {
   SourceManager sm(_source, sourceName);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
@@ -109,8 +111,20 @@ int SwaCompiler::Build(const std::string &_source,
     verifyModule(driver->Module.get());
 
     auto targetMachine = createHostTargetMachine();
-    emitObjectFile(driver->Module.get(), targetMachine.get());
-    link("output.o", "output");
+    llvm::SmallString<128> objectFile;
+    if (auto ec = llvm::sys::fs::createTemporaryFile("swa", "o", objectFile)) {
+      throw std::runtime_error("cannot create a temporary object file: " +
+                               ec.message());
+    }
+    try {
+      emitObjectFile(driver->Module.get(), targetMachine.get(),
+                     objectFile.str().str());
+      link(objectFile.str().str(), outputPath);
+    } catch (...) {
+      llvm::sys::fs::remove(objectFile);
+      throw;
+    }
+    llvm::sys::fs::remove(objectFile);
     return 0;
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
@@ -175,18 +189,17 @@ void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
   fileStream.flush();
 }
 
-void emitObjectFile(llvm::Module *TheModule,
-                    llvm::TargetMachine *TargetMachine) {
+void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
+                    const std::string &objectFile) {
   auto TargetTriple = llvm::sys::getDefaultTargetTriple();
   TheModule->setTargetTriple(llvm::Triple(TargetTriple));
   TheModule->setDataLayout(TargetMachine->createDataLayout());
 
   std::error_code EC;
-  llvm::raw_fd_ostream dest("output.o", EC, llvm::sys::fs::OF_None);
+  llvm::raw_fd_ostream dest(objectFile, EC, llvm::sys::fs::OF_None);
 
   if (EC) {
-    llvm::errs() << "Could not open file: " << EC.message();
-    return;
+    throw std::runtime_error("cannot open " + objectFile + ": " + EC.message());
   }
 
   llvm::LoopAnalysisManager LAM;
@@ -210,8 +223,7 @@ void emitObjectFile(llvm::Module *TheModule,
   llvm::legacy::PassManager CodeGenPass;
   if (TargetMachine->addPassesToEmitFile(CodeGenPass, dest, nullptr,
                                          llvm::CodeGenFileType::ObjectFile)) {
-    llvm::errs() << "TargetMachine can't emit a file of this type";
-    return;
+    throw std::runtime_error("the target cannot emit an object file");
   }
 
   CodeGenPass.run(*TheModule);
@@ -219,10 +231,14 @@ void emitObjectFile(llvm::Module *TheModule,
 }
 
 void link(const std::string &objectFile, const std::string &executableName) {
-  std::string command = "clang " + objectFile + " -o " + executableName;
+  auto clang = llvm::sys::findProgramByName("clang");
+  if (!clang) {
+    throw std::runtime_error("cannot find clang to link with");
+  }
 
   std::cout << "Linking executable: " << executableName << "..." << std::endl;
-  int result = std::system(command.c_str());
+  llvm::StringRef args[] = {*clang, objectFile, "-o", executableName};
+  int result = llvm::sys::ExecuteAndWait(*clang, args);
 
   if (result != 0) {
     throw std::runtime_error("Linking failed with exit code " +

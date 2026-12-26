@@ -1,7 +1,6 @@
 #include <cli.h>
 #include <compiler/compiler.h>
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -9,7 +8,9 @@
 
 namespace {
 
-const char *USAGE = "Usage: swa <run|build|test> <file> [--release]\n";
+const char *USAGE = "Usage: swa run <file>\n"
+                    "       swa test <file>\n"
+                    "       swa build <file> [-o <output>] [--release]\n";
 
 bool readFile(const std::string &path, std::string &contents) {
   if (!std::filesystem::is_regular_file(path)) {
@@ -48,6 +49,23 @@ int runCli(const std::vector<std::string> &args) {
     return 1;
   }
 
+  bool release = false;
+  std::string output = std::filesystem::path(path).stem().string();
+  for (size_t i = 2; i < args.size(); ++i) {
+    if (command == "build" && args[i] == "--release") {
+      release = true;
+    } else if (command == "build" && args[i] == "-o") {
+      if (i + 1 == args.size()) {
+        std::cerr << "error: -o needs an output path\n";
+        return 1;
+      }
+      output = args[++i];
+    } else {
+      std::cerr << "Unknown option: " << args[i] << "\n" << USAGE;
+      return 1;
+    }
+  }
+
   SwaCompiler swa;
   try {
     if (command == "run") {
@@ -57,11 +75,16 @@ int runCli(const std::vector<std::string> &args) {
       return swa.Test(source, path);
     }
 
-    const bool release =
-        std::find(args.begin() + 2, args.end(), "--release") != args.end();
+    if (std::filesystem::weakly_canonical(output) ==
+        std::filesystem::weakly_canonical(path)) {
+      std::cerr << "error: the executable would overwrite " << path
+                << "; choose another name with -o\n";
+      return 1;
+    }
+
     std::cout << "Building in " << (release ? "release" : "debug")
               << " mode...\n";
-    return swa.Build(source, path);
+    return swa.Build(source, path, output);
   } catch (const std::exception &err) {
     std::cerr << "error: " << err.what() << "\n";
     return 1;
