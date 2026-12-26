@@ -141,6 +141,11 @@ llvm::Value *CodeGenVisitor::loadIfAddress(llvm::Value *value) {
     return driver->Builder.CreateLoad(gep->getResultElementType(), gep);
   }
 
+  if (auto *global = llvm::dyn_cast_or_null<llvm::GlobalVariable>(value);
+      global && !global->isConstant()) {
+    return driver->Builder.CreateLoad(global->getValueType(), global);
+  }
+
   return value;
 }
 
@@ -203,77 +208,230 @@ const size_t STACK_LIMIT_BYTES = 64 * 1024;
 
 void CodeGenVisitor::Visit(DeclarationExpr *expr) {
   log("Visit DeclarationExpr");
-  auto val = evaluate(expr->Value.get());
   auto typ = evaluate(expr->T.get());
 
-  if (!val) {
-    log("Visit DeclarationExpr value is not set");
+  if (driver->InsideFunction) {
+    declareLocal(expr, typ);
+  } else {
+    declareGlobal(expr, typ);
+  }
+}
 
-    if (typ && typ->isStructTy()) {
-      log("Visit DeclarationExpr type is a struct");
+void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
+  const size_t sizeInBytes = driver->GetTypeSize(type);
+  const bool onHeap = sizeInBytes > STACK_LIMIT_BYTES;
 
-      val = llvm::ConstantAggregateZero::get(typ);
-    } else if (typ->isPointerTy()) {
-      log("Visit DeclarationExpr type is a pointer");
+  auto *int64 = driver->Builder.getInt64Ty();
+  llvm::Value *storage = nullptr;
 
-      val = llvm::Constant::getNullValue(typ);
-    } else if (typ->isArrayTy()) {
-      log("Visit DeclarationExpr type is an array");
-
-      val = llvm::Constant::getNullValue(typ);
-    } else {
-      val = llvm::Constant::getNullValue(typ);
-    }
+  if (!onHeap) {
+    storage = driver->Builder.CreateAlloca(type, nullptr, "alloc-" + expr->Name);
+    initializeStorage(storage, type, sizeInBytes, expr->Value.get());
+  } else if (expr->Value) {
+    storage = driver->Builder.CreateMalloc(
+        int64, type, driver->Builder.getInt64(sizeInBytes), nullptr);
+    initializeStorage(storage, type, sizeInBytes, expr->Value.get());
+  } else {
+    auto calloc = driver->Module->getOrInsertFunction(
+        "calloc", llvm::FunctionType::get(driver->Builder.getPtrTy(),
+                                          {int64, int64}, false));
+    storage = driver->Builder.CreateCall(
+        calloc,
+        {driver->Builder.getInt64(1), driver->Builder.getInt64(sizeInBytes)});
   }
 
-  if (driver->InsideFunction) {
-    log("Visit DeclarationExpr local variable");
-    auto alloctype = typ;
+  driver->currentSymbols->define(expr->Name, storage, type);
+  if (onHeap) {
+    driver->currentSymbols->registerForCleanup(expr->Name, storage);
+  }
+  setLastValue(storage);
+}
 
-    size_t sizeInBytes = driver->GetTypeSize(alloctype);
-    if (sizeInBytes <= STACK_LIMIT_BYTES) {
-      log("Visit DeclarationExpr creating alloca");
-      auto alloc = driver->Builder.CreateAlloca(alloctype, nullptr,
-                                                "alloc-" + expr->Name);
-      log("Visit DeclarationExpr adding to symboltable");
-      driver->currentSymbols->define(expr->Name, alloc, alloctype);
-      log("Visit DeclarationExpr creating a store");
-      driver->Builder.CreateStore(val, alloc);
-      log("setting last value");
-      setLastValue(alloc);
-    } else {
-      log("Visit DeclarationExpr creating malloc");
-      llvm::Value *sizeVal =
-          llvm::ConstantInt::get(driver->Builder.getInt64Ty(), sizeInBytes);
-      auto alloc = driver->Builder.CreateMalloc(driver->Builder.getInt64Ty(),
-                                                typ, sizeVal, nullptr);
-      driver->currentSymbols->define(expr->Name, alloc, typ);
-      driver->currentSymbols->registerForCleanup(expr->Name, alloc);
-      llvm::Value *zero =
-          llvm::ConstantInt::get(llvm::Type::getInt8Ty(driver->Context), 0);
-      setLastValue(alloc);
-    }
-
+void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
+                                       size_t sizeInBytes, Expr *value) {
+  auto *literal = dynamic_cast<Array_Init_Expr *>(value);
+  auto *arrayType = llvm::dyn_cast<llvm::ArrayType>(type);
+  if (literal && arrayType) {
+    emitArrayLiteralInto(literal, storage, arrayType);
     return;
   }
 
-  log("Visit DeclarationExpr global variable");
-
-  driver->Module->getOrInsertGlobal(expr->Name, val->getType());
-  llvm::GlobalVariable *glob = driver->Module->getNamedGlobal(expr->Name);
-
-  glob->setAlignment(llvm::MaybeAlign(4));
-  glob->setConstant(false); // It's a variable, not a constant
-
-  if (auto *constVal = llvm::dyn_cast<llvm::Constant>(val)) {
-    glob->setInitializer(constVal);
-  } else {
-    glob->setInitializer(llvm::Constant::getNullValue(val->getType()));
-    driver->Builder.CreateStore(val, glob);
+  if (value) {
+    auto *source = evaluate(value);
+    if (type->isAggregateType() && source->getType()->isPointerTy()) {
+      driver->Builder.CreateMemCpy(storage, llvm::MaybeAlign(), source,
+                                   llvm::MaybeAlign(), sizeInBytes);
+    } else {
+      driver->Builder.CreateStore(loadIfAddress(source), storage);
+    }
+    return;
   }
 
-  driver->currentSymbols->define(expr->Name, val, val->getType());
+  if (type->isAggregateType()) {
+    driver->Builder.CreateMemSet(storage, driver->Builder.getInt8(0),
+                                 sizeInBytes, llvm::MaybeAlign());
+    return;
+  }
 
+  driver->Builder.CreateStore(llvm::Constant::getNullValue(type), storage);
+}
+
+static bool isConstantElement(Expr *expr) {
+  if (dynamic_cast<NumberExpr *>(expr) || dynamic_cast<FloatExpr *>(expr) ||
+      dynamic_cast<BoolExpr *>(expr)) {
+    return true;
+  }
+
+  if (auto *minus = dynamic_cast<UnaryMinusExpr *>(expr)) {
+    return isConstantElement(minus->Right.get());
+  }
+
+  return false;
+}
+
+llvm::Constant *CodeGenVisitor::constantElement(Expr *element,
+                                                llvm::Type *elementType) {
+  if (!isConstantElement(element)) {
+    return nullptr;
+  }
+
+  auto *constant = llvm::dyn_cast<llvm::Constant>(evaluate(element));
+  if (!constant || constant->getType() != elementType) {
+    return nullptr;
+  }
+  return constant;
+}
+
+llvm::Constant *
+CodeGenVisitor::constantPartOfArrayLiteral(Array_Init_Expr *literal,
+                                           llvm::ArrayType *type) {
+  auto *elementType = type->getElementType();
+  auto *nestedType = llvm::dyn_cast<llvm::ArrayType>(elementType);
+  std::vector<llvm::Constant *> elements;
+  elements.reserve(literal->Elements.size());
+
+  for (auto &element : literal->Elements) {
+    llvm::Constant *constant = nullptr;
+
+    auto *nested = dynamic_cast<Array_Init_Expr *>(element.get());
+    if (nested && nestedType) {
+      constant = constantPartOfArrayLiteral(nested, nestedType);
+    } else {
+      constant = constantElement(element.get(), elementType);
+    }
+
+    elements.push_back(constant ? constant
+                                : llvm::Constant::getNullValue(elementType));
+  }
+
+  return llvm::ConstantArray::get(type, elements);
+}
+
+void CodeGenVisitor::storeNonConstantElements(Array_Init_Expr *literal,
+                                              llvm::Value *storage,
+                                              llvm::ArrayType *type) {
+  auto *elementType = type->getElementType();
+  auto *nestedType = llvm::dyn_cast<llvm::ArrayType>(elementType);
+  auto *zero = driver->Builder.getInt32(0);
+
+  for (size_t i = 0; i < literal->Elements.size(); ++i) {
+    auto *element = literal->Elements[i].get();
+    auto *nested = dynamic_cast<Array_Init_Expr *>(element);
+
+    if (!nested && constantElement(element, elementType)) {
+      continue;
+    }
+
+    auto *elementPtr = driver->Builder.CreateGEP(
+        type, storage, {zero, driver->Builder.getInt32(i)}, "array_elem_ptr");
+
+    if (nested && nestedType) {
+      storeNonConstantElements(nested, elementPtr, nestedType);
+    } else {
+      driver->Builder.CreateStore(loadIfAddress(evaluate(element)),
+                                  elementPtr);
+    }
+  }
+}
+
+void CodeGenVisitor::emitArrayLiteralInto(Array_Init_Expr *literal,
+                                          llvm::Value *storage,
+                                          llvm::ArrayType *type) {
+  auto *constantPart = constantPartOfArrayLiteral(literal, type);
+  const size_t sizeInBytes = driver->GetTypeSize(type);
+
+  if (constantPart->isNullValue()) {
+    driver->Builder.CreateMemSet(storage, driver->Builder.getInt8(0),
+                                 sizeInBytes, llvm::MaybeAlign());
+  } else {
+    auto *global = new llvm::GlobalVariable(
+        *driver->Module, type, true, llvm::GlobalValue::PrivateLinkage,
+        constantPart, "array_literal");
+    global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    driver->Builder.CreateMemCpy(storage, llvm::MaybeAlign(), global,
+                                 llvm::MaybeAlign(), sizeInBytes);
+  }
+
+  storeNonConstantElements(literal, storage, type);
+}
+
+bool CodeGenVisitor::isConstantArrayLiteral(Array_Init_Expr *literal,
+                                            llvm::ArrayType *type) {
+  auto *elementType = type->getElementType();
+  auto *nestedType = llvm::dyn_cast<llvm::ArrayType>(elementType);
+
+  for (auto &element : literal->Elements) {
+    auto *nested = dynamic_cast<Array_Init_Expr *>(element.get());
+    const bool constant =
+        nested && nestedType
+            ? isConstantArrayLiteral(nested, nestedType)
+            : constantElement(element.get(), elementType) != nullptr;
+    if (!constant) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
+  llvm::Constant *initializer = nullptr;
+  llvm::Value *runtimeValue = nullptr;
+
+  auto *literal = dynamic_cast<Array_Init_Expr *>(expr->Value.get());
+  auto *arrayType = llvm::dyn_cast<llvm::ArrayType>(type);
+
+  if (literal && arrayType) {
+    if (!isConstantArrayLiteral(literal, arrayType)) {
+      throw CodeGenException("Global array initializers must be constant",
+                             literal->span);
+    }
+    initializer = constantPartOfArrayLiteral(literal, arrayType);
+  } else if (expr->Value) {
+    auto *value = evaluate(expr->Value.get());
+    auto *source = llvm::dyn_cast<llvm::GlobalVariable>(value);
+
+    if (source && !source->isConstant()) {
+      initializer = source->getInitializer();
+    } else if (auto *constant = llvm::dyn_cast<llvm::Constant>(value)) {
+      initializer = constant;
+    } else {
+      runtimeValue = value;
+    }
+  }
+
+  if (!initializer) {
+    initializer = llvm::Constant::getNullValue(type);
+  }
+
+  auto *glob = new llvm::GlobalVariable(*driver->Module, type, false,
+                                        llvm::GlobalValue::ExternalLinkage,
+                                        initializer, expr->Name);
+
+  if (runtimeValue) {
+    driver->Builder.CreateStore(runtimeValue, glob);
+  }
+
+  driver->currentSymbols->define(expr->Name, glob, type);
   setLastValue(glob);
 }
 

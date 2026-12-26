@@ -47,6 +47,18 @@ private:
   llvm::Value *evaluate(Expr *expr);
   llvm::Type *evaluate(Type *expr);
   llvm::Value *loadIfAddress(llvm::Value *value);
+  void declareLocal(DeclarationExpr *expr, llvm::Type *type);
+  void declareGlobal(DeclarationExpr *expr, llvm::Type *type);
+  void initializeStorage(llvm::Value *storage, llvm::Type *type,
+                         size_t sizeInBytes, Expr *value);
+  void emitArrayLiteralInto(Array_Init_Expr *literal, llvm::Value *storage,
+                            llvm::ArrayType *type);
+  llvm::Constant *constantElement(Expr *element, llvm::Type *elementType);
+  bool isConstantArrayLiteral(Array_Init_Expr *literal, llvm::ArrayType *type);
+  llvm::Constant *constantPartOfArrayLiteral(Array_Init_Expr *literal,
+                                             llvm::ArrayType *type);
+  void storeNonConstantElements(Array_Init_Expr *literal, llvm::Value *storage,
+                                llvm::ArrayType *type);
   llvm::Value *emitComparison(Expr *left, Expr *right,
                               llvm::CmpInst::Predicate intPredicate,
                               llvm::CmpInst::Predicate floatPredicate);
