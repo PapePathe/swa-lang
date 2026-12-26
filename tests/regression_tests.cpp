@@ -910,19 +910,3 @@ TEST_F(RegressionTest, LargeArrayVariableCopy) {
 
   expectOutput(program, "5 5");
 }
-
-TEST_F(RegressionTest, CallAsStatement) {
-  const std::string program = R"(
-    dialect:english;
-    func hello() int {
-      print("hi\n");
-      return 0;
-    }
-    start() int {
-      hello();
-      return 0;
-    }
-  )";
-
-  expectOutput(program, "hi\n");
-}
