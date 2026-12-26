@@ -45,6 +45,9 @@ private:
   llvm::Value *evaluate(Expr *expr);
   llvm::Type *evaluate(Type *expr);
   llvm::Value *loadIfAddress(llvm::Value *value);
+  llvm::Value *emitComparison(Expr *left, Expr *right,
+                              llvm::CmpInst::Predicate intPredicate,
+                              llvm::CmpInst::Predicate floatPredicate);
   std::pair<llvm::Value *, llvm::Value *> evaluate_bin_expr(Expr *left,
                                                             Expr *right);
   std::pair<std::string, std::vector<llvm::Value *>> buildFormatStringAndArgs(
@@ -79,6 +82,7 @@ public:
   void Visit(DeclarationExpr *expr);
   void Visit(DivExpr *expr);
   void Visit(EqExpr *expr);
+  void Visit(NotEqExpr *expr);
   void Visit(IdExpr *expr);
   void Visit(IfExpr *expr);
   void Visit(GTExpr *expr);

@@ -38,9 +38,13 @@ private:
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
-  void ValidateComparison(std::unique_ptr<Expr> &left,
+  bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
+  std::unique_ptr<Type> ComparisonType(std::unique_ptr<Expr> &left,
+                                       std::unique_ptr<Expr> &right,
+                                       const Span &span,
+                                       const std::string &opName);
 
 public:
   TypeCheckVisitor(std::unique_ptr<SwaCompilerDriver> d)
@@ -73,6 +77,7 @@ public:
   void Visit(DeclarationExpr *expr);
   void Visit(DivExpr *expr);
   void Visit(EqExpr *expr);
+  void Visit(NotEqExpr *expr);
   void Visit(IdExpr *expr);
   void Visit(IfExpr *expr);
   void Visit(GTExpr *expr);

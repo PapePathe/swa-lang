@@ -129,6 +129,7 @@ int Parser::getPrecedence(TokenType type) {
   case TokenType::AND:
     return 10;
   case TokenType::EQUALS:
+  case TokenType::NOT_EQUALS:
   case TokenType::LESS_THAN:
   case TokenType::LESS_THAN_EQUALS:
   case TokenType::GREATER_THAN:
@@ -676,6 +677,8 @@ std::unique_ptr<Expr> Parser::createBinaryNode(TokenType op,
     return std::make_unique<DivExpr>(std::move(left), std::move(right), span);
   case TokenType::EQUALS:
     return std::make_unique<EqExpr>(std::move(left), std::move(right), span);
+  case TokenType::NOT_EQUALS:
+    return std::make_unique<NotEqExpr>(std::move(left), std::move(right), span);
   case TokenType::LESS_THAN:
     return std::make_unique<LTExpr>(std::move(left), std::move(right), span);
   case TokenType::LESS_THAN_EQUALS:

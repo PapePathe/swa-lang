@@ -32,6 +32,7 @@ public:
   void Visit(DeclarationExpr *expr) {}
   void Visit(DivExpr *expr) {}
   void Visit(EqExpr *expr) {}
+  void Visit(NotEqExpr *expr) {}
   void Visit(IdExpr *expr) {}
   void Visit(IfExpr *expr) {}
   void Visit(GTExpr *expr) {}
