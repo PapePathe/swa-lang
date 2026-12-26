@@ -204,6 +204,25 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
 
   driver->currentSymbols = oldTable;
 }
+
+void CodeGenVisitor::visitProgram(BlockExpr *program) {
+  auto oldTable = driver->currentSymbols;
+  driver->currentSymbols = oldTable->CreateChild();
+
+  for (auto &e : program->Exprs) {
+    if (dynamic_cast<DeclarationExpr *>(e.get())) {
+      e->Accept(*this);
+    }
+  }
+  for (auto &e : program->Exprs) {
+    if (e && !dynamic_cast<DeclarationExpr *>(e.get())) {
+      e->Accept(*this);
+    }
+  }
+
+  driver->currentSymbols = oldTable;
+}
+
 const size_t STACK_LIMIT_BYTES = 64 * 1024;
 
 void CodeGenVisitor::Visit(DeclarationExpr *expr) {
