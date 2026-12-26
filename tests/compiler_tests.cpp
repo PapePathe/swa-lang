@@ -761,7 +761,7 @@ TEST_F(JITOutputTest, FunctionCalls3) {
 TEST_F(JITOutputTest, FunctionCallsVoid) {
   std::string program = R"(
     dialect:english;
-    func greet(n int) void {
+    func greet(n int) {
       print("Hello", n);
     }
     start() int {

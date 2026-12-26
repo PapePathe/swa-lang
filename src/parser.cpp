@@ -544,11 +544,6 @@ std::unique_ptr<Type> Parser::parseType() {
     return std::make_unique<TypeByte>(span);
   }
 
-  if (tok.type == TokenType::VOID) {
-    auto span = expect(TokenType::VOID).span;
-    return std::make_unique<TypeVoid>(span);
-  }
-
   if (tok.type == TokenType::OPEN_BRACKET) {
     auto slice = true;
     auto span = expect(TokenType::OPEN_BRACKET).span;
@@ -621,7 +616,12 @@ std::unique_ptr<Expr> Parser::parseFunction() {
     } while (true);
   }
   auto lasttok = expect(TokenType::CLOSE_PAREN);
-  auto ret = parseType();
+  std::unique_ptr<Type> ret;
+  if (current().type == TokenType::OPEN_CURLY) {
+    ret = std::make_unique<TypeVoid>(lasttok.span);
+  } else {
+    ret = parseType();
+  }
   span.end = ret->span.end;
 
   auto proto = std::make_unique<ProtoExpr>(name, args, std::move(argsTypes),
