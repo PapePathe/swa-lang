@@ -547,6 +547,19 @@ TEST_F(JITOutputTest, PrintFGlocalSymbol) {
   ASSERT_EQ(output, "x = 3");
 }
 
+TEST_F(JITOutputTest, PrintFFloat) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let f float := 1.5;
+      print_f("%d %f %f", 3, f, 2.25);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 1.500000 2.250000");
+}
+
 TEST_F(JITOutputTest, PrintGlocalSymbol) {
   std::string output = runAndCapture([&]() {
     std::string program = R"(

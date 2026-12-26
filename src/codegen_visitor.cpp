@@ -701,7 +701,11 @@ void CodeGenVisitor::Visit(Formatted_Print_Expr *expr) {
       throw std::runtime_error("CodeGen failed\n");
     }
 
-    vals.push_back(loadIfAddress(r));
+    auto value = loadIfAddress(r);
+    if (value->getType()->isFloatTy()) {
+      value = driver->Builder.CreateFPExt(value, driver->Builder.getDoubleTy());
+    }
+    vals.push_back(value);
   }
 
   auto val = driver->Builder.CreateCall(printfn, vals);
