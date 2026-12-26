@@ -289,6 +289,20 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
   log("Visit PrintExpr");
   for (auto &e : expr->Values) {
     e->Accept(*this);
+
+    switch (e->datatype->GetKind()) {
+    case TypeKind::Bool:
+    case TypeKind::Int:
+    case TypeKind::Float:
+    case TypeKind::String:
+    case TypeKind::Array:
+    case TypeKind::DirtyType:
+      break;
+    default:
+      errors.push_back(CodeGenException(
+          "Unsupported print argument", e->span,
+          "Cannot print a value of type " + e->datatype->GetName(), ""));
+    }
   }
 }
 void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
