@@ -8,9 +8,10 @@
 
 namespace {
 
-const char *USAGE = "Usage: swa run <file>\n"
-                    "       swa test <file>\n"
-                    "       swa build <file> [-o <output>] [--release]\n";
+const char *USAGE = "Usage: swa run <file> [--emit-llvm] [--debug]\n"
+                    "       swa test <file> [--emit-llvm] [--debug]\n"
+                    "       swa build <file> [-o <output>] [--release] "
+                    "[--emit-llvm] [--debug]\n";
 
 bool readFile(const std::string &path, std::string &contents) {
   if (!std::filesystem::is_regular_file(path)) {
@@ -26,6 +27,11 @@ bool readFile(const std::string &path, std::string &contents) {
 
   contents = buffer.str();
   return true;
+}
+
+bool isSameFile(const std::string &a, const std::string &b) {
+  return std::filesystem::weakly_canonical(a) ==
+         std::filesystem::weakly_canonical(b);
 }
 
 } // namespace
@@ -49,10 +55,16 @@ int runCli(const std::vector<std::string> &args) {
     return 1;
   }
 
+  SwaCompiler swa;
   bool release = false;
-  std::string output = std::filesystem::path(path).stem().string();
+  const std::string stem = std::filesystem::path(path).stem().string();
+  std::string output = stem;
   for (size_t i = 2; i < args.size(); ++i) {
-    if (command == "build" && args[i] == "--release") {
+    if (args[i] == "--emit-llvm") {
+      swa.LLVMOutputPath = stem + ".ll";
+    } else if (args[i] == "--debug") {
+      swa.Debug = true;
+    } else if (command == "build" && args[i] == "--release") {
       release = true;
     } else if (command == "build" && args[i] == "-o") {
       if (i + 1 == args.size()) {
@@ -66,7 +78,11 @@ int runCli(const std::vector<std::string> &args) {
     }
   }
 
-  SwaCompiler swa;
+  if (!swa.LLVMOutputPath.empty() && isSameFile(swa.LLVMOutputPath, path)) {
+    std::cerr << "error: --emit-llvm would overwrite " << path << "\n";
+    return 1;
+  }
+
   try {
     if (command == "run") {
       return swa.Run(source, path);
@@ -75,8 +91,7 @@ int runCli(const std::vector<std::string> &args) {
       return swa.Test(source, path);
     }
 
-    if (std::filesystem::weakly_canonical(output) ==
-        std::filesystem::weakly_canonical(path)) {
+    if (isSameFile(output, path)) {
       std::cerr << "error: the executable would overwrite " << path
                 << "; choose another name with -o\n";
       return 1;

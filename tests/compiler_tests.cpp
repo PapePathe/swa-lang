@@ -2516,9 +2516,10 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
 class CliTest : public ::testing::Test {
 protected:
   const std::string USAGE =
-      "Usage: swa run <file>\n"
-      "       swa test <file>\n"
-      "       swa build <file> [-o <output>] [--release]\n";
+      "Usage: swa run <file> [--emit-llvm] [--debug]\n"
+      "       swa test <file> [--emit-llvm] [--debug]\n"
+      "       swa build <file> [-o <output>] [--release] [--emit-llvm] "
+      "[--debug]\n";
 
   std::filesystem::path dir;
   std::filesystem::path previousDir;
@@ -2716,4 +2717,70 @@ TEST_F(CliTest, Unknown_Command) {
   std::string out, err;
   EXPECT_EQ(run({"frob", "x.swa"}, out, err), 1);
   EXPECT_EQ(err, "Unknown subcommand: frob\n" + USAGE);
+}
+
+TEST_F(CliTest, Run_And_Test_Write_No_Files) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+    test "t" {
+      assert_equal 1, 1;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path}, out, err), 0);
+  ASSERT_EQ(run({"test", path}, out, err), 0);
+
+  std::vector<std::string> files;
+  for (const auto &entry : std::filesystem::directory_iterator(dir)) {
+    files.push_back(entry.path().filename().string());
+  }
+  EXPECT_EQ(files, std::vector<std::string>{"examples"});
+}
+
+TEST_F(CliTest, Emit_LLVM) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path, "--emit-llvm"}, out, err), 0);
+
+  std::ifstream file(dir / "hello.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+  EXPECT_NE(ir.find("define i32 @main"), std::string::npos) << ir;
+}
+
+TEST_F(CliTest, Emit_LLVM_Does_Not_Overwrite_Source) {
+  writeSource("hello.ll", "dialect:english;");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "hello.ll", "--emit-llvm"}, out, err), 1);
+  EXPECT_EQ(err, "error: --emit-llvm would overwrite hello.ll\n");
+}
+
+TEST_F(CliTest, Debug_Writes_Logs) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path, "--debug"}, out, err), 0);
+
+  EXPECT_GT(std::filesystem::file_size(dir / "typecheck_debug.log"), 0u);
+  EXPECT_GT(std::filesystem::file_size(dir / "codegen_debug.log"), 0u);
 }
