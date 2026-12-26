@@ -2515,6 +2515,11 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
 
 class CliTest : public ::testing::Test {
 protected:
+  const std::string USAGE =
+      "Usage: swa run <file>\n"
+      "       swa test <file>\n"
+      "       swa build <file> [-o <output>] [--release]\n";
+
   std::filesystem::path dir;
   std::filesystem::path previousDir;
 
@@ -2602,7 +2607,77 @@ TEST_F(CliTest, Build_File) {
 
   std::string out, err;
   ASSERT_EQ(run({"build", path}, out, err), 0);
-  EXPECT_EQ(WEXITSTATUS(std::system("./output > /dev/null")), 3);
+  EXPECT_EQ(WEXITSTATUS(std::system("./hello > /dev/null")), 3);
+}
+
+TEST_F(CliTest, Build_File_With_Output_Option) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+  std::filesystem::create_directories(dir / "bin dir");
+  auto output = (dir / "bin dir" / "app").string();
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", output, "--release"}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system(("'" + output + "' > /dev/null").c_str())),
+            3);
+}
+
+TEST_F(CliTest, Build_Leaves_No_Object_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::create_directories(dir / "tmp");
+  std::filesystem::current_path(dir);
+  const char *previousTmpdir = std::getenv("TMPDIR");
+  std::string savedTmpdir = previousTmpdir ? previousTmpdir : "";
+  setenv("TMPDIR", (dir / "tmp").c_str(), 1);
+
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+
+  if (previousTmpdir) {
+    setenv("TMPDIR", savedTmpdir.c_str(), 1);
+  } else {
+    unsetenv("TMPDIR");
+  }
+  ASSERT_EQ(status, 0);
+  EXPECT_TRUE(std::filesystem::is_empty(dir / "tmp"));
+  EXPECT_FALSE(std::filesystem::exists(dir / "output.o"));
+  EXPECT_FALSE(std::filesystem::exists(dir / "output"));
+}
+
+TEST_F(CliTest, Build_Output_Option_Without_Path) {
+  auto path = writeSource("hello.swa", "dialect:english;");
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", path, "-o"}, out, err), 1);
+  EXPECT_EQ(err, "error: -o needs an output path\n");
+}
+
+TEST_F(CliTest, Build_Does_Not_Overwrite_Source) {
+  writeSource("hello", "dialect:english;");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", "hello"}, out, err), 1);
+  EXPECT_EQ(err, "error: the executable would overwrite hello; choose "
+                 "another name with -o\n");
+}
+
+TEST_F(CliTest, Run_Rejects_Build_Options) {
+  auto path = writeSource("hello.swa", "dialect:english;");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path, "-o", "x"}, out, err), 1);
+  EXPECT_EQ(err, "Unknown option: -o\n" + USAGE);
 }
 
 TEST_F(CliTest, Diagnostic_Shows_File_Path) {
@@ -2634,12 +2709,11 @@ TEST_F(CliTest, Directory_Instead_Of_File) {
 TEST_F(CliTest, Missing_File_Argument) {
   std::string out, err;
   EXPECT_EQ(run({"run"}, out, err), 1);
-  EXPECT_EQ(err, "Usage: swa <run|build|test> <file> [--release]\n");
+  EXPECT_EQ(err, USAGE);
 }
 
 TEST_F(CliTest, Unknown_Command) {
   std::string out, err;
   EXPECT_EQ(run({"frob", "x.swa"}, out, err), 1);
-  EXPECT_EQ(err, "Unknown subcommand: frob\n"
-                 "Usage: swa <run|build|test> <file> [--release]\n");
+  EXPECT_EQ(err, "Unknown subcommand: frob\n" + USAGE);
 }
