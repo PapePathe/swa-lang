@@ -801,11 +801,46 @@ void CodeGenVisitor::Visit(CallExpr *expr) {
   throw std::runtime_error("Callee not supported for CallExpr");
 }
 
-void CodeGenVisitor::Visit(Logical_Or_Expr *expr) {
-  throw std::runtime_error("Not implemented Logical_Or_Expr");
+llvm::Value *CodeGenVisitor::emitShortCircuit(Expr *leftExpr, Expr *rightExpr,
+                                              bool isAnd) {
+  auto *left = loadIfAddress(evaluate(leftExpr));
+
+  if (auto *constant = llvm::dyn_cast<llvm::ConstantInt>(left)) {
+    const bool decided = isAnd ? constant->isZero() : constant->isOne();
+    return decided ? left : loadIfAddress(evaluate(rightExpr));
+  }
+
+  auto *function = driver->Builder.GetInsertBlock()->getParent();
+  auto *leftBlock = driver->Builder.GetInsertBlock();
+  auto *rightBlock = llvm::BasicBlock::Create(
+      driver->Context, isAnd ? "and_rhs" : "or_rhs", function);
+  auto *endBlock = llvm::BasicBlock::Create(
+      driver->Context, isAnd ? "and_end" : "or_end", function);
+
+  if (isAnd) {
+    driver->Builder.CreateCondBr(left, rightBlock, endBlock);
+  } else {
+    driver->Builder.CreateCondBr(left, endBlock, rightBlock);
+  }
+
+  driver->Builder.SetInsertPoint(rightBlock);
+  auto *right = loadIfAddress(evaluate(rightExpr));
+  auto *rightEndBlock = driver->Builder.GetInsertBlock();
+  driver->Builder.CreateBr(endBlock);
+
+  driver->Builder.SetInsertPoint(endBlock);
+  auto *result = driver->Builder.CreatePHI(driver->Builder.getInt1Ty(), 2);
+  result->addIncoming(driver->Builder.getInt1(!isAnd), leftBlock);
+  result->addIncoming(right, rightEndBlock);
+  return result;
 }
+
+void CodeGenVisitor::Visit(Logical_Or_Expr *expr) {
+  setLastValue(emitShortCircuit(expr->Left.get(), expr->Right.get(), false));
+}
+
 void CodeGenVisitor::Visit(Logical_And_Expr *expr) {
-  throw std::runtime_error("Not implemented Logical_And_Expr");
+  setLastValue(emitShortCircuit(expr->Left.get(), expr->Right.get(), true));
 }
 
 void CodeGenVisitor::Visit(Test_Expr *expr) {

@@ -366,12 +366,30 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
 void TypeCheckVisitor::Visit(Logical_Or_Expr *expr) {
   expr->Left->Accept(*this);
   expr->Right->Accept(*this);
+  ValidateLogicalOperand(expr->Left.get(), "||");
+  ValidateLogicalOperand(expr->Right.get(), "||");
 
   expr->datatype = std::make_unique<TypeBool>(expr->span);
 }
+void TypeCheckVisitor::ValidateLogicalOperand(const Expr *operand,
+                                              const std::string &opName) {
+  const auto kind = operand->datatype->GetKind();
+  if (kind == TypeKind::DirtyType || kind == TypeKind::Bool) {
+    return;
+  }
+
+  errors.push_back(CodeGenException(
+      "Type Error", operand->span,
+      "The operands of '" + opName + "' must be of type 'Bool' but got '" +
+          operand->datatype->GetName() + "'.",
+      ""));
+}
+
 void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
   expr->Left->Accept(*this);
   expr->Right->Accept(*this);
+  ValidateLogicalOperand(expr->Left.get(), "&&");
+  ValidateLogicalOperand(expr->Right.get(), "&&");
 
   expr->datatype = std::make_unique<TypeBool>(expr->span);
 }
