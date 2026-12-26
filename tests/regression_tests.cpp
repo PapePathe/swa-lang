@@ -1,0 +1,189 @@
+#include <compiler/compiler.h>
+
+#include <gtest/gtest.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+namespace {
+
+enum class Mode { Run, Test };
+
+std::string compileAndCapture(Mode mode, const std::string &program) {
+  testing::internal::CaptureStdout();
+
+  try {
+    SwaCompiler swa;
+    if (mode == Mode::Run) {
+      swa.Run(program);
+    } else {
+      swa.Test(program);
+    }
+  } catch (const std::exception &e) {
+    std::cout << e.what();
+  }
+
+  std::fflush(nullptr);
+  return testing::internal::GetCapturedStdout();
+}
+
+std::string repeatedList(int value, size_t count) {
+  std::string list;
+  for (size_t i = 0; i < count; ++i) {
+    if (i > 0) {
+      list += ", ";
+    }
+    list += std::to_string(value);
+  }
+  return list;
+}
+
+std::string readFile(const std::filesystem::path &path) {
+  std::ifstream file(path);
+  std::stringstream content;
+  content << file.rdbuf();
+  return content.str();
+}
+
+[[noreturn]] void exitWithResult(bool passed, const std::string &expected,
+                                 const std::string &actual) {
+  if (!passed) {
+    std::cerr << "\nexpected: [" << expected << "]\nactual:   [" << actual
+              << "]\n";
+  }
+  std::_Exit(passed ? EXIT_SUCCESS : EXIT_FAILURE);
+}
+
+[[noreturn]] void checkOutput(Mode mode, const std::string &program,
+                              const std::string &expected) {
+  const std::string actual = compileAndCapture(mode, program);
+  exitWithResult(actual == expected, expected, actual);
+}
+
+[[noreturn]] void checkOutputContains(const std::string &program,
+                                      const std::string &expected) {
+  const std::string actual = compileAndCapture(Mode::Run, program);
+  exitWithResult(actual.find(expected) != std::string::npos, expected, actual);
+}
+
+std::string passedTest(const std::string &name) {
+  return "[RUN] swa_test_" + name + "\n  -> \x1B[32m[PASS]\x1B[0m\n";
+}
+
+[[noreturn]] void checkRunDoesNotThrow(const std::string &program) {
+  testing::internal::CaptureStdout();
+  try {
+    SwaCompiler swa;
+    swa.Run(program);
+  } catch (const std::exception &e) {
+    testing::internal::GetCapturedStdout();
+    std::cerr << "\nexception escaped Run: " << e.what() << "\n";
+    std::_Exit(EXIT_FAILURE);
+  }
+  testing::internal::GetCapturedStdout();
+  std::_Exit(EXIT_SUCCESS);
+}
+
+[[noreturn]] void checkBuiltProgramOutput(const std::filesystem::path &dir,
+                                          const std::string &program,
+                                          const std::string &expected) {
+  std::filesystem::create_directories(dir);
+  std::filesystem::current_path(dir);
+
+  SwaCompiler swa;
+  swa.Build(program);
+
+  if (std::system("./output > stdout.txt") != 0) {
+    exitWithResult(false, expected, "<built program failed to run>");
+  }
+
+  const std::string actual = readFile(dir / "stdout.txt");
+  exitWithResult(actual == expected, expected, actual);
+}
+
+} // namespace
+
+class RegressionTest : public ::testing::Test {
+protected:
+  void SetUp() override { GTEST_FLAG_SET(death_test_style, "threadsafe"); }
+
+  void expectOutput(const std::string &program, const std::string &expected) {
+    EXPECT_EXIT(checkOutput(Mode::Run, program, expected),
+                ::testing::ExitedWithCode(EXIT_SUCCESS), "");
+  }
+
+  void expectOutputContains(const std::string &program,
+                            const std::string &expected) {
+    EXPECT_EXIT(checkOutputContains(program, expected),
+                ::testing::ExitedWithCode(EXIT_SUCCESS), "");
+  }
+
+  void expectTestOutput(const std::string &program,
+                        const std::string &expected) {
+    EXPECT_EXIT(checkOutput(Mode::Test, program, expected),
+                ::testing::ExitedWithCode(EXIT_SUCCESS), "");
+  }
+
+  void expectRunDoesNotThrow(const std::string &program) {
+    EXPECT_EXIT(checkRunDoesNotThrow(program),
+                ::testing::ExitedWithCode(EXIT_SUCCESS), "");
+  }
+
+  void expectBuiltProgramOutput(const std::string &program,
+                                const std::string &expected) {
+    const auto dir =
+        std::filesystem::temp_directory_path() / "swa_regression_build";
+    std::filesystem::remove_all(dir);
+
+    EXPECT_EXIT(checkBuiltProgramOutput(dir, program, expected),
+                ::testing::ExitedWithCode(EXIT_SUCCESS), "");
+
+    std::filesystem::remove_all(dir);
+  }
+};
+
+TEST_F(RegressionTest, TestModeWithPrint) {
+  const std::string program = R"(
+    dialect:english;
+    test "prints" {
+      print("hi\n");
+    }
+  )";
+
+  expectTestOutput(program,
+                   "[RUN] swa_test_prints\nhi\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(RegressionTest, TestModeRunsTestsNotUserMain) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print("user main\n");
+      return 0;
+    }
+    test "runs" {
+      print("in test\n");
+    }
+  )";
+
+  expectTestOutput(program,
+                   "[RUN] swa_test_runs\nin test\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print("built\n");
+      return 0;
+    }
+  )";
+
+  expectBuiltProgramOutput(program, "built\n");
+}
