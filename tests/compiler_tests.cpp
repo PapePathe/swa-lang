@@ -773,6 +773,51 @@ TEST_F(JITOutputTest, FunctionCallsVoid) {
   assertSwaOutput(program, "Hello 7");
 }
 
+TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
+  std::string program = R"(
+    dialect:english;
+    func maybe(x int) {
+      if x > 0 {
+        return;
+      }
+      print("non-positive");
+    }
+    start() int {
+      maybe(1);
+      maybe(0);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "non-positive");
+}
+
+TEST_F(JITOutputTest, Return_Without_Value_In_Function_With_Return_Type) {
+  std::string program = R"(
+    dialect:english;
+    func answer() int {
+      return;
+    }
+    start() int {
+      print(answer());
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return value\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       return;\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m Expected Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Call_Functions_That_Are_Defined_After_Main) {
   std::string program = R"(
     dialect:english;

@@ -412,7 +412,10 @@ std::unique_ptr<Expr> Parser::parseReturn() {
   auto ret = expect(TokenType::RETURN);
   auto span = ret.span;
 
-  auto expr = parseExpression();
+  std::unique_ptr<Expr> expr;
+  if (current().type != TokenType::SEMICOLON) {
+    expr = parseExpression();
+  }
 
   auto lasttok = expect(TokenType::SEMICOLON, [ret](Span s) {
     return ParserException(
