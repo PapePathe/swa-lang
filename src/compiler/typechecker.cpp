@@ -190,7 +190,23 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
       std::make_unique<SwaSymbol>(expr->Proto->Ret.get()->Clone(),
                                   SwaSymbolKind::Function, expr->Proto.get()));
 
+  auto *enclosingSymbols = driver->currentSymbols;
+  driver->currentSymbols = enclosingSymbols->CreateChild();
+
+  const auto &proto = *expr->Proto;
+  for (size_t i = 0; i < proto.Args.size(); ++i) {
+    driver->currentSymbols->defineSwaSymbol(
+        proto.Args[i], std::make_unique<SwaSymbol>(proto.ArgsTypes[i]->Clone(),
+                                                   SwaSymbolKind::Variable));
+  }
+
+  const Type *enclosingReturnType = currentReturnType;
+  currentReturnType = proto.Ret.get();
+
   expr->Body->Accept(*this);
+
+  currentReturnType = enclosingReturnType;
+  driver->currentSymbols = enclosingSymbols;
 }
 void TypeCheckVisitor::Visit(MainExpr *expr) {}
 void TypeCheckVisitor::Visit(MulExpr *expr) {
@@ -213,9 +229,34 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     e->Accept(*this);
   }
 }
-void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {}
+void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
+  log("Visit Formatted_Print_Expr");
+  for (auto &value : expr->Values) {
+    value->Accept(*this);
+  }
+}
 void TypeCheckVisitor::Visit(ProtoExpr *expr) {}
-void TypeCheckVisitor::Visit(ReturnExpr *expr) {}
+void TypeCheckVisitor::Visit(ReturnExpr *expr) {
+  log("Visit ReturnExpr");
+  if (!expr->Value) {
+    return;
+  }
+
+  expr->Value->Accept(*this);
+  const Type *valueType = expr->Value->datatype.get();
+
+  if (!currentReturnType || valueType->GetKind() == TypeKind::DirtyType) {
+    return;
+  }
+
+  if (!currentReturnType->IsEqual(valueType)) {
+    errors.push_back(CodeGenException(
+        "Incompatible return type", expr->Value->span,
+        "Expected " + currentReturnType->GetName() + " but got " +
+            valueType->GetName(),
+        ""));
+  }
+}
 void TypeCheckVisitor::Visit(StrExpr *expr) {
   expr->datatype = std::make_unique<TypeString>(expr->span);
 }
@@ -236,28 +277,51 @@ void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
   expr->datatype = expr->Right->datatype->Clone();
 }
 void TypeCheckVisitor::Visit(UnaryNotExpr *expr) {
+  log("Visit UnaryNotExpr");
   expr->Right->Accept(*this);
+  const Type *operandType = expr->Right->datatype.get();
 
-  auto btyp = std::make_unique<TypeBool>(expr->span);
-
-  if (!expr->datatype->IsEqual(btyp.get())) {
-    CodeGenException("Type Error", expr->span,
-                     "The '!' operator cannot be applied to type 'Bool'.",
-                     ""
-                     "");
+  if (operandType->GetKind() == TypeKind::DirtyType) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
   }
 
-  expr->datatype = std::move(btyp);
+  if (operandType->GetKind() != TypeKind::Bool) {
+    errors.push_back(CodeGenException(
+        "Type Error", expr->span,
+        "The '!' operator cannot be applied to type '" +
+            operandType->GetName() + "'.",
+        "The '!' operator only works on Bool values."));
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  expr->datatype = std::make_unique<TypeBool>(expr->span);
 }
 
 void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
   expr->Callee->Accept(*this);
+
+  for (auto &arg : expr->Args) {
+    arg->Accept(*this);
+  }
+
   if (auto id = dynamic_cast<IdExpr *>(expr->Callee.get())) {
     try {
       log("Visit CallExpr lookupSwaFunc with " + id->Name);
       auto sym = driver->currentSymbols->lookupSwaFunc(id->Name);
       expr->datatype = sym->type->Clone();
+
+      if (sym->proto && sym->proto->Args.size() != expr->Args.size()) {
+        errors.push_back(CodeGenException(
+            "Wrong number of arguments", expr->span,
+            "Function '" + id->Name + "' expects " +
+                std::to_string(sym->proto->Args.size()) +
+                " argument(s) but got " + std::to_string(expr->Args.size()),
+            ""));
+        expr->datatype = std::make_unique<TypeDirty>(expr->span);
+      }
       return;
     } catch (...) {
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
@@ -405,6 +469,14 @@ void TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
   }
 }
 
+static std::string validIndexesHint(size_t size) {
+  if (size == 0) {
+    return "Array is empty and has no valid indexes";
+  }
+  return "Array contains " + std::to_string(size) +
+         " values and valid indexes go from 0 to " + std::to_string(size - 1);
+}
+
 void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
   log("Array_Access_Expr visiting Index");
   expr->Index->Accept(*this);
@@ -465,9 +537,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
       errors.push_back(CodeGenException(
           "Out of bounds array access", expr->Index->span,
           "Index " + std::to_string(num->Value) + " is out of bounds",
-          "Array contains " + std::to_string(arr->Size) +
-              " values and valid indexes go from 0 to " +
-              std::to_string(arr->Size - 1)));
+          validIndexesHint(arr->Size)));
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -492,9 +562,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
           errors.push_back(CodeGenException(
               "Out of bounds array access", expr->Index->span,
               "Index " + std::to_string(num->Value) + " is out of bounds",
-              "Array contains " + std::to_string(arr->Size) +
-                  " values and valid indexes go from 0 to " +
-                  std::to_string(arr->Size - 1)));
+              validIndexesHint(arr->Size)));
           expr->datatype = std::make_unique<TypeDirty>(expr->span);
           return;
         }

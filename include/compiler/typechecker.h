@@ -32,6 +32,7 @@ private:
   std::unique_ptr<SwaCompilerDriver> driver;
   std::vector<ParserException> errors;
   SwaSymbol *lastSymbol;
+  const Type *currentReturnType = nullptr;
   std::ofstream debugLog;
 
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
