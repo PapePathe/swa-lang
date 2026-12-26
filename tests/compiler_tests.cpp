@@ -1066,6 +1066,36 @@ TEST_F(JITOutputTest, TestFrameworkAssertEqual) {
       "Expected 11, but got 10\n  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(JITOutputTest, TestFrameworkAssertTrue) {
+  std::string program = R"(
+    dialect:english;
+    test "assert true" {
+      let b bool := false;
+      assert_true 1 < 2;
+      assert_true b;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program, "[RUN] swa_test_assert_true\n  -> \x1B[31m[FAIL]\x1B[0m "
+               "Expected true, but got false\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(JITOutputTest, TestFrameworkAssertTrueOnInt) {
+  std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_true 3;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program, "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
+               "swa_source:4:19\n   |\n 4 |       assert_true 3;\n   |         "
+               "          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m assert_true "
+               "expects Bool but got Int\n\n");
+}
+
 TEST_F(JITOutputTest, Self_Referencing_Struct) {
   std::string program = R"(
     dialect:english;

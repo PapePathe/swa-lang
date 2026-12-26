@@ -906,23 +906,30 @@ void CodeGenVisitor::Visit(Assert_Equal_Expr *expr) {
   auto l = loadIfAddress(evaluate(expr->Left.get()));
   auto r = loadIfAddress(evaluate(expr->Right.get()));
 
-  auto is_eq = driver->Builder.CreateICmpEQ(l, r);
+  emitAssertion(driver->Builder.CreateICmpEQ(l, r), "Expected %d, but got %d",
+                {r, l});
+}
+
+void CodeGenVisitor::emitAssertion(llvm::Value *passed,
+                                   const std::string &failFormat,
+                                   std::vector<llvm::Value *> failArgs) {
   llvm::Function *parent = driver->Builder.GetInsertBlock()->getParent();
   llvm::BasicBlock *failBB =
       llvm::BasicBlock::Create(driver->Context, "assert_fail", parent);
   llvm::BasicBlock *continueBB =
       llvm::BasicBlock::Create(driver->Context, "assert_cont", parent);
 
-  driver->Builder.CreateCondBr(is_eq, continueBB, failBB);
+  driver->Builder.CreateCondBr(passed, continueBB, failBB);
   driver->Builder.SetInsertPoint(failBB);
   auto printfTy = llvm::FunctionType::get(driver->Builder.getInt32Ty(),
                                           driver->Builder.getPtrTy(), true);
   auto printfunc = driver->Module->getOrInsertFunction("printf", printfTy);
 
   llvm::Value *formatStr = driver->Builder.CreateGlobalString(
-      "  -> \033[31m[FAIL]\033[0m Expected %d, but got %d\n");
+      "  -> \033[31m[FAIL]\033[0m " + failFormat + "\n");
+  failArgs.insert(failArgs.begin(), formatStr);
 
-  driver->Builder.CreateCall(printfunc, {formatStr, r, l});
+  driver->Builder.CreateCall(printfunc, failArgs);
   driver->Builder.CreateBr(continueBB);
 
   driver->Builder.SetInsertPoint(continueBB);
@@ -932,7 +939,8 @@ void CodeGenVisitor::Visit(Assert_Not_Equal_Expr *expr) {
   throw std::runtime_error("Not implemented");
 }
 void CodeGenVisitor::Visit(Assert_True_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  auto value = loadIfAddress(evaluate(expr->Assertion.get()));
+  emitAssertion(value, "Expected true, but got false", {});
 }
 void CodeGenVisitor::Visit(Assert_False_Expr *expr) {
   throw std::runtime_error("Not implemented");
