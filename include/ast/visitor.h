@@ -13,6 +13,7 @@ class IdExpr;
 class BlockExpr;
 class DivExpr;
 class EqExpr;
+class NotEqExpr;
 class MulExpr;
 class SubExpr;
 class AddExpr;
@@ -65,6 +66,7 @@ public:
   virtual void Visit(DeclarationExpr *expr) = 0;
   virtual void Visit(DivExpr *expr) = 0;
   virtual void Visit(EqExpr *expr) = 0;
+  virtual void Visit(NotEqExpr *expr) = 0;
   virtual void Visit(IdExpr *expr) = 0;
   virtual void Visit(IfExpr *expr) = 0;
   virtual void Visit(GTExpr *expr) = 0;

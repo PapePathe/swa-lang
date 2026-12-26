@@ -277,12 +277,17 @@ void CodeGenVisitor::Visit(DivExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(EqExpr *expr) {
-  auto l = evaluate(expr->Left.get());
-  auto r = evaluate(expr->Right.get());
-
-  auto res = driver->Builder.CreateICmpEQ(l, r);
-  setLastValue(res);
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_EQ,
+                              llvm::CmpInst::FCMP_OEQ));
 }
+
+void CodeGenVisitor::Visit(NotEqExpr *expr) {
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_NE,
+                              llvm::CmpInst::FCMP_UNE));
+}
+
 void CodeGenVisitor::Visit(IdExpr *expr) {
   auto v = driver->currentSymbols->lookup(expr->Name);
   if (!v) {
@@ -293,11 +298,40 @@ void CodeGenVisitor::Visit(IdExpr *expr) {
   lastValue = v;
 }
 void CodeGenVisitor::Visit(IfExpr *expr) {}
-void CodeGenVisitor::Visit(GTExpr *expr) {}
 
-void CodeGenVisitor::Visit(GTEExpr *expr) {}
-void CodeGenVisitor::Visit(LTExpr *expr) {}
-void CodeGenVisitor::Visit(LTEExpr *expr) {}
+llvm::Value *
+CodeGenVisitor::emitComparison(Expr *left, Expr *right,
+                               llvm::CmpInst::Predicate intPredicate,
+                               llvm::CmpInst::Predicate floatPredicate) {
+  auto [l, r] = evaluate_bin_expr(left, right);
+  auto predicate =
+      l->getType()->isFloatingPointTy() ? floatPredicate : intPredicate;
+  return driver->Builder.CreateCmp(predicate, l, r);
+}
+
+void CodeGenVisitor::Visit(GTExpr *expr) {
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_SGT,
+                              llvm::CmpInst::FCMP_OGT));
+}
+
+void CodeGenVisitor::Visit(GTEExpr *expr) {
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_SGE,
+                              llvm::CmpInst::FCMP_OGE));
+}
+
+void CodeGenVisitor::Visit(LTExpr *expr) {
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_SLT,
+                              llvm::CmpInst::FCMP_OLT));
+}
+
+void CodeGenVisitor::Visit(LTEExpr *expr) {
+  setLastValue(emitComparison(expr->Left.get(), expr->Right.get(),
+                              llvm::CmpInst::ICMP_SLE,
+                              llvm::CmpInst::FCMP_OLE));
+}
 void CodeGenVisitor::Visit(FuncExpr *expr) {
   log("Visit FuncExpr " + expr->Proto->Name);
 

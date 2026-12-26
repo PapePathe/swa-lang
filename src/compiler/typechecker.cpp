@@ -117,7 +117,12 @@ void TypeCheckVisitor::Visit(DivExpr *expr) {
 
   expr->datatype = expr->Left->datatype->Clone();
 }
-void TypeCheckVisitor::Visit(EqExpr *expr) {}
+void TypeCheckVisitor::Visit(EqExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "=");
+}
+void TypeCheckVisitor::Visit(NotEqExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "!=");
+}
 void TypeCheckVisitor::Visit(IdExpr *expr) {
   log("Visit IdExpr");
   try {
@@ -132,10 +137,18 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
   }
 }
 void TypeCheckVisitor::Visit(IfExpr *expr) {}
-void TypeCheckVisitor::Visit(GTExpr *expr) {}
-void TypeCheckVisitor::Visit(GTEExpr *expr) {}
-void TypeCheckVisitor::Visit(LTExpr *expr) {}
-void TypeCheckVisitor::Visit(LTEExpr *expr) {}
+void TypeCheckVisitor::Visit(GTExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, ">");
+}
+void TypeCheckVisitor::Visit(GTEExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, ">=");
+}
+void TypeCheckVisitor::Visit(LTExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "<");
+}
+void TypeCheckVisitor::Visit(LTEExpr *expr) {
+  expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "<=");
+}
 void TypeCheckVisitor::Visit(FuncExpr *expr) {
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
@@ -445,28 +458,57 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
   }
 }
 
-void TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
+static bool supportsComparison(TypeKind kind, const std::string &opName) {
+  switch (kind) {
+  case TypeKind::Int:
+  case TypeKind::Float:
+  case TypeKind::Byte:
+    return true;
+  case TypeKind::Bool:
+    return opName == "=" || opName == "!=";
+  default:
+    return false;
+  }
+}
+
+bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
                                           std::unique_ptr<Expr> &right,
                                           const Span &span,
                                           const std::string &opName) {
   left->Accept(*this);
   right->Accept(*this);
 
+  if (left->datatype->GetKind() == TypeKind::DirtyType ||
+      right->datatype->GetKind() == TypeKind::DirtyType) {
+    return false;
+  }
+
   if (!left->datatype->IsEqual(right->datatype.get())) {
     errors.push_back(CodeGenException("Type mismatch in comparison", span,
                                       "Cannot compare " +
                                           left->datatype->GetName() + " with " +
                                           right->datatype->GetName()));
-    return;
+    return false;
   }
 
-  auto kind = left->datatype->GetKind();
-  if (kind == TypeKind::Bool || kind == TypeKind::String) {
+  if (!supportsComparison(left->datatype->GetKind(), opName)) {
     errors.push_back(CodeGenException(
         "Invalid Comparison", span,
         "The '" + opName + "' operator is not supported for type '" +
             left->datatype->GetName() + "'"));
+    return false;
   }
+
+  return true;
+}
+
+std::unique_ptr<Type> TypeCheckVisitor::ComparisonType(
+    std::unique_ptr<Expr> &left, std::unique_ptr<Expr> &right,
+    const Span &span, const std::string &opName) {
+  if (ValidateComparison(left, right, span, opName)) {
+    return std::make_unique<TypeBool>(span);
+  }
+  return std::make_unique<TypeDirty>(span);
 }
 
 static std::string validIndexesHint(size_t size) {

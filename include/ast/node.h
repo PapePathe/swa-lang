@@ -86,6 +86,15 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class NotEqExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Left;
+  std::unique_ptr<Expr> Right;
+  NotEqExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right, Span s)
+      : Left(std::move(left)), Right(std::move(right)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class MulExpr : public Expr {
 public:
   std::unique_ptr<Expr> Left;

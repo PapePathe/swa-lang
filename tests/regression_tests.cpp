@@ -240,6 +240,59 @@ TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
   expectOutput(program, "1");
 }
 
+TEST_F(RegressionTest, ComparisonOperators) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(1 < 2, 2 > 1, 2 >= 2, 3 <= 2);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true true true false");
+}
+
+TEST_F(RegressionTest, EqualityOperator) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(1 = 1);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true");
+}
+
+TEST_F(RegressionTest, NotEqualOperator) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 3;
+      let a [2]int := [3, 5];
+      let f float := 1.5;
+      let b bool := true;
+      print(1 != 2, x != a[0], a[1] != x, f != 1.5, b != false);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true false true false true");
+}
+
+TEST_F(RegressionTest, NotEqualOnStringsIsReported) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let s bool := "a" != "b";
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program,
+                       "The '!=' operator is not supported for type 'String'");
+}
+
 TEST_F(RegressionTest, PrintFloat) {
   const std::string program = R"(
     dialect:english;
