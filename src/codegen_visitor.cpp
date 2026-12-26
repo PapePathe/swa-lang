@@ -557,7 +557,9 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentExitBlock =
       llvm::BasicBlock::Create(driver->Context, "exit", TheFunction);
 
-  currentReturnStorage = driver->Builder.CreateAlloca(currentReturnType);
+  if (!currentReturnType->isVoidTy()) {
+    currentReturnStorage = driver->Builder.CreateAlloca(currentReturnType);
+  }
 
   unsigned Idx = 0;
   for (auto &Arg : TheFunction->args()) {
@@ -580,9 +582,13 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
 
   driver->Builder.SetInsertPoint(currentExitBlock);
 
-  llvm::Value *finalRetVal =
-      driver->Builder.CreateLoad(currentReturnType, currentReturnStorage);
-  driver->Builder.CreateRet(finalRetVal);
+  if (currentReturnStorage) {
+    llvm::Value *finalRetVal =
+        driver->Builder.CreateLoad(currentReturnType, currentReturnStorage);
+    driver->Builder.CreateRet(finalRetVal);
+  } else {
+    driver->Builder.CreateRetVoid();
+  }
 
   currentExitBlock = nullptr;
   currentReturnStorage = nullptr;
@@ -707,7 +713,6 @@ void CodeGenVisitor::Visit(ProtoExpr *expr) {
   codegenvisittrace("finish proto expr");
 }
 void CodeGenVisitor::Visit(ReturnExpr *expr) {
-  // FIXME double check this when function returns void
   if (currentReturnStorage) {
     auto res = loadIfAddress(evaluate(expr->Value.get()));
     driver->Builder.CreateStore(res, currentReturnStorage);
