@@ -270,6 +270,11 @@ void TypeCheckVisitor::Visit(ProtoExpr *expr) {}
 void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   log("Visit ReturnExpr");
   if (!expr->Value) {
+    if (currentReturnType && currentReturnType->GetKind() != TypeKind::Void) {
+      errors.push_back(CodeGenException(
+          "Missing return value", expr->span,
+          "Expected " + currentReturnType->GetName(), ""));
+    }
     return;
   }
 
