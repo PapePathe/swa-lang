@@ -148,6 +148,82 @@ protected:
   }
 };
 
+TEST_F(RegressionTest, ReturnLocalVariable) {
+  const std::string program = R"(
+    dialect:english;
+    func get() int {
+      let x int := 5;
+      return x;
+    }
+    start() int {
+      print(get());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "5");
+}
+
+TEST_F(RegressionTest, ReturnArrayElement) {
+  const std::string program = R"(
+    dialect:english;
+    func second() int {
+      let a [2]int := [1, 2];
+      return a[1];
+    }
+    start() int {
+      print(second());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "2");
+}
+
+TEST_F(RegressionTest, ArrayElementInBinaryExpr) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      let b int := 1;
+      print(a[0] + b);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "2");
+}
+
+TEST_F(RegressionTest, ArrayElementsInArithmetic) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [6, 3, 2];
+      let b int := 10;
+      print(b - a[1], a[0] * a[2], a[0] / a[1]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "7 12 2");
+}
+
+TEST_F(RegressionTest, ArrayElementAsCallArgument) {
+  const std::string program = R"(
+    dialect:english;
+    func inc(v int) int {
+      return v + 1;
+    }
+    start() int {
+      let a [2]int := [1, 2];
+      print(inc(a[1]));
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "3");
+}
+
 TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
   const std::string program = R"(
     dialect:english;
@@ -164,6 +240,33 @@ TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
   expectOutput(program, "1");
 }
 
+TEST_F(RegressionTest, UnaryNot) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let b bool := !true;
+      print(b);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "false");
+}
+
+TEST_F(RegressionTest, UnaryNotVariable) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a bool := false;
+      let b bool := !a;
+      print(b);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true");
+}
+
 TEST_F(RegressionTest, UnaryNotOnIntIsReported) {
   const std::string program = R"(
     dialect:english;
@@ -175,6 +278,19 @@ TEST_F(RegressionTest, UnaryNotOnIntIsReported) {
 
   expectOutputContains(program,
                        "The '!' operator cannot be applied to type 'Int'.");
+}
+
+TEST_F(RegressionTest, UnaryMinusVariable) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 5;
+      print(-x);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "-5");
 }
 
 TEST_F(RegressionTest, ReturnTypeMismatchIsReported) {
@@ -306,6 +422,19 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
   expectBuiltProgramOutput(program, "built\n");
 }
 
+TEST_F(RegressionTest, FormattedPrintArrayElement) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      print_f("%d\n", a[1]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "2\n");
+}
+
 TEST_F(RegressionTest, FormattedPrintUndefinedVariableIsReported) {
   const std::string program = R"(
     dialect:english;
@@ -316,6 +445,18 @@ TEST_F(RegressionTest, FormattedPrintUndefinedVariableIsReported) {
   )";
 
   expectOutputContains(program, "nope does not exist");
+}
+
+TEST_F(RegressionTest, AssertEqualOnArrayElementInTest) {
+  const std::string program = R"(
+    dialect:english;
+    test "array" {
+      let a [2]int := [1, 2];
+      assert_equal a[1], 2;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("array"));
 }
 
 TEST_F(RegressionTest, EmptySourceReportsMissingMain) {
