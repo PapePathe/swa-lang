@@ -593,6 +593,71 @@ TEST_F(RegressionTest, LargeVariableInFunctionWithEarlyReturn) {
   expectOutput(program, "1");
 }
 
+TEST_F(RegressionTest, LargeVariableKeepsInitializer) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let big [20000]int := [)" + repeatedList(7, 20000) +
+                              R"(];
+      print(big[0], big[19999]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "7 7");
+}
+
+TEST_F(RegressionTest, LargeVariableWithNonConstantInitializer) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let k int := 3;
+      let big [20000]int := [k, )" + repeatedList(7, 19999) +
+                              R"(];
+      print(big[0], big[1], big[19999]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "3 7 7");
+}
+
+TEST_F(RegressionTest, ArrayLiteralWithNonConstantElements) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 4;
+      let a [3]int := [x, x + 1, -2];
+      let m [2][2]int := [[x, 2], [3, -x]];
+      print(a[0], a[1], a[2], m[0][0], m[0][1], m[1][0], m[1][1]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "4 5 -2 4 2 3 -4");
+}
+
+TEST_F(RegressionTest, LargeVariableWithoutInitializerIsZeroed) {
+  const std::string program = R"(
+    dialect:english;
+    func dirty() int {
+      let used [20000]int := [)" + repeatedList(7, 20000) +
+                              R"(];
+      return used[0];
+    }
+    func fresh() int {
+      let big [20000]int;
+      return big[0] + big[19999];
+    }
+    start() int {
+      print(dirty(), fresh());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "7 0");
+}
+
 TEST_F(RegressionTest, TestModeWithPrint) {
   const std::string program = R"(
     dialect:english;
@@ -631,6 +696,20 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
   )";
 
   expectBuiltProgramOutput(program, "built\n");
+}
+
+TEST_F(RegressionTest, ArrayVariableCopy) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [1, 2, 3];
+      let b [3]int := a;
+      print(b[0], b[2]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1 3");
 }
 
 TEST_F(RegressionTest, StatementAfterReturnIsIgnored) {
@@ -691,6 +770,19 @@ TEST_F(RegressionTest, FloatDivision) {
   expectOutput(program, "1.500000");
 }
 
+TEST_F(RegressionTest, GlobalArrayVariable) {
+  const std::string program = R"(
+    dialect:english;
+    let g [2]int := [1, 2];
+    start() int {
+      print(g[1]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "2");
+}
+
 TEST_F(RegressionTest, FormattedPrintArrayElement) {
   const std::string program = R"(
     dialect:english;
@@ -730,4 +822,19 @@ TEST_F(RegressionTest, AssertEqualOnArrayElementInTest) {
 
 TEST_F(RegressionTest, EmptySourceReportsMissingMain) {
   expectOutputContains("", "main");
+}
+
+TEST_F(RegressionTest, LargeArrayVariableCopy) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let big [20000]int := [)" + repeatedList(5, 20000) +
+                              R"(];
+      let copy [20000]int := big;
+      print(copy[0], copy[19999]);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "5 5");
 }
