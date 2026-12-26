@@ -34,8 +34,10 @@ private:
   llvm::BasicBlock *currentExitBlock = nullptr;
   llvm::AllocaInst *currentReturnStorage = nullptr;
   llvm::Type *currentReturnType = nullptr;
+  SymbolTable *currentFunctionSymbols = nullptr;
 
-  void EmitCleanup(SymbolTable *scope);
+  void emitScopeCleanup(SymbolTable *scope);
+  void emitCleanupUpTo(SymbolTable *outermostScope);
   void setLastFunc(llvm::Function *v);
   void setLastValue(llvm::Value *v);
   void setLastType(llvm::Type *t);

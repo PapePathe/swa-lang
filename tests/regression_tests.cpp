@@ -522,6 +522,77 @@ TEST_F(RegressionTest, DivisionErrorIsLabelledDivision) {
   expectOutputContains(program, "Type mismatch in division");
 }
 
+TEST_F(RegressionTest, LargeVariableInsideIf) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      if 1 < 2 {
+        let big [20000]int;
+        print("inside\n");
+      }
+      print("after\n");
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "inside\nafter\n");
+}
+
+TEST_F(RegressionTest, LargeVariableInsideUntakenElse) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      if 1 < 2 {
+        print("then\n");
+      } else {
+        let big [20000]int;
+        print("else\n");
+      }
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "then\n");
+}
+
+TEST_F(RegressionTest, LargeVariableInsideIfWithEarlyReturn) {
+  const std::string program = R"(
+    dialect:english;
+    func f() int {
+      if 1 < 2 {
+        let big [20000]int;
+        return 1;
+      }
+      return 0;
+    }
+    start() int {
+      print(f());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1");
+}
+
+TEST_F(RegressionTest, LargeVariableInFunctionWithEarlyReturn) {
+  const std::string program = R"(
+    dialect:english;
+    func f() int {
+      let big [20000]int;
+      if 1 < 2 {
+        return 1;
+      }
+      return 0;
+    }
+    start() int {
+      print(f());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1");
+}
+
 TEST_F(RegressionTest, TestModeWithPrint) {
   const std::string program = R"(
     dialect:english;

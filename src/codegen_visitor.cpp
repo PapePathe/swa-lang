@@ -192,6 +192,11 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
   }
   codegenvisittrace("finish block expr");
 
+  auto *insertBlock = driver->Builder.GetInsertBlock();
+  if (insertBlock && !insertBlock->getTerminator()) {
+    emitScopeCleanup(localTable);
+  }
+
   driver->currentSymbols = oldTable;
 }
 const size_t STACK_LIMIT_BYTES = 64 * 1024;
@@ -373,6 +378,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   auto old = driver->currentSymbols;
   auto localTable = old->CreateChild();
   driver->currentSymbols = localTable;
+  currentFunctionSymbols = localTable;
   driver->InsideFunction = true;
   llvm::Function *TheFunction =
       driver->Module->getFunction(expr->Proto->getName());
@@ -416,12 +422,6 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
 
   driver->Builder.SetInsertPoint(currentExitBlock);
 
-  // cleanup heap data
-  for (auto it = driver->currentSymbols->Children.rbegin();
-       it != driver->currentSymbols->Children.rend(); ++it) {
-    EmitCleanup(it->get());
-  }
-
   llvm::Value *finalRetVal =
       driver->Builder.CreateLoad(currentReturnType, currentReturnStorage);
   driver->Builder.CreateRet(finalRetVal);
@@ -429,6 +429,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentExitBlock = nullptr;
   currentReturnStorage = nullptr;
   currentReturnType = nullptr;
+  currentFunctionSymbols = nullptr;
 
   driver->currentSymbols = old;
   driver->InsideFunction = false;
@@ -553,6 +554,7 @@ void CodeGenVisitor::Visit(ReturnExpr *expr) {
     auto res = loadIfAddress(evaluate(expr->Value.get()));
     driver->Builder.CreateStore(res, currentReturnStorage);
   }
+  emitCleanupUpTo(currentFunctionSymbols);
   driver->Builder.CreateBr(currentExitBlock);
 }
 void CodeGenVisitor::Visit(StrExpr *expr) {
@@ -870,14 +872,19 @@ void CodeGenVisitor::Visit(TypePointer *expr) {
   setLastType(llvm::PointerType::getUnqual(driver->Context));
 }
 
-void CodeGenVisitor::EmitCleanup(SymbolTable *scope) {
-  for (auto *ptr : scope->getResourcesToFree()) {
-    llvm::Value *casted =
-        driver->Builder.CreateBitCast(ptr, driver->Builder.getPtrTy());
-    driver->Builder.CreateFree(casted);
+void CodeGenVisitor::emitScopeCleanup(SymbolTable *scope) {
+  const auto &resources = scope->getResourcesToFree();
+  for (auto it = resources.rbegin(); it != resources.rend(); ++it) {
+    driver->Builder.CreateFree(*it);
   }
+}
 
-  for (auto &child : scope->Children) {
-    EmitCleanup(child.get());
+void CodeGenVisitor::emitCleanupUpTo(SymbolTable *outermostScope) {
+  for (auto *scope = driver->currentSymbols; scope;
+       scope = scope->getParent()) {
+    emitScopeCleanup(scope);
+    if (scope == outermostScope) {
+      break;
+    }
   }
 }
