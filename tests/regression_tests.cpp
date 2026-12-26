@@ -240,6 +240,32 @@ TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
   expectOutput(program, "1");
 }
 
+TEST_F(RegressionTest, PrintFloat) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(1.5);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1.500000");
+}
+
+TEST_F(RegressionTest, FloatAddition) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x float := 1.5;
+      let y float := 2.5;
+      print(x + y);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "4.000000");
+}
+
 TEST_F(RegressionTest, UnaryNot) {
   const std::string program = R"(
     dialect:english;
@@ -291,6 +317,19 @@ TEST_F(RegressionTest, UnaryMinusVariable) {
   )";
 
   expectOutput(program, "-5");
+}
+
+TEST_F(RegressionTest, UnaryMinusFloatVariable) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x float := 1.5;
+      print(-x);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "-1.500000");
 }
 
 TEST_F(RegressionTest, ReturnTypeMismatchIsReported) {
@@ -420,6 +459,48 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
   )";
 
   expectBuiltProgramOutput(program, "built\n");
+}
+
+TEST_F(RegressionTest, FloatSubtraction) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x float := 3.0;
+      let y float := 2.0;
+      print(x - y);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1.000000");
+}
+
+TEST_F(RegressionTest, FloatMultiplication) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x float := 3.0;
+      let y float := 2.0;
+      print(x * y);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "6.000000");
+}
+
+TEST_F(RegressionTest, FloatDivision) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x float := 3.0;
+      let y float := 2.0;
+      print(x / y);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1.500000");
 }
 
 TEST_F(RegressionTest, FormattedPrintArrayElement) {
