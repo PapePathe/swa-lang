@@ -59,6 +59,7 @@ private:
                                              llvm::ArrayType *type);
   void storeNonConstantElements(Array_Init_Expr *literal, llvm::Value *storage,
                                 llvm::ArrayType *type);
+  llvm::Value *emitShortCircuit(Expr *left, Expr *right, bool isAnd);
   llvm::Value *emitComparison(Expr *left, Expr *right,
                               llvm::CmpInst::Predicate intPredicate,
                               llvm::CmpInst::Predicate floatPredicate);

@@ -127,7 +127,7 @@ int Parser::getPrecedence(TokenType type) {
   case TokenType::OR:
     return 5;
   case TokenType::AND:
-    return 10;
+    return 7;
   case TokenType::EQUALS:
   case TokenType::NOT_EQUALS:
   case TokenType::LESS_THAN:

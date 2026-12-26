@@ -770,6 +770,78 @@ TEST_F(RegressionTest, FloatDivision) {
   expectOutput(program, "1.500000");
 }
 
+TEST_F(RegressionTest, LogicalAnd) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(true && false, true && true);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "false true");
+}
+
+TEST_F(RegressionTest, LogicalAndBindsLooserThanComparison) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 5;
+      print(x > 1 && x < 10, x > 1 && x > 9);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true false");
+}
+
+TEST_F(RegressionTest, LogicalOr) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(false || true, false || false);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true false");
+}
+
+TEST_F(RegressionTest, LogicalAndShortCircuits) {
+  const std::string program = R"(
+    dialect:english;
+    func loud() bool {
+      print("evaluated\n");
+      return true;
+    }
+    start() int {
+      let b bool := false && loud();
+      print(b);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "false");
+}
+
+TEST_F(RegressionTest, LogicalOrShortCircuits) {
+  const std::string program = R"(
+    dialect:english;
+    func loud() bool {
+      print("evaluated\n");
+      return false;
+    }
+    start() int {
+      let b bool := true || loud();
+      let x int := 5;
+      print(b, x < 0 || x > 1);
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "true true");
+}
+
 TEST_F(RegressionTest, GlobalArrayVariable) {
   const std::string program = R"(
     dialect:english;
