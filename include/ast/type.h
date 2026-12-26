@@ -245,14 +245,18 @@ public:
   TypeSlice(std::unique_ptr<Type> t, Span s) : Type(s), T(std::move(t)) {}
   void Accept(ASTVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Slice; }
-  std::string GetName() const override { return "Slice"; };
+  std::string GetName() const override {
+    return "Slice[" + T->GetName() + "]";
+  };
   bool IsEqual(const Type *other) const override {
-    if (GetKind() == other->GetKind()) {
-      return true;
+    if (GetKind() != other->GetKind()) {
+      return false;
     }
-    return false;
+
+    const auto *otherSlice = static_cast<const TypeSlice *>(other);
+    return T->IsEqual(otherSlice->T.get());
   }
   std::unique_ptr<Type> Clone() const override {
-    return std::move(std::make_unique<TypePointer>(T->Clone(), span));
+    return std::move(std::make_unique<TypeSlice>(T->Clone(), span));
   };
 };
