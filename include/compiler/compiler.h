@@ -14,7 +14,7 @@ public:
   SwaCompiler() {}
   void Build(const std::string &_source);
   void Run(const std::string &_source);
-  void Test(const std::string &_source);
+  int Test(const std::string &_source);
 };
 
 void link(const std::string &objectFile, const std::string &executableName);
