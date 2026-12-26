@@ -67,22 +67,13 @@ CodeGenVisitor::buildFormatStringAndArgs(
     log("buildFormatStringAndArgs arg n: " + std::to_string(i));
     auto expr = expressions[i].get();
     auto *val = evaluate(expr);
-    auto *typ = evaluate(expr->datatype.get());
 
     if (!val) {
       throw std::runtime_error(
           "CodeGen failed inside print string evaluation pass.");
     }
 
-    if (auto *alloca = llvm::dyn_cast<llvm::AllocaInst>(val)) {
-      log("buildFormatStringAndArgs processing alloca");
-      val = driver->Builder.CreateLoad(typ, alloca, "load_val");
-    }
-
-    if (auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(val)) {
-      log("buildFormatStringAndArgs processing gep");
-      val = driver->Builder.CreateLoad(typ, gep, "load_val");
-    }
+    val = loadIfAddress(val);
 
     auto [specifier, isBoolean] = getBaseSwaTypeConfig(expr->datatype.get());
     formatStr += specifier;
@@ -137,18 +128,22 @@ llvm::Type *CodeGenVisitor::evaluate(Type *expr) {
   return setLastType();
 }
 
+llvm::Value *CodeGenVisitor::loadIfAddress(llvm::Value *value) {
+  if (auto *alloca = llvm::dyn_cast_or_null<llvm::AllocaInst>(value)) {
+    return driver->Builder.CreateLoad(alloca->getAllocatedType(), alloca);
+  }
+
+  if (auto *gep = llvm::dyn_cast_or_null<llvm::GEPOperator>(value)) {
+    return driver->Builder.CreateLoad(gep->getResultElementType(), gep);
+  }
+
+  return value;
+}
+
 std::pair<llvm::Value *, llvm::Value *>
 CodeGenVisitor::evaluate_bin_expr(Expr *left, Expr *right) {
-  auto l = evaluate(left);
-  auto r = evaluate(right);
-
-  if (auto a = llvm::dyn_cast<llvm::AllocaInst>(l)) {
-    l = driver->Builder.CreateLoad(a->getAllocatedType(), a);
-  }
-
-  if (auto a = llvm::dyn_cast<llvm::AllocaInst>(r)) {
-    r = driver->Builder.CreateLoad(a->getAllocatedType(), a);
-  }
+  auto l = loadIfAddress(evaluate(left));
+  auto r = loadIfAddress(evaluate(right));
 
   return {l, r};
 }
@@ -441,12 +436,7 @@ void CodeGenVisitor::Visit(Formatted_Print_Expr *expr) {
       throw std::runtime_error("CodeGen failed\n");
     }
 
-    if (auto alloca = llvm::dyn_cast<llvm::AllocaInst>(r)) {
-      r = driver->Builder.CreateLoad(alloca->getAllocatedType(), alloca,
-                                     "load_val");
-    }
-
-    vals.push_back(std::move(r));
+    vals.push_back(loadIfAddress(r));
   }
 
   auto val = driver->Builder.CreateCall(printfn, vals);
@@ -481,7 +471,7 @@ void CodeGenVisitor::Visit(ProtoExpr *expr) {
 void CodeGenVisitor::Visit(ReturnExpr *expr) {
   // FIXME double check this when function returns void
   if (currentReturnStorage) {
-    auto res = evaluate(expr->Value.get());
+    auto res = loadIfAddress(evaluate(expr->Value.get()));
     driver->Builder.CreateStore(res, currentReturnStorage);
   }
   driver->Builder.CreateBr(currentExitBlock);
@@ -530,14 +520,14 @@ void CodeGenVisitor::Visit(SubExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(UnaryMinusExpr *expr) {
-  auto val = evaluate(expr->Right.get());
+  auto val = loadIfAddress(evaluate(expr->Right.get()));
   auto res = driver->Builder.CreateNeg(val);
 
   setLastValue(res);
 }
 
 void CodeGenVisitor::Visit(UnaryNotExpr *expr) {
-  auto val = evaluate(expr->Right.get());
+  auto val = loadIfAddress(evaluate(expr->Right.get()));
   auto res = driver->Builder.CreateNot(val);
 
   setLastValue(res);
@@ -556,13 +546,7 @@ void CodeGenVisitor::Visit(CallExpr *expr) {
     std::vector<llvm::Value *> args;
 
     for (auto &arg : expr->Args) {
-      auto val = evaluate(arg.get());
-
-      if (auto alloca = llvm::dyn_cast<llvm::AllocaInst>(val)) {
-        val = driver->Builder.CreateLoad(alloca->getAllocatedType(), alloca,
-                                         "load_val");
-      }
-      args.push_back(val);
+      args.push_back(loadIfAddress(evaluate(arg.get())));
     }
 
     auto c = driver->Builder.CreateCall(ft, args);
@@ -597,7 +581,10 @@ void CodeGenVisitor::Visit(Test_Expr *expr) {
       llvm::BasicBlock::Create(driver->Context, "entry", testFunc);
   driver->Builder.SetInsertPoint(entry);
 
+  const bool wasInsideFunction = driver->InsideFunction;
+  driver->InsideFunction = true;
   expr->Body->Accept(*this);
+  driver->InsideFunction = wasInsideFunction;
   driver->Builder.CreateRetVoid();
   if (oldInsertPoint) {
     driver->Builder.SetInsertPoint(oldInsertPoint);
@@ -607,8 +594,8 @@ void CodeGenVisitor::Visit(Test_Expr *expr) {
 }
 
 void CodeGenVisitor::Visit(Assert_Equal_Expr *expr) {
-  auto l = evaluate(expr->Left.get());
-  auto r = evaluate(expr->Right.get());
+  auto l = loadIfAddress(evaluate(expr->Left.get()));
+  auto r = loadIfAddress(evaluate(expr->Right.get()));
 
   auto is_eq = driver->Builder.CreateICmpEQ(l, r);
   llvm::Function *parent = driver->Builder.GetInsertBlock()->getParent();

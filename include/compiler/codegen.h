@@ -44,6 +44,7 @@ private:
   llvm::Function *getLastFunc();
   llvm::Value *evaluate(Expr *expr);
   llvm::Type *evaluate(Type *expr);
+  llvm::Value *loadIfAddress(llvm::Value *value);
   std::pair<llvm::Value *, llvm::Value *> evaluate_bin_expr(Expr *left,
                                                             Expr *right);
   std::pair<std::string, std::vector<llvm::Value *>> buildFormatStringAndArgs(
