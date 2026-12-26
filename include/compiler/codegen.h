@@ -62,6 +62,7 @@ private:
   llvm::Value *emitShortCircuit(Expr *left, Expr *right, bool isAnd);
   void emitAssertion(llvm::Value *passed, const std::string &failFormat,
                      std::vector<llvm::Value *> failArgs);
+  llvm::GlobalVariable *testFailedFlag();
   llvm::Value *emitComparison(Expr *left, Expr *right,
                               llvm::CmpInst::Predicate intPredicate,
                               llvm::CmpInst::Predicate floatPredicate);

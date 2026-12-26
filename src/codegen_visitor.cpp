@@ -930,6 +930,7 @@ void CodeGenVisitor::emitAssertion(llvm::Value *passed,
   failArgs.insert(failArgs.begin(), formatStr);
 
   driver->Builder.CreateCall(printfunc, failArgs);
+  driver->Builder.CreateStore(driver->Builder.getTrue(), testFailedFlag());
   driver->Builder.CreateBr(continueBB);
 
   driver->Builder.SetInsertPoint(continueBB);
@@ -957,6 +958,17 @@ void CodeGenVisitor::Visit(Assert_Greater_Than_Expr *expr) {
 void CodeGenVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
   throw std::runtime_error("Not implemented");
 }
+llvm::GlobalVariable *CodeGenVisitor::testFailedFlag() {
+  if (auto *flag = driver->Module->getNamedGlobal("swa_test_failed")) {
+    return flag;
+  }
+
+  return new llvm::GlobalVariable(*driver->Module, driver->Builder.getInt1Ty(),
+                                  false, llvm::GlobalValue::InternalLinkage,
+                                  driver->Builder.getFalse(),
+                                  "swa_test_failed");
+}
+
 void CodeGenVisitor::generateTestEntrypoint(
     const std::vector<std::string> &testNames) {
   if (auto *userMain = driver->Module->getFunction("main")) {
@@ -983,11 +995,25 @@ void CodeGenVisitor::generateTestEntrypoint(
       driver->Builder.CreateCall(printfunc,
                                  {driver->Builder.CreateGlobalString(runMsg)});
 
+      auto *flag = testFailedFlag();
+      driver->Builder.CreateStore(driver->Builder.getFalse(), flag);
       driver->Builder.CreateCall(targetTest);
 
+      auto *failed =
+          driver->Builder.CreateLoad(driver->Builder.getInt1Ty(), flag);
+      llvm::BasicBlock *passBB =
+          llvm::BasicBlock::Create(driver->Context, "test-pass", mainFunc);
+      llvm::BasicBlock *nextBB =
+          llvm::BasicBlock::Create(driver->Context, "test-next", mainFunc);
+      driver->Builder.CreateCondBr(failed, nextBB, passBB);
+
+      driver->Builder.SetInsertPoint(passBB);
       std::string passMsg = "  -> \033[32m[PASS]\033[0m\n";
       driver->Builder.CreateCall(printfunc,
                                  {driver->Builder.CreateGlobalString(passMsg)});
+      driver->Builder.CreateBr(nextBB);
+
+      driver->Builder.SetInsertPoint(nextBB);
     } else {
       driver->Builder.CreateCall(printfunc, {driver->Builder.CreateGlobalString(
                                                 "Function " + testMangledName +
