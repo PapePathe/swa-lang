@@ -1063,7 +1063,7 @@ TEST_F(JITOutputTest, TestFrameworkAssertEqual) {
   assertSwaTestOutput(
       program,
       "[RUN] swa_test_assert_equal_success\n  -> \x1B[31m[FAIL]\x1B[0m "
-      "Expected 11, but got 10\n  -> \x1B[32m[PASS]\x1B[0m\n");
+      "Expected 11, but got 10\n");
 }
 
 TEST_F(JITOutputTest, TestFrameworkAssertTrue) {
@@ -1076,9 +1076,9 @@ TEST_F(JITOutputTest, TestFrameworkAssertTrue) {
     }
   )";
 
-  assertSwaTestOutput(
-      program, "[RUN] swa_test_assert_true\n  -> \x1B[31m[FAIL]\x1B[0m "
-               "Expected true, but got false\n  -> \x1B[32m[PASS]\x1B[0m\n");
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_assert_true\n  -> \x1B[31m[FAIL]\x1B[0m "
+                      "Expected true, but got false\n");
 }
 
 TEST_F(JITOutputTest, TestFrameworkAssertTrueOnInt) {
@@ -1094,6 +1094,23 @@ TEST_F(JITOutputTest, TestFrameworkAssertTrueOnInt) {
                "swa_source:4:19\n   |\n 4 |       assert_true 3;\n   |         "
                "          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m assert_true "
                "expects Bool but got Int\n\n");
+}
+
+TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
+  std::string program = R"(
+    dialect:english;
+    test "fails" {
+      assert_equal 1, 2;
+    }
+    test "passes" {
+      assert_equal 2, 2;
+    }
+  )";
+
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_fails\n  -> \x1B[31m[FAIL]\x1B[0m "
+                      "Expected 2, but got 1\n[RUN] swa_test_passes\n  -> "
+                      "\x1B[32m[PASS]\x1B[0m\n");
 }
 
 TEST_F(JITOutputTest, Self_Referencing_Struct) {
