@@ -33,10 +33,12 @@ struct Token {
 
 class SourceManager {
   std::string source;
+  std::string name;
   std::vector<size_t> lineOffsets;
 
 public:
-  explicit SourceManager(std::string src) : source(std::move(src)) {
+  explicit SourceManager(std::string src, std::string sourceName = "swa_source")
+      : source(std::move(src)), name(std::move(sourceName)) {
     lineOffsets.push_back(0);
     for (size_t i = 0; i < source.size(); ++i) {
       if (source[i] == '\n') {
@@ -57,6 +59,8 @@ public:
     size_t colIdx = loc.offset - lineOffsets[lineIdx] + 1;
     return {lineIdx + 1, colIdx};
   }
+
+  const std::string &getName() const { return name; }
 
   std::string getLineSnippet(size_t lineNum) const {
     if (lineNum == 0 || lineNum > lineOffsets.size())

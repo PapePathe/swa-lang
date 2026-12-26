@@ -11,7 +11,7 @@ void ParserException::emitDiagnostic(const SourceManager &sm,
 
   // 1. Core Header Block (Bold Red formatting)
   std::cout << "\033[1;31m" << error_category << "\033[0m: " << message << "\n";
-  std::cout << "  --> swa_source:" << line << ":" << col << "\n";
+  std::cout << "  --> " << sm.getName() << ":" << line << ":" << col << "\n";
 
   // 2. Code Frame Context Line
   std::cout << "   |\n";

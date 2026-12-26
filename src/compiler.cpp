@@ -52,8 +52,9 @@ analyzeProgram(BlockExpr *program,
   return check.finalize();
 }
 
-void SwaCompiler::Run(const std::string &_source) {
-  SourceManager sm(_source);
+int SwaCompiler::Run(const std::string &_source,
+                     const std::string &sourceName) {
+  SourceManager sm(_source, sourceName);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
   Parser parser(l.tokenize());
@@ -77,7 +78,7 @@ void SwaCompiler::Run(const std::string &_source) {
     if (!Fn) {
       throw std::runtime_error("Function main not defined");
     }
-    engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+    return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const ParserException &err) {
@@ -85,10 +86,12 @@ void SwaCompiler::Run(const std::string &_source) {
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm, "type check error");
   }
+  return 1;
 }
 
-void SwaCompiler::Build(const std::string &_source) {
-  SourceManager sm(_source);
+int SwaCompiler::Build(const std::string &_source,
+                       const std::string &sourceName) {
+  SourceManager sm(_source, sourceName);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
   Parser parser(l.tokenize());
@@ -108,6 +111,7 @@ void SwaCompiler::Build(const std::string &_source) {
     auto targetMachine = createHostTargetMachine();
     emitObjectFile(driver->Module.get(), targetMachine.get());
     link("output.o", "output");
+    return 0;
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const ParserException &err) {
@@ -115,10 +119,12 @@ void SwaCompiler::Build(const std::string &_source) {
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm, "type check error");
   }
+  return 1;
 }
 
-int SwaCompiler::Test(const std::string &_source) {
-  SourceManager sm(_source);
+int SwaCompiler::Test(const std::string &_source,
+                      const std::string &sourceName) {
+  SourceManager sm(_source, sourceName);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
   Parser parser(l.tokenize());

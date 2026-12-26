@@ -204,7 +204,7 @@ jobs:
         include:
           - distro: ubuntu
             image: ubuntu:latest
-            cmd: "apt-get update && apt-get install -y ./swacompiler_0.0.1_amd64.deb && swa run"
+            cmd: "apt-get update && apt-get install -y ./swacompiler_0.0.1_amd64.deb && echo 'dialect:english; start() int { return 0; }' > hello.swa && swa run hello.swa"
           - distro: fedora
             image: fedora:latest
             cmd: "dnf install -y ./swa*.rpm && swa --version"
