@@ -401,9 +401,9 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
   } else if (opName == "-") {
     opTitle = "subtraction";
   } else if (opName == "*") {
-    opTitle = "division";
-  } else if (opName == "-") {
     opTitle = "multiplication";
+  } else if (opName == "/") {
+    opTitle = "division";
   }
 
   if (!left->datatype->IsEqual(right->datatype.get())) {

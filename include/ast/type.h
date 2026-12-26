@@ -172,12 +172,13 @@ public:
   TypeStruct(std::string name, Span s) : Type(s), Name(name) {}
   void Accept(ASTVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Struct; }
-  std::string GetName() const override { return "Struct"; };
+  std::string GetName() const override { return "Struct " + Name; };
   bool IsEqual(const Type *other) const override {
-    if (GetKind() == other->GetKind()) {
-      return true;
+    if (other->GetKind() != TypeKind::Struct) {
+      return false;
     }
-    return false;
+
+    return Name == static_cast<const TypeStruct *>(other)->Name;
   }
 
   std::unique_ptr<Type> Clone() const override {

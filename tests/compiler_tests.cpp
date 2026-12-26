@@ -1113,7 +1113,7 @@ TEST_F(JITOutputTest, Error_VariableTypeMismatch) {
 TEST_F(JITOutputTest, Error_IntMultiplyString) {
   std::string input = "let x int := 10 * \"5\";";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
       "swa_source:1:14\n   |\n 1 | let x int := 10 * \"5\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1125,7 +1125,7 @@ TEST_F(JITOutputTest, Error_IntMultiplyString) {
 TEST_F(JITOutputTest, Error_BoolDivideInt) {
   std::string input = "let x int := true / 2;";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in  \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
       "swa_source:1:14\n   |\n 1 | let x int := true / 2;\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1137,7 +1137,7 @@ TEST_F(JITOutputTest, Error_BoolDivideInt) {
 TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
   std::string input = "let x int := (5 * (10 - 2)) + (\"invalid\" / 2);";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in  \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
       "swa_source:1:31\n   |\n 1 | let x int := (5 * (10 - 2)) + (\"invalid\" "
       "/ 2);\n   |                               "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1178,7 +1178,7 @@ TEST_F(JITOutputTest, Error_OperatorPrecedenceMismatch) {
   // multiplication
   std::string input = "let x int := 10 + 20 * \"3\";";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
       "swa_source:1:19\n   |\n 1 | let x int := 10 + 20 * \"3\";\n   |         "
       "          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1227,8 +1227,8 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '+' variable of type Int with a value of type "
-      "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in  \n  --> "
-      "swa_source:1:56\n   |\n 1 | let a int := 1; let b int := 2; let c int "
+      "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
+      "division \n  --> swa_source:1:56\n   |\n 1 | let a int := 1; let b int := 2; let c int "
       ":= (a + (b * (10 / (a + \"str\"))));\n   |                              "
       "                          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1237,7 +1237,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '/' "
       "variable of type Int with a value of type Dirty(TypeChecking "
-      "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in division "
+      "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication "
       "\n  --> swa_source:1:51\n   |\n 1 | let a int := 1; let b int := 2; let "
       "c int := (a + (b * (10 / (a + \"str\"))));\n   |                        "
       "                           "
@@ -1272,7 +1272,7 @@ TEST_F(JITOutputTest, Error_BooleanNumericMixedOp) {
   std::string input =
       "let a int := 5; let b bool := true; let res int := a + (b * 10);";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
       "swa_source:1:56\n   |\n 1 | let a int := 5; let b bool := true; let res "
       "int := a + (b * 10);\n   |                                              "
       "          "
@@ -1310,7 +1310,7 @@ TEST_F(JITOutputTest, Error_StringAdditionAttempt) {
 TEST_F(JITOutputTest, Error_MultiplyStringWithInt) {
   std::string input = "let x string := \"hello\"; let y int := x * 5;";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
       "swa_source:1:39\n   |\n 1 | let x string := \"hello\"; let y int := x * "
       "5;\n   |                                       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
