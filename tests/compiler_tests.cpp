@@ -614,6 +614,31 @@ TEST_F(JITOutputTest, Call_Function_That_Does_Not_Exist) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Call_Function_With_Wrong_Argument_Type) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int {
+      return a + b;
+    }
+    start() int {
+      print(add(1, "x"));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:7:20\n"
+      "   |\n"
+      " 7 |       print(add(1, \"x\"));\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m Argument 2 of 'add' expects Int but got String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, FunctionCalls1) {
   std::string program = R"(
     dialect:english;

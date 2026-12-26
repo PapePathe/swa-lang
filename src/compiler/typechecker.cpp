@@ -357,6 +357,25 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
                 " argument(s) but got " + std::to_string(expr->Args.size()),
             ""));
         expr->datatype = std::make_unique<TypeDirty>(expr->span);
+        return;
+      }
+
+      if (sym->proto) {
+        for (size_t i = 0; i < expr->Args.size(); ++i) {
+          const Type *expected = sym->proto->ArgsTypes[i].get();
+          const Type *actual = expr->Args[i]->datatype.get();
+          if (!actual || actual->GetKind() == TypeKind::DirtyType) {
+            continue;
+          }
+          if (!expected->IsEqual(actual)) {
+            errors.push_back(CodeGenException(
+                "Incompatible argument type", expr->Args[i]->span,
+                "Argument " + std::to_string(i + 1) + " of '" + id->Name +
+                    "' expects " + expected->GetName() + " but got " +
+                    actual->GetName(),
+                ""));
+          }
+        }
       }
       return;
     } catch (...) {
