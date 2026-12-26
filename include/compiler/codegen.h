@@ -78,8 +78,8 @@ public:
   }
 
   std::vector<std::string>
-  visitTestExpressions(std::vector<std::unique_ptr<Test_Expr>> tests);
-  void visitProgram(BlockExpr *program);
+  visitProgram(BlockExpr *program,
+               const std::vector<std::unique_ptr<Test_Expr>> &tests = {});
 
   std::unique_ptr<SwaCompilerDriver> finalize() { return std::move(driver); }
 
