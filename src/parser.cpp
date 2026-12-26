@@ -119,7 +119,11 @@ std::unique_ptr<Expr> Parser::parseStatement() {
 
   trace("end parse statement\n");
 
-  return parseExpression();
+  auto expr = parseExpression();
+  if (!isAtEnd() && current().type == TokenType::SEMICOLON) {
+    expect(TokenType::SEMICOLON);
+  }
+  return expr;
 }
 
 int Parser::getPrecedence(TokenType type) {
