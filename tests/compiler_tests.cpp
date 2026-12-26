@@ -594,6 +594,42 @@ TEST_F(JITOutputTest, PrintArgc) {
   assertSwaOutput(program, "argc = 0");
 }
 
+TEST_F(JITOutputTest, Slice_Variable_Copy) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let s []int;
+      let t []int := s;
+      print("ok");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "ok");
+}
+
+TEST_F(JITOutputTest, Slices_Of_Different_Types_Are_Incompatible) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let s []int;
+      let t []string := s;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
+      "  --> swa_source:5:25\n"
+      "   |\n"
+      " 5 |       let t []string := s;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m "
+      "Expected Slice[String] but got Slice[Int]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Call_Function_That_Does_Not_Exist) {
   std::string program = R"(
     dialect:english;
