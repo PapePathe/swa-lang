@@ -1156,6 +1156,26 @@ TEST_F(JITOutputTest, Pointers_To_Different_Structs_Are_Incompatible) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Print_Struct_Is_Reported) {
+  std::string program = R"(
+    dialect:english;
+    struct Node {
+      value int,
+    }
+    start() int {
+      let n Node;
+      print(n);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(
+      program, "\x1B[1;31mtype check error\x1B[0m: Unsupported print "
+               "argument\n  --> swa_source:8:13\n   |\n 8 |       print(n);\n  "
+               " |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot "
+               "print a value of type Struct Node\n\n");
+}
+
 TEST_F(JITOutputTest, Reference_To_Undefined_Struct) {
   std::string program = R"(
     dialect:english;
