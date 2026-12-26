@@ -910,6 +910,33 @@ void CodeGenVisitor::Visit(Assert_Equal_Expr *expr) {
                 {r, l});
 }
 
+void CodeGenVisitor::emitComparisonAssertion(
+    Expr *left, Expr *right, llvm::CmpInst::Predicate intPredicate,
+    llvm::CmpInst::Predicate floatPredicate, const std::string &opName) {
+  auto [l, r] = evaluate_bin_expr(left, right);
+  const bool isFloat = l->getType()->isFloatingPointTy();
+  auto passed =
+      driver->Builder.CreateCmp(isFloat ? floatPredicate : intPredicate, l, r);
+
+  const bool isBool = l->getType()->isIntegerTy(1);
+  auto printable = [&](llvm::Value *value) -> llvm::Value * {
+    if (isFloat) {
+      return driver->Builder.CreateFPExt(value, driver->Builder.getDoubleTy());
+    }
+    if (isBool) {
+      return driver->Builder.CreateSelect(
+          value, driver->Builder.CreateGlobalString("true"),
+          driver->Builder.CreateGlobalString("false"));
+    }
+    return driver->Builder.CreateIntCast(value, driver->Builder.getInt32Ty(),
+                                         true);
+  };
+
+  const std::string spec = isFloat ? "%f" : isBool ? "%s" : "%d";
+  emitAssertion(passed, "Expected " + spec + " " + opName + " " + spec,
+                {printable(l), printable(r)});
+}
+
 void CodeGenVisitor::emitAssertion(llvm::Value *passed,
                                    const std::string &failFormat,
                                    std::vector<llvm::Value *> failArgs) {
@@ -937,7 +964,9 @@ void CodeGenVisitor::emitAssertion(llvm::Value *passed,
 }
 
 void CodeGenVisitor::Visit(Assert_Not_Equal_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  emitComparisonAssertion(expr->Left.get(), expr->Right.get(),
+                          llvm::CmpInst::ICMP_NE, llvm::CmpInst::FCMP_UNE,
+                          "!=");
 }
 void CodeGenVisitor::Visit(Assert_True_Expr *expr) {
   auto value = loadIfAddress(evaluate(expr->Assertion.get()));
@@ -949,16 +978,24 @@ void CodeGenVisitor::Visit(Assert_False_Expr *expr) {
                 "Expected false, but got true", {});
 }
 void CodeGenVisitor::Visit(Assert_Less_Than_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  emitComparisonAssertion(expr->Left.get(), expr->Right.get(),
+                          llvm::CmpInst::ICMP_SLT, llvm::CmpInst::FCMP_OLT,
+                          "<");
 }
 void CodeGenVisitor::Visit(Assert_Less_Than_Equal_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  emitComparisonAssertion(expr->Left.get(), expr->Right.get(),
+                          llvm::CmpInst::ICMP_SLE, llvm::CmpInst::FCMP_OLE,
+                          "<=");
 }
 void CodeGenVisitor::Visit(Assert_Greater_Than_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  emitComparisonAssertion(expr->Left.get(), expr->Right.get(),
+                          llvm::CmpInst::ICMP_SGT, llvm::CmpInst::FCMP_OGT,
+                          ">");
 }
 void CodeGenVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  emitComparisonAssertion(expr->Left.get(), expr->Right.get(),
+                          llvm::CmpInst::ICMP_SGE, llvm::CmpInst::FCMP_OGE,
+                          ">=");
 }
 llvm::GlobalVariable *CodeGenVisitor::testFailedFlag() {
   if (auto *flag = driver->Module->getNamedGlobal("swa_test_failed")) {

@@ -1129,6 +1129,66 @@ TEST_F(JITOutputTest, TestFrameworkAssertFalseOnInt) {
                "expects Bool but got Int\n\n");
 }
 
+TEST_F(JITOutputTest, TestFrameworkComparisonAsserts) {
+  std::string program = R"(
+    dialect:english;
+    test "passes" {
+      let x int := 2;
+      let f float := 1.5;
+      assert_not_equal 1, x;
+      assert_less_than 1, x;
+      assert_less_than_or_equals x, 2;
+      assert_greater_than x, 1;
+      assert_greater_than_or_equals 2, x;
+      assert_less_than f, 2.5;
+      assert_not_equal true, false;
+    }
+    test "fails" {
+      let x int := 2;
+      let f float := 1.5;
+      assert_not_equal x, 2;
+      assert_less_than 3, x;
+      assert_less_than_or_equals 3, x;
+      assert_greater_than 1, x;
+      assert_greater_than_or_equals 1, x;
+      assert_greater_than f, 2.5;
+      assert_not_equal false, false;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program, "[RUN] swa_test_passes\n  -> \x1B[32m[PASS]\x1B[0m\n"
+               "[RUN] swa_test_fails\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 2 != 2\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 3 < 2\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 3 <= 2\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 1 > 2\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 1 >= 2\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected 1.500000 > 2.500000\n"
+               "  -> \x1B[31m[FAIL]\x1B[0m Expected false != false\n");
+}
+
+TEST_F(JITOutputTest, TestFrameworkComparisonAssertTypeMismatch) {
+  std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_less_than 1, 2.5;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program,
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in comparison\n  --> "
+      "swa_source:4:7\n   |\n 4 |       assert_less_than 1, 2.5;\n   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m Cannot compare Int with Float\n\n");
+}
+
 TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
   std::string program = R"(
     dialect:english;

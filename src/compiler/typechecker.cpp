@@ -514,7 +514,7 @@ void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
   expr->Right->Accept(*this);
 }
 void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateComparison(expr->Left, expr->Right, expr->span, "!=");
 }
 void TypeCheckVisitor::ValidateBoolAssertion(Expr *assertion,
                                              const std::string &assertName) {
@@ -535,16 +535,16 @@ void TypeCheckVisitor::Visit(Assert_False_Expr *expr) {
   ValidateBoolAssertion(expr->Assertion.get(), "assert_false");
 }
 void TypeCheckVisitor::Visit(Assert_Less_Than_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateComparison(expr->Left, expr->Right, expr->span, "<");
 }
 void TypeCheckVisitor::Visit(Assert_Less_Than_Equal_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateComparison(expr->Left, expr->Right, expr->span, "<=");
 }
 void TypeCheckVisitor::Visit(Assert_Greater_Than_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateComparison(expr->Left, expr->Right, expr->span, ">");
 }
 void TypeCheckVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateComparison(expr->Left, expr->Right, expr->span, ">=");
 }
 
 // Types
