@@ -78,9 +78,11 @@ private:
 public:
   explicit CodeGenVisitor(std::unique_ptr<SwaCompilerDriver> d)
       : driver(std::move(d)) {
-    debugLog.open("codegen_debug.log", std::ios::out | std::ios::trunc);
-    if (!debugLog.is_open()) {
-      throw std::runtime_error("cannot open log file");
+    if (driver->Debug) {
+      debugLog.open("codegen_debug.log", std::ios::out | std::ios::trunc);
+      if (!debugLog.is_open()) {
+        throw std::runtime_error("cannot open codegen_debug.log");
+      }
     }
   }
 

@@ -43,6 +43,7 @@ public:
   DebugInfoContext DebugInfo;
   bool TestMode;
   bool InsideFunction = false;
+  bool Debug = false;
 
   explicit SwaCompilerDriver(std::string moduleName)
       : Builder(Context),

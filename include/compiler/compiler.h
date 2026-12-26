@@ -11,6 +11,9 @@
 
 class SwaCompiler {
 public:
+  bool Debug = false;
+  std::string LLVMOutputPath;
+
   SwaCompiler() {}
   int Build(const std::string &_source,
             const std::string &sourceName = "swa_source",

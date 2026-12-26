@@ -53,9 +53,11 @@ private:
 public:
   TypeCheckVisitor(std::unique_ptr<SwaCompilerDriver> d)
       : driver(std::move(d)) {
-    debugLog.open("typecheck_debug.log", std::ios::out | std::ios::trunc);
-    if (!debugLog.is_open()) {
-      std::cerr << "Failed to open debug log: " << strerror(errno) << std::endl;
+    if (driver->Debug) {
+      debugLog.open("typecheck_debug.log", std::ios::out | std::ios::trunc);
+      if (!debugLog.is_open()) {
+        throw std::runtime_error("cannot open typecheck_debug.log");
+      }
     }
   }
 

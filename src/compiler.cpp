@@ -63,6 +63,7 @@ int SwaCompiler::Run(const std::string &_source,
   try {
     auto program = parser.parseProgram();
     auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
+    driver->Debug = Debug;
 
     initTargetTripleAndDataLayout(driver->Module.get());
     driver = analyzeProgram(program.get(), {}, std::move(driver));
@@ -70,7 +71,9 @@ int SwaCompiler::Run(const std::string &_source,
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
     gen.visitProgram(program.get());
     driver = gen.finalize();
-    dumpModuleToFile(driver->Module.get(), "run_module.ll");
+    if (!LLVMOutputPath.empty()) {
+      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
+    }
     verifyModule(driver->Module.get());
 
     llvm::ExecutionEngine *engine =
@@ -101,6 +104,7 @@ int SwaCompiler::Build(const std::string &_source,
   try {
     auto program = parser.parseProgram();
     auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
+    driver->Debug = Debug;
 
     initTargetTripleAndDataLayout(driver->Module.get());
     driver = analyzeProgram(program.get(), {}, std::move(driver));
@@ -108,6 +112,9 @@ int SwaCompiler::Build(const std::string &_source,
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
     gen.visitProgram(program.get());
     driver = gen.finalize();
+    if (!LLVMOutputPath.empty()) {
+      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
+    }
     verifyModule(driver->Module.get());
 
     auto targetMachine = createHostTargetMachine();
@@ -147,6 +154,7 @@ int SwaCompiler::Test(const std::string &_source,
     auto program = parser.parseProgram();
     auto tests = parser.Tests();
     auto driver = std::make_unique<SwaCompilerDriver>("swa_test_module", true);
+    driver->Debug = Debug;
 
     initTargetTripleAndDataLayout(driver->Module.get());
     driver = analyzeProgram(program.get(), tests, std::move(driver));
@@ -156,7 +164,9 @@ int SwaCompiler::Test(const std::string &_source,
     gen.generateTestEntrypoint(testNames);
 
     driver = gen.finalize();
-    dumpModuleToFile(driver->Module.get(), "test_module.ll");
+    if (!LLVMOutputPath.empty()) {
+      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
+    }
     verifyModule(driver->Module.get());
 
     llvm::ExecutionEngine *engine =
@@ -179,9 +189,8 @@ void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
   llvm::raw_fd_ostream fileStream(filename, errorCode, llvm::sys::fs::OF_None);
 
   if (errorCode) {
-    llvm::errs() << "Error opening file for dumping IR: " << errorCode.message()
-                 << "\n";
-    return;
+    throw std::runtime_error("cannot write " + filename + ": " +
+                             errorCode.message());
   }
 
   module->print(fileStream, nullptr);
