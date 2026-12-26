@@ -516,20 +516,23 @@ void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
 void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
   throw std::runtime_error("Not implemented");
 }
-void TypeCheckVisitor::Visit(Assert_True_Expr *expr) {
-  expr->Assertion->Accept(*this);
+void TypeCheckVisitor::ValidateBoolAssertion(Expr *assertion,
+                                             const std::string &assertName) {
+  assertion->Accept(*this);
 
-  const auto kind = expr->Assertion->datatype->GetKind();
+  const auto kind = assertion->datatype->GetKind();
   if (kind != TypeKind::Bool && kind != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException("Incompatible type",
-                                      expr->Assertion->span,
-                                      "assert_true expects Bool but got " +
-                                          expr->Assertion->datatype->GetName(),
+    errors.push_back(CodeGenException("Incompatible type", assertion->span,
+                                      assertName + " expects Bool but got " +
+                                          assertion->datatype->GetName(),
                                       ""));
   }
 }
+void TypeCheckVisitor::Visit(Assert_True_Expr *expr) {
+  ValidateBoolAssertion(expr->Assertion.get(), "assert_true");
+}
 void TypeCheckVisitor::Visit(Assert_False_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  ValidateBoolAssertion(expr->Assertion.get(), "assert_false");
 }
 void TypeCheckVisitor::Visit(Assert_Less_Than_Expr *expr) {
   throw std::runtime_error("Not implemented");

@@ -944,7 +944,9 @@ void CodeGenVisitor::Visit(Assert_True_Expr *expr) {
   emitAssertion(value, "Expected true, but got false", {});
 }
 void CodeGenVisitor::Visit(Assert_False_Expr *expr) {
-  throw std::runtime_error("Not implemented");
+  auto value = loadIfAddress(evaluate(expr->Assertion.get()));
+  emitAssertion(driver->Builder.CreateNot(value),
+                "Expected false, but got true", {});
 }
 void CodeGenVisitor::Visit(Assert_Less_Than_Expr *expr) {
   throw std::runtime_error("Not implemented");

@@ -1096,6 +1096,39 @@ TEST_F(JITOutputTest, TestFrameworkAssertTrueOnInt) {
                "expects Bool but got Int\n\n");
 }
 
+TEST_F(JITOutputTest, TestFrameworkAssertFalse) {
+  std::string program = R"(
+    dialect:english;
+    test "passes" {
+      assert_false 2 < 1;
+    }
+    test "fails" {
+      let b bool := true;
+      assert_false b;
+    }
+  )";
+
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_passes\n  -> \x1B[32m[PASS]\x1B[0m\n"
+                      "[RUN] swa_test_fails\n  -> \x1B[31m[FAIL]\x1B[0m "
+                      "Expected false, but got true\n");
+}
+
+TEST_F(JITOutputTest, TestFrameworkAssertFalseOnInt) {
+  std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_false 3;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program, "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
+               "swa_source:4:20\n   |\n 4 |       assert_false 3;\n   |        "
+               "            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m assert_false "
+               "expects Bool but got Int\n\n");
+}
+
 TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
   std::string program = R"(
     dialect:english;

@@ -40,6 +40,7 @@ private:
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
+  void ValidateBoolAssertion(Expr *assertion, const std::string &assertName);
   bool IsConstantExpression(const Expr *expr) const;
   bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
