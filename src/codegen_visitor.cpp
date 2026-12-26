@@ -205,7 +205,8 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
   driver->currentSymbols = oldTable;
 }
 
-void CodeGenVisitor::visitProgram(BlockExpr *program) {
+std::vector<std::string> CodeGenVisitor::visitProgram(
+    BlockExpr *program, const std::vector<std::unique_ptr<Test_Expr>> &tests) {
   auto oldTable = driver->currentSymbols;
   driver->currentSymbols = oldTable->CreateChild();
 
@@ -220,7 +221,16 @@ void CodeGenVisitor::visitProgram(BlockExpr *program) {
     }
   }
 
+  std::vector<std::string> testNames;
+  for (auto &test : tests) {
+    test->Accept(*this);
+    std::string name = "swa_test_" + test->Name;
+    std::replace(name.begin(), name.end(), ' ', '_');
+    testNames.push_back(name);
+  }
+
   driver->currentSymbols = oldTable;
+  return testNames;
 }
 
 const size_t STACK_LIMIT_BYTES = 64 * 1024;
@@ -623,21 +633,6 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
 
   driver->currentSymbols = old;
   driver->InsideFunction = false;
-}
-
-std::vector<std::string> CodeGenVisitor::visitTestExpressions(
-    std::vector<std::unique_ptr<Test_Expr>> tests) {
-  std::vector<std::string> testNames;
-  for (const auto &testNode : tests) {
-    std::string mangled = "swa_test_" + testNode->Name;
-
-    testNode->Accept(*this);
-
-    std::replace(mangled.begin(), mangled.end(), ' ', '_');
-    testNames.push_back(mangled);
-  }
-
-  return testNames;
 }
 
 // FIXME we should remove MainExpr

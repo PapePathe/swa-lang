@@ -72,7 +72,8 @@ void TypeCheckVisitor::Visit(BlockExpr *expr) {
   driver->currentSymbols = oldTable;
 }
 
-void TypeCheckVisitor::visitProgram(BlockExpr *program) {
+void TypeCheckVisitor::visitProgram(
+    BlockExpr *program, const std::vector<std::unique_ptr<Test_Expr>> &tests) {
   auto oldTable = driver->currentSymbols;
   driver->currentSymbols = oldTable->CreateChild();
 
@@ -85,6 +86,9 @@ void TypeCheckVisitor::visitProgram(BlockExpr *program) {
     if (e && !dynamic_cast<DeclarationExpr *>(e.get())) {
       e->Accept(*this);
     }
+  }
+  for (auto &test : tests) {
+    test->Accept(*this);
   }
 
   driver->currentSymbols = oldTable;

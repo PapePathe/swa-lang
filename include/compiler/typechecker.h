@@ -59,7 +59,8 @@ public:
   }
 
   void checkErrors();
-  void visitProgram(BlockExpr *program);
+  void visitProgram(BlockExpr *program,
+                    const std::vector<std::unique_ptr<Test_Expr>> &tests);
   void setLastSymbol(SwaSymbol *s) { lastSymbol = s; }
   SwaSymbol *getLastSymbol() {
     auto old = lastSymbol;

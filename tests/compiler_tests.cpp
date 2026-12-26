@@ -649,6 +649,19 @@ TEST_F(JITOutputTest, Global_Declared_After_Main) {
   assertSwaOutput(program, "21 42");
 }
 
+TEST_F(JITOutputTest, Global_Used_In_Test_Block) {
+  std::string program = R"(
+    dialect:english;
+    test "global" {
+      assert_equal limit, 21;
+    }
+    let limit int := 21;
+  )";
+
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_global\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(JITOutputTest, PrintManyDataTypes) {
   std::string output = runAndCapture([&]() {
     std::string program = R"(
