@@ -33,12 +33,14 @@ private:
   std::vector<ParserException> errors;
   SwaSymbol *lastSymbol;
   const Type *currentReturnType = nullptr;
+  int functionDepth = 0;
   std::ofstream debugLog;
 
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
+  bool IsConstantExpression(const Expr *expr) const;
   bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);

@@ -102,6 +102,13 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
                                     expr->Value->datatype->GetName(),
                                 "");
     errors.push_back(err);
+    return;
+  }
+
+  if (functionDepth == 0 && !IsConstantExpression(expr->Value.get())) {
+    errors.push_back(CodeGenException(
+        "Global variable initializers must be constant", expr->Value->span,
+        "use a literal or arithmetic on literals", ""));
   }
 }
 
@@ -234,7 +241,9 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   const Type *enclosingReturnType = currentReturnType;
   currentReturnType = proto.Ret.get();
 
+  ++functionDepth;
   expr->Body->Accept(*this);
+  --functionDepth;
 
   currentReturnType = enclosingReturnType;
   driver->currentSymbols = enclosingSymbols;
@@ -419,7 +428,50 @@ void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
 }
 void TypeCheckVisitor::Visit(Test_Expr *expr) {
   log("Visit Test_Expr " + expr->Name);
+  ++functionDepth;
   expr->Body->Accept(*this);
+  --functionDepth;
+}
+
+bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
+  if (dynamic_cast<const NumberExpr *>(expr) ||
+      dynamic_cast<const FloatExpr *>(expr) ||
+      dynamic_cast<const StrExpr *>(expr) ||
+      dynamic_cast<const BoolExpr *>(expr)) {
+    return true;
+  }
+
+  if (auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr)) {
+    return IsConstantExpression(minus->Right.get());
+  }
+
+  if (auto *add = dynamic_cast<const AddExpr *>(expr)) {
+    return IsConstantExpression(add->Left.get()) &&
+           IsConstantExpression(add->Right.get());
+  }
+  if (auto *sub = dynamic_cast<const SubExpr *>(expr)) {
+    return IsConstantExpression(sub->Left.get()) &&
+           IsConstantExpression(sub->Right.get());
+  }
+  if (auto *mul = dynamic_cast<const MulExpr *>(expr)) {
+    return IsConstantExpression(mul->Left.get()) &&
+           IsConstantExpression(mul->Right.get());
+  }
+  if (auto *div = dynamic_cast<const DivExpr *>(expr)) {
+    return IsConstantExpression(div->Left.get()) &&
+           IsConstantExpression(div->Right.get());
+  }
+
+  if (auto *array = dynamic_cast<const Array_Init_Expr *>(expr)) {
+    for (const auto &element : array->Elements) {
+      if (!IsConstantExpression(element.get())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  return false;
 }
 void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
   expr->Left->Accept(*this);
