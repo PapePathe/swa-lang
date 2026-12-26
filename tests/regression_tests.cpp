@@ -148,6 +148,65 @@ protected:
   }
 };
 
+TEST_F(RegressionTest, UnaryNotOnIntIsReported) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let b bool := !5;
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program,
+                       "The '!' operator cannot be applied to type 'Int'.");
+}
+
+TEST_F(RegressionTest, ReturnTypeMismatchIsReported) {
+  const std::string program = R"(
+    dialect:english;
+    func f() int {
+      return "not an int";
+    }
+    start() int {
+      print(f());
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "type check error");
+}
+
+TEST_F(RegressionTest, CallArgumentCountIsChecked) {
+  const std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int {
+      return a + b;
+    }
+    start() int {
+      print(add(1));
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "type check error");
+}
+
+TEST_F(RegressionTest, CallArgumentCountIsCheckedBeforeDefinition) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print(add(1));
+      return 0;
+    }
+    func add(a int, b int) int {
+      return a + b;
+    }
+  )";
+
+  expectOutputContains(program,
+                       "Function 'add' expects 2 argument(s) but got 1");
+}
+
 TEST_F(RegressionTest, TestModeWithPrint) {
   const std::string program = R"(
     dialect:english;
@@ -186,6 +245,18 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
   )";
 
   expectBuiltProgramOutput(program, "built\n");
+}
+
+TEST_F(RegressionTest, FormattedPrintUndefinedVariableIsReported) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      print_f("%d\n", nope);
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "nope does not exist");
 }
 
 TEST_F(RegressionTest, EmptySourceReportsMissingMain) {

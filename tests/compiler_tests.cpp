@@ -1002,7 +1002,10 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature5) {
       "TypeInt\n  --> swa_source:2:13\n   |\n 2 |     start() string{\n   |    "
       "         "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n"
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible return type\n  --> "
+      "swa_source:3:14\n   |\n 3 |       return 0;\n   |              "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1795,7 +1798,12 @@ TEST_F(JITOutputTest, Error_Array_Access_EmptyArray) {
       "values\n  --> swa_source:4:29\n   |\n 4 |           let arr [0]int := "
       "[];\n   |                             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
-      "\x1B[1;36mhelp\x1B[0m: Add values to the array\n\n";
+      "\x1B[1;36mhelp\x1B[0m: Add values to the array\n\n"
+      "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
+      "swa_source:5:22\n   |\n 5 |           return arr[0];\n   |          "
+      "            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 0 is out of "
+      "bounds\n   | \x1B[1;36mhelp\x1B[0m: Array is empty and has no valid "
+      "indexes\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 

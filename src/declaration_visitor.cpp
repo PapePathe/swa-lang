@@ -37,8 +37,8 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
   setLastFunc(F);
 
   driver->currentSymbols->defineSwaSymbol(
-      expr->Name, std::make_unique<SwaSymbol>(std::move(expr->Ret->Clone()),
-                                              SwaSymbolKind::Function));
+      expr->Name, std::make_unique<SwaSymbol>(
+                      expr->Ret->Clone(), SwaSymbolKind::Function, expr));
 }
 // FIXME main expr should be removed at it's not used
 void DeclarationVisitor::Visit(MainExpr *expr) {}
