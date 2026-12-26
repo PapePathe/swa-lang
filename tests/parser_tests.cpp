@@ -652,6 +652,22 @@ TEST_F(ParserTests, FunctionCallWithSingleArg) {
   ASSERT_EXPR_NUMBER(call->Args[0].get(), 42);
 }
 
+TEST_F(ParserTests, FunctionCallsAsStatements) {
+  std::string input = "myFunc(); otherFunc(42);";
+  auto stmts = PARSE_PROGRAM(input, 2);
+
+  auto first = dynamic_cast<CallExpr *>(stmts[0].get());
+  ASSERT_NE(first, nullptr);
+  EXPECT_EQ(first->Args.size(), 0);
+  ASSERT_EXPR_ID(first->Callee.get(), "myFunc");
+
+  auto second = dynamic_cast<CallExpr *>(stmts[1].get());
+  ASSERT_NE(second, nullptr);
+  ASSERT_EQ(second->Args.size(), 1);
+  ASSERT_EXPR_ID(second->Callee.get(), "otherFunc");
+  ASSERT_EXPR_NUMBER(second->Args[0].get(), 42);
+}
+
 TEST_F(ParserTests, NestedFunctionCall) {
   std::string input = "exponent(calculate(1 + 2))";
   auto stmts = PARSE_PROGRAM(input, 1);
