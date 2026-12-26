@@ -99,15 +99,15 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   auto sym =
       std::make_unique<SwaSymbol>(std::move(expr->T.get()->Clone()),
                                   SwaSymbolKind::Variable, expr->Value.get());
-  log("Visit DeclarationExpr lookupSwaSymbol " + expr->Name);
-  driver->currentSymbols->defineSwaSymbol(expr->Name, std::move(sym));
 
   if (expr->Value.get() == nullptr) {
     log("Visit DeclarationExpr value is nil");
+    driver->currentSymbols->defineSwaSymbol(expr->Name, std::move(sym));
     return;
   }
 
   expr->Value->Accept(*this);
+  driver->currentSymbols->defineSwaSymbol(expr->Name, std::move(sym));
 
   if (expr->Value->datatype->GetKind() == TypeKind::DirtyType) {
     log("Visit DeclarationExpr: Value is DirtyType. Aborting further checks.");
