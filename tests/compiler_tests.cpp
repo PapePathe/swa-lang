@@ -758,6 +758,21 @@ TEST_F(JITOutputTest, FunctionCalls3) {
   assertSwaOutput(program, "Result 30");
 }
 
+TEST_F(JITOutputTest, FunctionCallsVoid) {
+  std::string program = R"(
+    dialect:english;
+    func greet(n int) void {
+      print("Hello", n);
+    }
+    start() int {
+      greet(7);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Hello 7");
+}
+
 TEST_F(JITOutputTest, Call_Functions_That_Are_Defined_After_Main) {
   std::string program = R"(
     dialect:english;
