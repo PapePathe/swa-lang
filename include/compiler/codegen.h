@@ -79,6 +79,7 @@ public:
 
   std::vector<std::string>
   visitTestExpressions(std::vector<std::unique_ptr<Test_Expr>> tests);
+  void visitProgram(BlockExpr *program);
 
   std::unique_ptr<SwaCompilerDriver> finalize() { return std::move(driver); }
 

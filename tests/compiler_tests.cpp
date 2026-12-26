@@ -633,6 +633,22 @@ TEST_F(JITOutputTest, Global_Initialized_With_Another_Global) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Global_Declared_After_Main) {
+  std::string program = R"(
+    dialect:english;
+    func twice() int {
+      return limit * 2;
+    }
+    start() int {
+      print(limit, twice());
+      return 0;
+    }
+    let limit int := 21;
+  )";
+
+  assertSwaOutput(program, "21 42");
+}
+
 TEST_F(JITOutputTest, PrintManyDataTypes) {
   std::string output = runAndCapture([&]() {
     std::string program = R"(

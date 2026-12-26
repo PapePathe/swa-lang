@@ -46,7 +46,7 @@ analyzeProgram(BlockExpr *program,
   driver = decl.finalize();
 
   TypeCheckVisitor check = TypeCheckVisitor(std::move(driver));
-  program->Accept(check);
+  check.visitProgram(program);
   for (auto &test : tests) {
     test->Accept(check);
   }
@@ -69,7 +69,7 @@ void SwaCompiler::Run(const std::string &_source) {
     driver = analyzeProgram(program.get(), {}, std::move(driver));
 
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    program->Accept(gen);
+    gen.visitProgram(program.get());
     driver = gen.finalize();
     dumpModuleToFile(driver->Module.get(), "run_module.ll");
     verifyModule(driver->Module.get());
@@ -104,7 +104,7 @@ void SwaCompiler::Build(const std::string &_source) {
     driver = analyzeProgram(program.get(), {}, std::move(driver));
 
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    program->Accept(gen);
+    gen.visitProgram(program.get());
     driver = gen.finalize();
     verifyModule(driver->Module.get());
 
@@ -135,7 +135,7 @@ void SwaCompiler::Test(const std::string &_source) {
     driver = analyzeProgram(program.get(), tests, std::move(driver));
 
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    program->Accept(gen);
+    gen.visitProgram(program.get());
     auto testNames = gen.visitTestExpressions(std::move(tests));
     gen.generateTestEntrypoint(testNames);
 

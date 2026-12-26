@@ -59,6 +59,7 @@ public:
   }
 
   void checkErrors();
+  void visitProgram(BlockExpr *program);
   void setLastSymbol(SwaSymbol *s) { lastSymbol = s; }
   SwaSymbol *getLastSymbol() {
     auto old = lastSymbol;
