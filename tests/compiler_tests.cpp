@@ -981,6 +981,34 @@ TEST_F(JITOutputTest, Function_Parameter_Struct_by_Pointer) {
   assertSwaOutput(program, "TODO");
 }
 
+TEST_F(JITOutputTest, Pointers_To_Different_Structs_Are_Incompatible) {
+  std::string program = R"(
+    dialect:english;
+    struct A {
+      x int,
+    }
+    struct B {
+      x int,
+    }
+    start() int {
+      let p *A;
+      let q *B := p;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
+      "  --> swa_source:11:19\n"
+      "   |\n"
+      " 11 |       let q *B := p;\n"
+      "   |                   \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
+      "Pointer[Struct B] but got Pointer[Struct A]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Reference_To_Undefined_Struct) {
   std::string program = R"(
     dialect:english;
