@@ -148,6 +148,22 @@ protected:
   }
 };
 
+TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
+  const std::string program = R"(
+    dialect:english;
+    func takes_three(a [3]int) int {
+      return 1;
+    }
+    start() int {
+      let x [3]int := [7, 8, 9];
+      print(takes_three(x));
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1");
+}
+
 TEST_F(RegressionTest, UnaryNotOnIntIsReported) {
   const std::string program = R"(
     dialect:english;
@@ -205,6 +221,49 @@ TEST_F(RegressionTest, CallArgumentCountIsCheckedBeforeDefinition) {
 
   expectOutputContains(program,
                        "Function 'add' expects 2 argument(s) but got 1");
+}
+
+TEST_F(RegressionTest, DistinctStructTypesAreIncompatible) {
+  const std::string program = R"(
+    dialect:english;
+    struct A {
+      x int,
+    }
+    struct B {
+      x int,
+    }
+    start() int {
+      let a A;
+      let b B := a;
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "type check error");
+}
+
+TEST_F(RegressionTest, MultiplicationErrorIsLabelledMultiplication) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a int := 1 * "x";
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "Type mismatch in multiplication");
+}
+
+TEST_F(RegressionTest, DivisionErrorIsLabelledDivision) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let a int := 1 / "x";
+      return 0;
+    }
+  )";
+
+  expectOutputContains(program, "Type mismatch in division");
 }
 
 TEST_F(RegressionTest, TestModeWithPrint) {

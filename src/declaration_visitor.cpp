@@ -95,7 +95,7 @@ void DeclarationVisitor::Visit(TypeSlice *expr) {
 void DeclarationVisitor::Visit(TypeArray *expr) {
   auto inner = evaluate(expr->T.get());
 
-  auto t = llvm::ArrayType::get(inner, 10);
+  auto t = llvm::ArrayType::get(inner, expr->Size);
   setLastType(t);
 }
 
