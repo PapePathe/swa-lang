@@ -564,6 +564,75 @@ TEST_F(JITOutputTest, PrintGlocalSymbol) {
   ASSERT_EQ(output, "x = 3");
 }
 
+TEST_F(JITOutputTest, Global_Initialized_With_Arithmetic_On_Literals) {
+  std::string program = R"(
+    dialect:english;
+    let minutes int := 2 * 60 + -1;
+    let half float := 1.5 / 3.0;
+    let name string := "swa";
+    let ready bool := true;
+    let values [3]int := [1, 2 + 3, -4];
+    start() int {
+      print(minutes, half, name, ready, values[1], values[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "119 0.500000 swa true 5 -4");
+}
+
+TEST_F(JITOutputTest, Global_Initialized_With_Function_Call) {
+  std::string program = R"(
+    dialect:english;
+    func three() int {
+      return 3;
+    }
+    let g int := three();
+    start() int {
+      print(g);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Global variable initializers must be "
+      "constant\n"
+      "  --> swa_source:6:18\n"
+      "   |\n"
+      " 6 |     let g int := three();\n"
+      "   |                  "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m use a literal or arithmetic on literals\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Global_Initialized_With_Another_Global) {
+  std::string program = R"(
+    dialect:english;
+    let g int := 3;
+    let h int := g;
+    start() int {
+      print(h);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Global variable initializers must be "
+      "constant\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |     let h int := g;\n"
+      "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m use a "
+      "literal or arithmetic on literals\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, PrintManyDataTypes) {
   std::string output = runAndCapture([&]() {
     std::string program = R"(

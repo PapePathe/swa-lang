@@ -286,6 +286,23 @@ static bool isConstantElement(Expr *expr) {
     return isConstantElement(minus->Right.get());
   }
 
+  if (auto *add = dynamic_cast<AddExpr *>(expr)) {
+    return isConstantElement(add->Left.get()) &&
+           isConstantElement(add->Right.get());
+  }
+  if (auto *sub = dynamic_cast<SubExpr *>(expr)) {
+    return isConstantElement(sub->Left.get()) &&
+           isConstantElement(sub->Right.get());
+  }
+  if (auto *mul = dynamic_cast<MulExpr *>(expr)) {
+    return isConstantElement(mul->Left.get()) &&
+           isConstantElement(mul->Right.get());
+  }
+  if (auto *div = dynamic_cast<DivExpr *>(expr)) {
+    return isConstantElement(div->Left.get()) &&
+           isConstantElement(div->Right.get());
+  }
+
   return false;
 }
 
@@ -395,7 +412,6 @@ bool CodeGenVisitor::isConstantArrayLiteral(Array_Init_Expr *literal,
 
 void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
   llvm::Constant *initializer = nullptr;
-  llvm::Value *runtimeValue = nullptr;
 
   auto *literal = dynamic_cast<Array_Init_Expr *>(expr->Value.get());
   auto *arrayType = llvm::dyn_cast<llvm::ArrayType>(type);
@@ -407,15 +423,10 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
     }
     initializer = constantPartOfArrayLiteral(literal, arrayType);
   } else if (expr->Value) {
-    auto *value = evaluate(expr->Value.get());
-    auto *source = llvm::dyn_cast<llvm::GlobalVariable>(value);
-
-    if (source && !source->isConstant()) {
-      initializer = source->getInitializer();
-    } else if (auto *constant = llvm::dyn_cast<llvm::Constant>(value)) {
-      initializer = constant;
-    } else {
-      runtimeValue = value;
+    initializer = llvm::dyn_cast<llvm::Constant>(evaluate(expr->Value.get()));
+    if (!initializer) {
+      throw CodeGenException("Global variable initializers must be constant",
+                             expr->Value->span);
     }
   }
 
@@ -426,10 +437,6 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
   auto *glob = new llvm::GlobalVariable(*driver->Module, type, false,
                                         llvm::GlobalValue::ExternalLinkage,
                                         initializer, expr->Name);
-
-  if (runtimeValue) {
-    driver->Builder.CreateStore(runtimeValue, glob);
-  }
 
   driver->currentSymbols->define(expr->Name, glob, type);
   setLastValue(glob);
@@ -721,7 +728,8 @@ void CodeGenVisitor::Visit(ReturnExpr *expr) {
   driver->Builder.CreateBr(currentExitBlock);
 }
 void CodeGenVisitor::Visit(StrExpr *expr) {
-  setLastValue(driver->Builder.CreateGlobalString(expr->Name));
+  setLastValue(driver->Builder.CreateGlobalString(expr->Name, "", 0,
+                                                  driver->Module.get()));
 }
 void CodeGenVisitor::Visit(StructDefExpr *expr) {
   llvm::StructType *structDef =
