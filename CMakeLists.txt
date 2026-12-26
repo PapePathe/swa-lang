@@ -3,10 +3,12 @@ project(SwaCompiler)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(LLVM_DIR "/usr/lib/llvm-21/lib/cmake/llvm")
-set(Clang_DIR "/usr/lib/llvm-21/lib/cmake/clang")
+if(NOT APPLE)
+    set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+endif()
 
-find_package(LLVM REQUIRED CONFIG)
+find_package(LLVM REQUIRED CONFIG
+    HINTS /usr/lib/llvm-21/lib/cmake/llvm /usr/lib/llvm21/lib/cmake/llvm)
 
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
