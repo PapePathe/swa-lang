@@ -16,5 +16,5 @@ public:
   std::unique_ptr<Type> datatype;
   virtual ~Expr() = default;
   explicit Expr(Span s) : span(s) {}
-  virtual void Accept(ASTVisitor &visitor) {}
+  virtual void Accept(ASTVisitor &visitor) = 0;
 };

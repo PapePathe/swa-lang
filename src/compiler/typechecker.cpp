@@ -136,7 +136,25 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
-void TypeCheckVisitor::Visit(IfExpr *expr) {}
+void TypeCheckVisitor::Visit(IfExpr *expr) {
+  log("Visit IfExpr");
+  expr->Cond->Accept(*this);
+  const Type *condType = expr->Cond->datatype.get();
+
+  if (condType->GetKind() != TypeKind::DirtyType &&
+      condType->GetKind() != TypeKind::Bool) {
+    errors.push_back(CodeGenException(
+        "Type Error", expr->Cond->span,
+        "The condition of an 'if' must be of type 'Bool' but got '" +
+            condType->GetName() + "'.",
+        ""));
+  }
+
+  expr->Success->Accept(*this);
+  if (expr->Failure) {
+    expr->Failure->Accept(*this);
+  }
+}
 void TypeCheckVisitor::Visit(GTExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, ">");
 }
