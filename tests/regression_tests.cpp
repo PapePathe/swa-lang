@@ -187,3 +187,7 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
 
   expectBuiltProgramOutput(program, "built\n");
 }
+
+TEST_F(RegressionTest, EmptySourceReportsMissingMain) {
+  expectOutputContains("", "main");
+}

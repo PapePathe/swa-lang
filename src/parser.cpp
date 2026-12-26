@@ -65,7 +65,7 @@ std::unique_ptr<BlockExpr> Parser::parseProgram() {
       stmts.push_back(std::move(stmt));
     }
   }
-  programSpan.end = previous().span.end;
+  programSpan.end = pos > 0 ? previous().span.end : programSpan.start;
 
   return std::make_unique<BlockExpr>(std::move(stmts), programSpan);
 }
