@@ -655,6 +655,10 @@ void CodeGenVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
 }
 void CodeGenVisitor::generateTestEntrypoint(
     const std::vector<std::string> &testNames) {
+  if (auto *userMain = driver->Module->getFunction("main")) {
+    userMain->setName("swa_user_main");
+  }
+
   llvm::FunctionType *mainType =
       llvm::FunctionType::get(driver->Builder.getInt32Ty(), false);
   llvm::Function *mainFunc = llvm::Function::Create(

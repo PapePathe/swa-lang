@@ -280,8 +280,14 @@ void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
 
   expr->datatype = std::make_unique<TypeBool>(expr->span);
 }
-void TypeCheckVisitor::Visit(Test_Expr *expr) {}
-void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {}
+void TypeCheckVisitor::Visit(Test_Expr *expr) {
+  log("Visit Test_Expr " + expr->Name);
+  expr->Body->Accept(*this);
+}
+void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
+  expr->Left->Accept(*this);
+  expr->Right->Accept(*this);
+}
 void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
   throw std::runtime_error("Not implemented");
 }

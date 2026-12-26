@@ -58,6 +58,7 @@ add_executable(compiler_tests
   tests/lexer_tests.cpp
   tests/parser_tests.cpp
   tests/compiler_tests.cpp
+  tests/regression_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests

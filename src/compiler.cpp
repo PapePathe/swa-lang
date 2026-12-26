@@ -35,6 +35,25 @@
 #include <vector>
 
 void initTargetTripleAndDataLayout(llvm::Module *TheModule);
+std::unique_ptr<llvm::TargetMachine> createHostTargetMachine();
+
+static std::unique_ptr<SwaCompilerDriver>
+analyzeProgram(BlockExpr *program,
+               const std::vector<std::unique_ptr<Test_Expr>> &tests,
+               std::unique_ptr<SwaCompilerDriver> driver) {
+  DeclarationVisitor decl = DeclarationVisitor(std::move(driver));
+  program->Accept(decl);
+  driver = decl.finalize();
+
+  TypeCheckVisitor check = TypeCheckVisitor(std::move(driver));
+  program->Accept(check);
+  for (auto &test : tests) {
+    test->Accept(check);
+  }
+  check.checkErrors();
+
+  return check.finalize();
+}
 
 void SwaCompiler::Run(const std::string &_source) {
   SourceManager sm(_source);
@@ -47,19 +66,9 @@ void SwaCompiler::Run(const std::string &_source) {
     auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
 
     initTargetTripleAndDataLayout(driver->Module.get());
-
-    DeclarationVisitor decl = DeclarationVisitor(std::move(driver));
-    program->Accept(decl);
-    driver = decl.finalize();
-    dumpModuleToFile(driver->Module.get(), "decl_module.ll");
-
-    TypeCheckVisitor check = TypeCheckVisitor(std::move(driver));
-    program->Accept(check);
-    check.checkErrors();
-    driver = check.finalize();
+    driver = analyzeProgram(program.get(), {}, std::move(driver));
 
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-
     program->Accept(gen);
     driver = gen.finalize();
     dumpModuleToFile(driver->Module.get(), "run_module.ll");
@@ -82,62 +91,69 @@ void SwaCompiler::Run(const std::string &_source) {
 }
 
 void SwaCompiler::Build(const std::string &_source) {
-  llvm::InitializeAllTargetInfos();
-  llvm::InitializeAllTargetMCs();
-  llvm::InitializeNativeTarget();
-  llvm::InitializeNativeTargetAsmPrinter();
-  llvm::InitializeNativeTargetAsmParser();
-  auto TargetTriple = llvm::sys::getDefaultTargetTriple();
-
-  std::string Error;
-  auto Target = llvm::TargetRegistry::lookupTarget(TargetTriple, Error);
-
-  auto CPU = "generic";
-  auto Features = "";
-  llvm::TargetOptions opt;
-  auto RM = llvm::Reloc::Model::PIC_;
-  auto TargetMachine =
-      Target->createTargetMachine(TargetTriple, CPU, Features, opt, RM);
+  SourceManager sm(_source);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
   Parser parser(l.tokenize());
-  auto program = parser.parseProgram();
 
-  auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
-  CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-  program->Accept(gen);
-  driver = gen.finalize();
-  verifyModule(driver->Module.get());
-  emitObjectFile(driver->Module.get(), TargetMachine);
-  link("output.o", "output");
+  try {
+    auto program = parser.parseProgram();
+    auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
+
+    initTargetTripleAndDataLayout(driver->Module.get());
+    driver = analyzeProgram(program.get(), {}, std::move(driver));
+
+    CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
+    program->Accept(gen);
+    driver = gen.finalize();
+    verifyModule(driver->Module.get());
+
+    auto targetMachine = createHostTargetMachine();
+    emitObjectFile(driver->Module.get(), targetMachine.get());
+    link("output.o", "output");
+  } catch (const CodeGenException &err) {
+    err.emitDiagnostic(sm, "code generation error");
+  } catch (const ParserException &err) {
+    err.emitDiagnostic(sm, "error");
+  } catch (const TypeCheckVisitorException &err) {
+    err.emitDiagnostic(sm, "type check error");
+  }
 }
 
 void SwaCompiler::Test(const std::string &_source) {
-  llvm::InitializeNativeTarget();
-  llvm::InitializeNativeTargetAsmPrinter();
-  llvm::InitializeNativeTargetAsmParser();
-  auto TargetTriple = llvm::sys::getDefaultTargetTriple();
+  SourceManager sm(_source);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
   Parser parser(l.tokenize());
-  auto program = parser.parseProgram();
 
-  auto driver = std::make_unique<SwaCompilerDriver>("swa_test_module", true);
-  CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
+  try {
+    auto program = parser.parseProgram();
+    auto tests = parser.Tests();
+    auto driver = std::make_unique<SwaCompilerDriver>("swa_test_module", true);
 
-  program->Accept(gen);
-  auto testNames = gen.visitTestExpressions(std::move(parser.Tests()));
-  gen.generateTestEntrypoint(testNames);
+    initTargetTripleAndDataLayout(driver->Module.get());
+    driver = analyzeProgram(program.get(), tests, std::move(driver));
 
-  driver = gen.finalize();
-  dumpModuleToFile(driver->Module.get(), "test_module.ll");
-  verifyModule(driver->Module.get());
+    CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
+    program->Accept(gen);
+    auto testNames = gen.visitTestExpressions(std::move(tests));
+    gen.generateTestEntrypoint(testNames);
 
-  llvm::ExecutionEngine *engine =
-      llvm::EngineBuilder(std::move(driver->Module)).create();
+    driver = gen.finalize();
+    dumpModuleToFile(driver->Module.get(), "test_module.ll");
+    verifyModule(driver->Module.get());
 
-  auto Fn = engine->FindFunctionNamed("main");
-  engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+    llvm::ExecutionEngine *engine =
+        llvm::EngineBuilder(std::move(driver->Module)).create();
+    auto Fn = engine->FindFunctionNamed("main");
+    engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+  } catch (const CodeGenException &err) {
+    err.emitDiagnostic(sm, "code generation error");
+  } catch (const ParserException &err) {
+    err.emitDiagnostic(sm, "error");
+  } catch (const TypeCheckVisitorException &err) {
+    err.emitDiagnostic(sm, "type check error");
+  }
 }
 
 void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
@@ -221,7 +237,7 @@ void verifyModule(llvm::Module *module) {
   }
 }
 
-void initTargetTripleAndDataLayout(llvm::Module *TheModule) {
+std::unique_ptr<llvm::TargetMachine> createHostTargetMachine() {
   llvm::InitializeAllTargetInfos();
   llvm::InitializeAllTargetMCs();
   llvm::InitializeNativeTarget();
@@ -231,14 +247,21 @@ void initTargetTripleAndDataLayout(llvm::Module *TheModule) {
 
   std::string Error;
   auto Target = llvm::TargetRegistry::lookupTarget(TargetTriple, Error);
+  if (!Target) {
+    throw std::runtime_error("Cannot find target " + TargetTriple + ": " +
+                             Error);
+  }
 
   auto CPU = "generic";
   auto Features = "";
   llvm::TargetOptions opt;
   auto RM = llvm::Reloc::Model::PIC_;
-  auto TargetMachine =
-      Target->createTargetMachine(TargetTriple, CPU, Features, opt, RM);
+  return std::unique_ptr<llvm::TargetMachine>(
+      Target->createTargetMachine(TargetTriple, CPU, Features, opt, RM));
+}
 
-  TheModule->setTargetTriple(llvm::Triple(TargetTriple));
-  TheModule->setDataLayout(TargetMachine->createDataLayout());
+void initTargetTripleAndDataLayout(llvm::Module *TheModule) {
+  auto targetMachine = createHostTargetMachine();
+  TheModule->setTargetTriple(targetMachine->getTargetTriple());
+  TheModule->setDataLayout(targetMachine->createDataLayout());
 }
