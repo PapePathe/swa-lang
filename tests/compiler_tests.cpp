@@ -1206,6 +1206,41 @@ TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
                       "\x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(JITOutputTest, TestFrameworkExitStatus) {
+  std::string failing = R"(
+    dialect:english;
+    test "fails" {
+      assert_equal 1, 2;
+    }
+    test "passes" {
+      assert_equal 2, 2;
+    }
+  )";
+  std::string passing = R"(
+    dialect:english;
+    test "passes" {
+      assert_equal 2, 2;
+    }
+  )";
+  std::string invalid = R"(
+    dialect:english;
+    test "t" {
+      assert_true 3;
+    }
+  )";
+
+  testing::internal::CaptureStdout();
+  SwaCompiler swa;
+  int failingStatus = swa.Test(failing);
+  int passingStatus = swa.Test(passing);
+  int invalidStatus = swa.Test(invalid);
+  testing::internal::GetCapturedStdout();
+
+  EXPECT_EQ(failingStatus, 1);
+  EXPECT_EQ(passingStatus, 0);
+  EXPECT_EQ(invalidStatus, 1);
+}
+
 TEST_F(JITOutputTest, Self_Referencing_Struct) {
   std::string program = R"(
     dialect:english;

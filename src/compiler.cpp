@@ -117,7 +117,7 @@ void SwaCompiler::Build(const std::string &_source) {
   }
 }
 
-void SwaCompiler::Test(const std::string &_source) {
+int SwaCompiler::Test(const std::string &_source) {
   SourceManager sm(_source);
 
   Lexer l(_source, KEYWORDS_ENGLISH);
@@ -142,7 +142,7 @@ void SwaCompiler::Test(const std::string &_source) {
     llvm::ExecutionEngine *engine =
         llvm::EngineBuilder(std::move(driver->Module)).create();
     auto Fn = engine->FindFunctionNamed("main");
-    engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+    return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const ParserException &err) {
@@ -150,6 +150,7 @@ void SwaCompiler::Test(const std::string &_source) {
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm, "type check error");
   }
+  return 1;
 }
 
 void dumpModuleToFile(llvm::Module *module, const std::string &filename) {

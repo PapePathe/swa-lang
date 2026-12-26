@@ -1027,6 +1027,10 @@ void CodeGenVisitor::generateTestEntrypoint(
                                           driver->Builder.getPtrTy(), true);
   auto printfunc = driver->Module->getOrInsertFunction("printf", printfTy);
 
+  auto *anyFailed =
+      driver->Builder.CreateAlloca(driver->Builder.getInt1Ty(), nullptr);
+  driver->Builder.CreateStore(driver->Builder.getFalse(), anyFailed);
+
   for (const auto &testMangledName : testNames) {
     llvm::Function *targetTest = driver->Module->getFunction(testMangledName);
     if (targetTest) {
@@ -1044,6 +1048,11 @@ void CodeGenVisitor::generateTestEntrypoint(
           llvm::BasicBlock::Create(driver->Context, "test-pass", mainFunc);
       llvm::BasicBlock *nextBB =
           llvm::BasicBlock::Create(driver->Context, "test-next", mainFunc);
+      driver->Builder.CreateStore(
+          driver->Builder.CreateOr(driver->Builder.CreateLoad(
+                                       driver->Builder.getInt1Ty(), anyFailed),
+                                   failed),
+          anyFailed);
       driver->Builder.CreateCondBr(failed, nextBB, passBB);
 
       driver->Builder.SetInsertPoint(passBB);
@@ -1060,7 +1069,10 @@ void CodeGenVisitor::generateTestEntrypoint(
     }
   }
 
-  driver->Builder.CreateRet(driver->Builder.getInt32(0));
+  auto *status = driver->Builder.CreateZExt(
+      driver->Builder.CreateLoad(driver->Builder.getInt1Ty(), anyFailed),
+      driver->Builder.getInt32Ty());
+  driver->Builder.CreateRet(status);
 }
 
 void CodeGenVisitor::Visit(Array_Access_Expr *expr) {

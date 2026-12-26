@@ -44,8 +44,7 @@ int main(int argc, char *argv[]) {
     return 0;
   } else if (subcommand == "test") {
     std::cout << "Testing project...\n";
-    swa.Test(program);
-    return 0;
+    return swa.Test(program);
   } else {
     std::cerr << "Unknown subcommand: " << subcommand << "\n";
     return 1;
