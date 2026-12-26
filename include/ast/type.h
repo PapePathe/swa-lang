@@ -192,12 +192,16 @@ public:
   TypePointer(std::unique_ptr<Type> t, Span s) : Type(s), T(std::move(t)) {}
   void Accept(ASTVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Pointer; }
-  std::string GetName() const override { return "Pointer"; };
+  std::string GetName() const override {
+    return "Pointer[" + T->GetName() + "]";
+  };
   bool IsEqual(const Type *other) const override {
-    if (GetKind() == other->GetKind()) {
-      return true;
+    if (GetKind() != other->GetKind()) {
+      return false;
     }
-    return false;
+
+    const auto *otherPointer = static_cast<const TypePointer *>(other);
+    return T->IsEqual(otherPointer->T.get());
   }
 
   std::unique_ptr<Type> Clone() const override {
