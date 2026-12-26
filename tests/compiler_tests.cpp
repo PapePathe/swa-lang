@@ -1737,6 +1737,21 @@ TEST_F(JITOutputTest, Program_Error_ScopeBoundaryViolation) {
   assertSwaOutput(input, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Program_Error_SelfReferencingInitializer) {
+  std::string input = R"(
+        dialect:english;
+        start() int {
+            let x int := x;
+            return 0;
+        }
+    )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: x does not exist\n  --> "
+      "swa_source:4:26\n   |\n 4 |             let x int := x;\n   |           "
+      "               \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+  assertSwaOutput(input, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Program_Error_TypeMismatchInExpression) {
   std::string input = R"(
         dialect:english;
