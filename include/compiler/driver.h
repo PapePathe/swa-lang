@@ -60,7 +60,6 @@ public:
   }
 
   size_t GetTypeSize(llvm::Type *llvmType) {
-    static llvm::DataLayout layout = Module->getDataLayout();
-    return layout.getTypeAllocSize(llvmType);
+    return Module->getDataLayout().getTypeAllocSize(llvmType);
   }
 };
