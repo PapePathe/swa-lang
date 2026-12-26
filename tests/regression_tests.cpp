@@ -892,6 +892,61 @@ TEST_F(RegressionTest, AssertEqualOnArrayElementInTest) {
   expectTestOutput(program, passedTest("array"));
 }
 
+TEST_F(RegressionTest, AssertNotEqual) {
+  const std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_not_equal 1, 2;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("t"));
+}
+
+TEST_F(RegressionTest, AssertLessThan) {
+  const std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_less_than 1, 2;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("t"));
+}
+
+TEST_F(RegressionTest, AssertLessThanOrEquals) {
+  const std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_less_than_or_equals 2, 2;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("t"));
+}
+
+TEST_F(RegressionTest, AssertGreaterThan) {
+  const std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_greater_than 2, 1;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("t"));
+}
+
+TEST_F(RegressionTest, AssertGreaterThanOrEquals) {
+  const std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_greater_than_or_equals 2, 2;
+    }
+  )";
+
+  expectTestOutput(program, passedTest("t"));
+}
+
 TEST_F(RegressionTest, EmptySourceReportsMissingMain) {
   expectOutputContains("", "main");
 }
