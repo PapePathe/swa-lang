@@ -183,6 +183,11 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
       continue;
     }
 
+    auto *current = driver->Builder.GetInsertBlock();
+    if (driver->InsideFunction && current && current->getTerminator()) {
+      break;
+    }
+
     e->Accept(*this);
   }
   codegenvisittrace("finish block expr");
@@ -297,7 +302,37 @@ void CodeGenVisitor::Visit(IdExpr *expr) {
   // FIXME why not use setLastValue ?
   lastValue = v;
 }
-void CodeGenVisitor::Visit(IfExpr *expr) {}
+void CodeGenVisitor::Visit(IfExpr *expr) {
+  auto *cond = loadIfAddress(evaluate(expr->Cond.get()));
+  auto *function = driver->Builder.GetInsertBlock()->getParent();
+
+  auto *thenBlock =
+      llvm::BasicBlock::Create(driver->Context, "if_then", function);
+  auto *mergeBlock =
+      llvm::BasicBlock::Create(driver->Context, "if_end", function);
+  auto *elseBlock =
+      expr->Failure
+          ? llvm::BasicBlock::Create(driver->Context, "if_else", function)
+          : mergeBlock;
+
+  driver->Builder.CreateCondBr(cond, thenBlock, elseBlock);
+
+  auto emitBranch = [&](llvm::BasicBlock *block, BlockExpr *body) {
+    driver->Builder.SetInsertPoint(block);
+    body->Accept(*this);
+    if (!driver->Builder.GetInsertBlock()->getTerminator()) {
+      driver->Builder.CreateBr(mergeBlock);
+    }
+  };
+
+  emitBranch(thenBlock, expr->Success.get());
+  if (expr->Failure) {
+    emitBranch(elseBlock, expr->Failure.get());
+  }
+
+  mergeBlock->moveAfter(driver->Builder.GetInsertBlock());
+  driver->Builder.SetInsertPoint(mergeBlock);
+}
 
 llvm::Value *
 CodeGenVisitor::emitComparison(Expr *left, Expr *right,

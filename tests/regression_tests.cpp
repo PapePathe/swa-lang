@@ -240,6 +240,37 @@ TEST_F(RegressionTest, ArrayParameterKeepsDeclaredSize) {
   expectOutput(program, "1");
 }
 
+TEST_F(RegressionTest, IfTrueBranchExecutes) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      if 1 < 2 {
+        print("yes\n");
+      }
+      print("after\n");
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "yes\nafter\n");
+}
+
+TEST_F(RegressionTest, IfElseBranchExecutes) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      if 2 < 1 {
+        print("then\n");
+      } else {
+        print("else\n");
+      }
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "else\n");
+}
+
 TEST_F(RegressionTest, ComparisonOperators) {
   const std::string program = R"(
     dialect:english;
@@ -278,6 +309,23 @@ TEST_F(RegressionTest, NotEqualOperator) {
   )";
 
   expectOutput(program, "true false true false true");
+}
+
+TEST_F(RegressionTest, NotEqualInIfCondition) {
+  const std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 4;
+      if x != 4 {
+        print("different\n");
+      } else {
+        print("same\n");
+      }
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "same\n");
 }
 
 TEST_F(RegressionTest, NotEqualOnStringsIsReported) {
@@ -512,6 +560,22 @@ TEST_F(RegressionTest, BuildProducesWorkingExecutable) {
   )";
 
   expectBuiltProgramOutput(program, "built\n");
+}
+
+TEST_F(RegressionTest, StatementAfterReturnIsIgnored) {
+  const std::string program = R"(
+    dialect:english;
+    func f() int {
+      return 1;
+      print("unreachable");
+    }
+    start() int {
+      print(f());
+      return 0;
+    }
+  )";
+
+  expectOutput(program, "1");
 }
 
 TEST_F(RegressionTest, FloatSubtraction) {

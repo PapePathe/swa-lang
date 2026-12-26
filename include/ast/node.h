@@ -170,6 +170,7 @@ public:
          std::unique_ptr<BlockExpr> failure, Span s)
       : Cond(std::move(cond)), Success(std::move(success)),
         Failure(std::move(failure)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
 class ProtoExpr : public Expr {
