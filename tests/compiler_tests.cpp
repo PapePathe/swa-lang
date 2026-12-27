@@ -2933,6 +2933,76 @@ TEST_F(JITOutputTest, Address_Of_Global_And_Array) {
   assertSwaOutput(program, "5 true");
 }
 
+TEST_F(JITOutputTest, Array_Passed_As_Pointer) {
+  std::string program = R"(
+    dialect:english;
+    dep "m" {
+      func frexpf(x float, exponent *int) float;
+    }
+    dep "c" {
+      func strtol(text string, end *string, base int) int;
+    }
+    start() int {
+      let exponents [2]int := [0, 7];
+      frexpf(8.0, exponents);
+      let rest [1]string := [""];
+      let number int := strtol("42abc", rest, 10);
+      print(exponents[0], exponents[1], number, rest[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 7 42 abc");
+}
+
+TEST_F(JITOutputTest, Array_Passed_As_Pointer_Through_Swa_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "m" {
+      func frexpf(x float, exponent *int) float;
+    }
+    func fill(out *int) {
+      frexpf(32.0, out);
+    }
+    func count(values *string, n int) int {
+      return n;
+    }
+    let digits [2]int := [0, 0];
+    start() int {
+      let local [1]int := [0];
+      fill(local);
+      fill(digits);
+      let copy [2]int := digits;
+      print(local[0], copy[0], count(["a", "b"], 2));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6 6 2");
+}
+
+TEST_F(JITOutputTest, Array_Element_Type_Must_Match_Pointer) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strtol(text string, end *string, base int) int;
+    }
+    start() int {
+      let numbers [2]int := [1, 2];
+      return strtol("1", numbers, 10);
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Argument 2 of 'strtol' expects Pointer[String] but "
+                        "got Array[2 * Int]"),
+            std::string::npos)
+      << output;
+}
+
 TEST_F(JITOutputTest, Address_Of_Function) {
   std::string program = R"(
     dialect:english;

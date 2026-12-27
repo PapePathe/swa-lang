@@ -877,8 +877,20 @@ void CodeGenVisitor::Visit(CallExpr *expr) {
 
     std::vector<llvm::Value *> args;
 
-    for (auto &arg : expr->Args) {
-      args.push_back(loadIfAddress(evaluate(arg.get())));
+    for (size_t i = 0; i < expr->Args.size(); ++i) {
+      auto *value = evaluate(expr->Args[i].get());
+      bool toPointer = i < ft->arg_size() &&
+                       ft->getArg(i)->getType()->isPointerTy() &&
+                       expr->Args[i]->datatype->GetKind() == TypeKind::Array;
+      if (!toPointer) {
+        args.push_back(loadIfAddress(value));
+      } else if (value->getType()->isPointerTy()) {
+        args.push_back(value);
+      } else {
+        auto *storage = createEntryAlloca(value->getType(), "array_argument");
+        driver->Builder.CreateStore(value, storage);
+        args.push_back(storage);
+      }
     }
 
     auto c = driver->Builder.CreateCall(ft, args);

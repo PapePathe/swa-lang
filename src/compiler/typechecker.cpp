@@ -498,6 +498,17 @@ void TypeCheckVisitor::Visit(UnaryNotExpr *expr) {
   expr->datatype = std::make_unique<TypeBool>(expr->span);
 }
 
+static bool arrayDecaysTo(const Type *expected, const Type *actual) {
+  if (expected->GetKind() != TypeKind::Pointer ||
+      actual->GetKind() != TypeKind::Array) {
+    return false;
+  }
+
+  const Type *pointee = static_cast<const TypePointer *>(expected)->T.get();
+  const Type *element = static_cast<const TypeArray *>(actual)->T.get();
+  return pointee->GetKind() == TypeKind::Void || pointee->IsEqual(element);
+}
+
 void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
   expr->Callee->Accept(*this);
@@ -530,7 +541,7 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
           if (!actual || actual->GetKind() == TypeKind::DirtyType) {
             continue;
           }
-          if (!expected->IsEqual(actual)) {
+          if (!expected->IsEqual(actual) && !arrayDecaysTo(expected, actual)) {
             errors.push_back(CodeGenException(
                 "Incompatible argument type", expr->Args[i]->span,
                 "Argument " + std::to_string(i + 1) + " of '" + id->Name +
