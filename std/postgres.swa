@@ -1,0 +1,84 @@
+dialect:english;
+
+dep "pq" {
+  func PQconnectdb(conninfo string) *byte;
+  func PQstatus(conn *byte) int;
+  func PQerrorMessage(conn *byte) string;
+  func PQfinish(conn *byte);
+  func PQexec(conn *byte, sql string) *byte;
+  func PQresultStatus(result *byte) int;
+  func PQntuples(result *byte) int;
+  func PQnfields(result *byte) int;
+  func PQfname(result *byte, column int) string;
+  func PQgetvalue(result *byte, row int, column int) string;
+  func PQgetisnull(result *byte, row int, column int) int;
+  func PQclear(result *byte);
+}
+
+func connect(conninfo string) *byte {
+  return PQconnectdb(conninfo);
+}
+
+func connected(conn *byte) bool {
+  return PQstatus(conn) = 0;
+}
+
+func close(conn *byte) {
+  PQfinish(conn);
+}
+
+func error_message(conn *byte) string {
+  return PQerrorMessage(conn);
+}
+
+func query(conn *byte, sql string) *byte {
+  let result *byte := PQexec(conn, sql);
+  let status int := PQresultStatus(result);
+  if status = 1 || status = 2 {
+    return result;
+  }
+  PQclear(result);
+  return zero;
+}
+
+func exec(conn *byte, sql string) bool {
+  let result *byte := query(conn, sql);
+  if result = zero {
+    return false;
+  }
+  PQclear(result);
+  return true;
+}
+
+func rows(result *byte) int {
+  return PQntuples(result);
+}
+
+func columns(result *byte) int {
+  return PQnfields(result);
+}
+
+func column_name(result *byte, column int) string {
+  return PQfname(result, column);
+}
+
+func value(result *byte, row int, column int) string {
+  return PQgetvalue(result, row, column);
+}
+
+func is_null(result *byte, row int, column int) bool {
+  return PQgetisnull(result, row, column) = 1;
+}
+
+func clear(result *byte) {
+  PQclear(result);
+}
+
+test "connection failure" {
+  let conn *byte := connect("host=/nonexistent port=1 connect_timeout=1");
+  assert_true conn != zero;
+  assert_false connected(conn);
+  assert_true query(conn, "select 1") = zero;
+  assert_false exec(conn, "select 1");
+  close(conn);
+}
