@@ -1145,8 +1145,8 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
                                         "load_index");
   }
   llvm::Value *zero = llvm::ConstantInt::get(driver->Builder.getInt32Ty(), 0);
-  llvm::Value *elemPtr =
-      driver->Builder.CreateGEP(t, seqPtr, {zero, idxVal}, "access_ptr");
+  auto *elemPtr = driver->Builder.Insert(
+      llvm::GetElementPtrInst::Create(t, seqPtr, {zero, idxVal}), "access_ptr");
 
   setLastValue(elemPtr);
 }
