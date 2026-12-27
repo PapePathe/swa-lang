@@ -11,8 +11,7 @@ license=('custom')
 depends=('llvm21-libs' 'clang')
 makedepends=('llvm21' 'cmake' 'ninja' 'gtest' 'git')
 checkdepends=('sqlite' 'postgresql-libs')
-optdepends=('sqlite: for the sqlite standard library module'
-            'postgresql-libs: for the postgres standard library module')
+optdepends=('sqlite: for the sqlite standard library module')
 
 _repo="$startdir/../.."
 
