@@ -2484,6 +2484,36 @@ TEST_F(JITOutputTest, Array_Dynamic_Initialization_With_Array_Access_Expr) {
   assertSwaOutput(input, "1 10");
 }
 
+TEST_F(JITOutputTest, Global_Array_First_Element) {
+  std::string input = R"(
+    dialect:english;
+    let g [3]int := [5, 6, 7];
+    let f [2]float := [1.5, 2.5];
+    func first() int {
+      return g[0];
+    }
+    start() int {
+      print(g[0], f[0], first(), 9);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(input, "5 1.500000 5 9");
+}
+
+TEST_F(JITOutputTest, Global_Nested_Array_First_Element) {
+  std::string input = R"(
+    dialect:english;
+    let m [2][2]int := [[1, 2], [3, 4]];
+    start() int {
+      print(m[0][0], m[0][1], m[1][0], m[1][1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(input, "1 2 3 4");
+}
+
 TEST_F(JITOutputTest, Large_Array_Stack_Allocation) {
   std::string input = R"(
       dialect:english;
