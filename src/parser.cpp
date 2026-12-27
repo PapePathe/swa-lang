@@ -332,6 +332,16 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
       expr = std::make_unique<IdExpr>(tok.value, tok.span);
     }
 
+  } else if (current().type == TokenType::ZERO) {
+    expr = std::make_unique<ZeroExpr>(expect(TokenType::ZERO).span);
+
+  } else if (current().type == TokenType::AMPERSAND) {
+    auto span = expect(TokenType::AMPERSAND).span;
+    auto name = expect(TokenType::IDENTIFIER);
+    span.end = name.span.end;
+    expr = std::make_unique<AddressOfExpr>(
+        std::make_unique<IdExpr>(name.value, name.span), span);
+
   } else if (current().type == TokenType::STRING) {
     auto tok = expect(TokenType::STRING);
     expr = std::make_unique<StrExpr>(tok.value, tok.span);
@@ -625,6 +635,15 @@ std::unique_ptr<Type> Parser::parseType() {
     span.end = t->span.end;
 
     return std::make_unique<TypePointer>(std::move(t), span);
+  }
+
+  if (tok.type == TokenType::DOUBLE_STAR) {
+    auto span = expect(TokenType::DOUBLE_STAR).span;
+    auto t = parseType();
+    span.end = t->span.end;
+
+    return std::make_unique<TypePointer>(
+        std::make_unique<TypePointer>(std::move(t), span), span);
   }
 
   throw ParserException("Unexpected type: ```" + current().value + "```",

@@ -201,6 +201,10 @@ public:
     }
 
     const auto *otherPointer = static_cast<const TypePointer *>(other);
+    if (T->GetKind() == TypeKind::Void ||
+        otherPointer->T->GetKind() == TypeKind::Void) {
+      return true;
+    }
     return T->IsEqual(otherPointer->T.get());
   }
 

@@ -253,6 +253,31 @@ TEST_F(ParserTests, Assignment_Without_Semicolon) {
                     "expected assignment to end with a semicolon", "", 5, 6);
 }
 
+TEST_F(ParserTests, Zero_And_Address_Of) {
+  auto stmts = PARSE_PROGRAM("f(&x, zero);", 1);
+
+  auto call = dynamic_cast<CallExpr *>(stmts[0].get());
+  ASSERT_NE(call, nullptr);
+  auto address = dynamic_cast<AddressOfExpr *>(call->Args[0].get());
+  ASSERT_NE(address, nullptr);
+  ASSERT_EQ(address->Target->Name, "x");
+  ASSERT_EQ(address->span.start.offset, 2);
+  ASSERT_EQ(address->span.end.offset, 4);
+  ASSERT_NE(dynamic_cast<ZeroExpr *>(call->Args[1].get()), nullptr);
+}
+
+TEST_F(ParserTests, Address_Of_Needs_A_Name) {
+  ASSERT_THROW(PARSE_PROGRAM("f(&1);", 1), ParserException);
+}
+
+TEST_F(ParserTests, Pointer_To_Pointer_Type) {
+  auto stmts = PARSE_PROGRAM("let p **byte;", 1);
+
+  auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+  ASSERT_EQ(decl->T->GetName(), "Pointer[Pointer[Byte]]");
+}
+
 TEST_F(ParserTests, Dep_Block) {
   std::string input = R"(
     dep "m" {

@@ -508,6 +508,17 @@ llvm::AllocaInst *CodeGenVisitor::createEntryAlloca(llvm::Type *type,
   return builder.CreateAlloca(type, nullptr, name);
 }
 
+void CodeGenVisitor::Visit(ZeroExpr *expr) {
+  setLastValue(llvm::ConstantPointerNull::get(driver->Builder.getPtrTy()));
+}
+
+void CodeGenVisitor::Visit(AddressOfExpr *expr) {
+  auto *storage = driver->currentSymbols->lookup(expr->Target->Name);
+  auto *address = createEntryAlloca(driver->Builder.getPtrTy(), "address");
+  driver->Builder.CreateStore(storage, address);
+  setLastValue(address);
+}
+
 void CodeGenVisitor::Visit(WhileExpr *expr) {
   auto *function = driver->Builder.GetInsertBlock()->getParent();
   auto *condBlock =

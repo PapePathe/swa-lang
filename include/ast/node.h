@@ -173,6 +173,20 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class ZeroExpr : public Expr {
+public:
+  explicit ZeroExpr(Span s) : Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class AddressOfExpr : public Expr {
+public:
+  std::unique_ptr<IdExpr> Target;
+  AddressOfExpr(std::unique_ptr<IdExpr> target, Span s)
+      : Target(std::move(target)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class WhileExpr : public Expr {
 public:
   std::unique_ptr<Expr> Cond;
