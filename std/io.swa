@@ -1,0 +1,23 @@
+dialect:english;
+
+dep "c" {
+  func puts(s string) int;
+  func putchar(c int) int;
+  func getchar() int;
+}
+
+func print_line(s string) {
+  puts(s);
+}
+
+func print_char(c int) {
+  putchar(c);
+}
+
+func new_line() {
+  putchar(10);
+}
+
+func read_char() int {
+  return getchar();
+}
