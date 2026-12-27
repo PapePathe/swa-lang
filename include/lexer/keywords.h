@@ -32,6 +32,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_ENGLISH = {
     {"main", TokenType::MAIN},
     {"zero", TokenType::ZERO},
     {"test", TokenType::TEST},
+    {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
     {"assert_true", TokenType::TEST_ASSERT_TRUE},
     {"assert_equal", TokenType::TEST_ASSERT_EQUAL},

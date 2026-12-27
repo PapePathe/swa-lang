@@ -226,6 +226,37 @@ TEST_F(ParserTests, ParseMinimalProgramWithDialect) {
   ASSERT_EQ(node->Body.get()->Exprs.size(), 1);
 }
 
+TEST_F(ParserTests, Dep_Block) {
+  std::string input = R"(
+    dep "m" {
+      func sqrtf(x float) float;
+      func srand(seed int);
+    }
+  )";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto node = dynamic_cast<DepExpr *>(stmts[0].get());
+  ASSERT_NE(node, nullptr);
+  ASSERT_EQ(node->Library, "m");
+  ASSERT_EQ(node->Functions.size(), 2);
+  ASSERT_EQ(node->Functions[0]->Name, "sqrtf");
+  ASSERT_EQ(node->Functions[0]->Args.size(), 1);
+  ASSERT_EQ(node->Functions[0]->Ret->GetKind(), TypeKind::Float);
+  ASSERT_EQ(node->Functions[1]->Name, "srand");
+  ASSERT_EQ(node->Functions[1]->Ret->GetKind(), TypeKind::Void);
+}
+
+TEST_F(ParserTests, Dep_Block_Without_Library) {
+  ASSERT_THROW(PARSE_PROGRAM("dep { func abs(x int) int; }", 1),
+               ParserException);
+}
+
+TEST_F(ParserTests, Dep_Function_With_Body) {
+  ASSERT_THROW(
+      PARSE_PROGRAM("dep \"c\" { func abs(x int) int { return x; } }", 1),
+      ParserException);
+}
+
 TEST_F(ParserTests, ParseEmptyPrintStatement) {
   std::string input = "print();";
   auto tokens = getTokens(input);

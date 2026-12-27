@@ -130,6 +130,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "EOF";
   case TokenType::NOT:
     return "NOT";
+  case TokenType::DEP:
+    return "DEP";
   case TokenType::UNKNOWN:
   default:
     return "UNKNOWN";

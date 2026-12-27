@@ -191,6 +191,17 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class DepExpr : public Expr {
+public:
+  std::string Library;
+  std::vector<std::unique_ptr<ProtoExpr>> Functions;
+  DepExpr(std::string library,
+          std::vector<std::unique_ptr<ProtoExpr>> functions, Span s)
+      : Library(std::move(library)), Functions(std::move(functions)), Expr(s) {}
+
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class FuncExpr : public Expr {
 public:
   std::unique_ptr<ProtoExpr> Proto;

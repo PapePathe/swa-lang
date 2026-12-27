@@ -83,6 +83,8 @@ std::unique_ptr<Expr> Parser::parseStatement() {
     return parseFunction();
   if (current().type == TokenType::STRUCT)
     return parseStruct();
+  if (current().type == TokenType::DEP)
+    return parseDep();
   if (current().type == TokenType::PRINT_F)
     return parsePrintFormatted();
   if (current().type == TokenType::PRINT)
@@ -603,6 +605,14 @@ std::unique_ptr<Expr> Parser::parseFunction() {
     name = expect(TokenType::IDENTIFIER).value;
   }
 
+  auto proto = parsePrototype(name, span);
+  auto body = parseBlock();
+  span.end = body->span.end;
+  return std::make_unique<FuncExpr>(std::move(proto), std::move(body), span);
+}
+
+std::unique_ptr<ProtoExpr> Parser::parsePrototype(const std::string &name,
+                                                  Span span) {
   expect(TokenType::OPEN_PAREN);
   std::vector<std::string> args;
   std::vector<std::unique_ptr<Type>> argsTypes;
@@ -620,18 +630,34 @@ std::unique_ptr<Expr> Parser::parseFunction() {
   }
   auto lasttok = expect(TokenType::CLOSE_PAREN);
   std::unique_ptr<Type> ret;
-  if (current().type == TokenType::OPEN_CURLY) {
+  if (current().type == TokenType::OPEN_CURLY ||
+      current().type == TokenType::SEMICOLON) {
     ret = std::make_unique<TypeVoid>(lasttok.span);
   } else {
     ret = parseType();
   }
   span.end = ret->span.end;
 
-  auto proto = std::make_unique<ProtoExpr>(name, args, std::move(argsTypes),
-                                           std::move(ret), span);
-  auto body = parseBlock();
-  span.end = body->span.end;
-  return std::make_unique<FuncExpr>(std::move(proto), std::move(body), span);
+  return std::make_unique<ProtoExpr>(name, args, std::move(argsTypes),
+                                     std::move(ret), span);
+}
+
+std::unique_ptr<Expr> Parser::parseDep() {
+  auto span = expect(TokenType::DEP).span;
+  auto library = expect(TokenType::STRING).value;
+  expect(TokenType::OPEN_CURLY);
+
+  std::vector<std::unique_ptr<ProtoExpr>> functions;
+  while (!isAtEnd() && current().type != TokenType::CLOSE_CURLY) {
+    auto functionSpan = expect(TokenType::FUNCTION).span;
+    auto name = expect(TokenType::IDENTIFIER).value;
+    functions.push_back(parsePrototype(name, functionSpan));
+    expect(TokenType::SEMICOLON);
+  }
+
+  auto lasttok = expect(TokenType::CLOSE_CURLY);
+  span.end = lasttok.span.end;
+  return std::make_unique<DepExpr>(library, std::move(functions), span);
 }
 
 std::unique_ptr<BlockExpr> Parser::parseBlock() {

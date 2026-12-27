@@ -15,6 +15,7 @@
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Passes/StandardInstrumentations.h>
 #include <llvm/Support/CodeGen.h>
+#include <llvm/Support/DynamicLibrary.h>
 #include <llvm/Support/FileSystem.h>
 #include <llvm/Support/Program.h>
 #include <llvm/Support/TargetSelect.h>
@@ -37,6 +38,23 @@
 
 void initTargetTripleAndDataLayout(llvm::Module *TheModule);
 std::unique_ptr<llvm::TargetMachine> createHostTargetMachine();
+
+static void loadDepLibraries(const SwaCompilerDriver &driver) {
+  llvm::sys::DynamicLibrary::LoadLibraryPermanently(nullptr);
+  for (const auto &library : driver.DepLibraries) {
+    if (library != "c") {
+      llvm::sys::DynamicLibrary::LoadLibraryPermanently(
+          ("lib" + library + ".so").c_str());
+    }
+  }
+
+  for (const auto &[function, library] : driver.DepFunctions) {
+    if (!llvm::sys::DynamicLibrary::SearchForAddressOfSymbol(function)) {
+      throw std::runtime_error("cannot find C function '" + function +
+                               "' from dep \"" + library + "\"");
+    }
+  }
+}
 
 static std::unique_ptr<SwaCompilerDriver>
 analyzeProgram(BlockExpr *program,
@@ -76,6 +94,7 @@ int SwaCompiler::Run(const std::string &_source,
     }
     verifyModule(driver->Module.get());
 
+    loadDepLibraries(*driver);
     llvm::ExecutionEngine *engine =
         llvm::EngineBuilder(std::move(driver->Module)).create();
     auto Fn = engine->FindFunctionNamed("main");
@@ -126,7 +145,7 @@ int SwaCompiler::Build(const std::string &_source,
     try {
       emitObjectFile(driver->Module.get(), targetMachine.get(),
                      objectFile.str().str());
-      link(objectFile.str().str(), outputPath);
+      link(objectFile.str().str(), outputPath, driver->DepLibraries);
     } catch (...) {
       llvm::sys::fs::remove(objectFile);
       throw;
@@ -169,6 +188,7 @@ int SwaCompiler::Test(const std::string &_source,
     }
     verifyModule(driver->Module.get());
 
+    loadDepLibraries(*driver);
     llvm::ExecutionEngine *engine =
         llvm::EngineBuilder(std::move(driver->Module)).create();
     auto Fn = engine->FindFunctionNamed("main");
@@ -239,15 +259,23 @@ void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
   dest.flush();
 }
 
-void link(const std::string &objectFile, const std::string &executableName) {
+void link(const std::string &objectFile, const std::string &executableName,
+          const std::set<std::string> &libraries) {
   auto clang = llvm::sys::findProgramByName("clang");
   if (!clang) {
     throw std::runtime_error("cannot find clang to link with");
   }
 
+  std::vector<std::string> args = {*clang, objectFile, "-o", executableName};
+  for (const auto &library : libraries) {
+    if (library != "c") {
+      args.push_back("-l" + library);
+    }
+  }
+
   std::cout << "Linking executable: " << executableName << "..." << std::endl;
-  llvm::StringRef args[] = {*clang, objectFile, "-o", executableName};
-  int result = llvm::sys::ExecuteAndWait(*clang, args);
+  std::vector<llvm::StringRef> argRefs(args.begin(), args.end());
+  int result = llvm::sys::ExecuteAndWait(*clang, argRefs);
 
   if (result != 0) {
     throw std::runtime_error("Linking failed with exit code " +
