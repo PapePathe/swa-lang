@@ -13,6 +13,7 @@
 class SwaCompiler {
 public:
   bool Debug = false;
+  bool EmitDebugInfo = false;
   std::string LLVMOutputPath;
 
   SwaCompiler() {}

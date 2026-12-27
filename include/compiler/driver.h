@@ -3,6 +3,7 @@
 #include <ast/expr.h>
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
+#include <compiler/debuginfo.h>
 
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/Function.h>
@@ -15,26 +16,6 @@
 #include <set>
 #include <string>
 
-struct SourceLocation {
-  size_t line;
-  size_t column;
-};
-
-struct DebugInfoContext {
-  std::unique_ptr<llvm::DIBuilder> builder;
-  llvm::DICompileUnit *compileUnit = nullptr;
-  llvm::DIScope *currentScope = nullptr;
-
-  void emitLocation(SourceLocation loc, llvm::IRBuilder<> &b) {
-    if (!currentScope) {
-      b.SetCurrentDebugLocation(llvm::DebugLoc());
-      return;
-    }
-    llvm::DILocation *DILoc = llvm::DILocation::get(b.getContext(), loc.line,
-                                                    loc.column, currentScope);
-    b.SetCurrentDebugLocation(DILoc);
-  }
-};
 class SwaCompilerDriver {
 public:
   llvm::LLVMContext Context;
@@ -42,7 +23,7 @@ public:
   std::unique_ptr<llvm::Module> Module;
   std::unique_ptr<SymbolTable> Symbols;
   SymbolTable *currentSymbols;
-  DebugInfoContext DebugInfo;
+  std::unique_ptr<DebugInfoEmitter> DebugInfo;
   bool TestMode;
   bool InsideFunction = false;
   bool Debug = false;

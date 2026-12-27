@@ -47,6 +47,7 @@ private:
   llvm::Value *evaluate(Expr *expr);
   llvm::Type *evaluate(Type *expr);
   llvm::Value *loadIfAddress(llvm::Value *value);
+  BlockExpr *functionBody = nullptr;
   llvm::AllocaInst *createEntryAlloca(llvm::Type *type,
                                       const std::string &name);
   void declareLocal(DeclarationExpr *expr, llvm::Type *type);

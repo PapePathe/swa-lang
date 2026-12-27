@@ -97,6 +97,7 @@ int runCli(const std::vector<std::string> &args) {
       return 1;
     }
 
+    swa.EmitDebugInfo = !release;
     std::cout << "Building in " << (release ? "release" : "debug")
               << " mode...\n";
     return swa.Build(source, path, output);

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <sys/wait.h>
@@ -3596,6 +3597,130 @@ TEST_F(CliTest, Build_Postgres_Example) {
   EXPECT_EQ(
       WEXITSTATUS(std::system("PGHOST=/nonexistent ./pg_example > /dev/null")),
       1);
+}
+
+TEST_F(CliTest, Build_Emits_Debug_Info) {
+  auto path = writeSource("debugged.swa", R"swa(
+    dialect:english;
+    struct Point {
+      x int,
+    }
+    let limit int := 42;
+    func helper(count int) int {
+      let total int := count + limit;
+      return total;
+    }
+    start() int {
+      let numbers [3]int := [1, 2, 3];
+      let p Point;
+      print(helper(numbers[0]), math::sqrt(4.0));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--emit-llvm"}, out, err), 0) << out;
+  std::ifstream file("debugged.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+
+  for (const std::string expected : {
+           "!DICompileUnit(language: DW_LANG_C",
+           "!DIFile(filename: \"debugged.swa\"",
+           "!DIFile(filename: \"math.swa\"",
+           "!DISubprogram(name: \"helper\"",
+           "!DISubprogram(name: \"math::sqrt\"",
+           "!DILocalVariable(name: \"count\", arg: 1",
+           "!DILocalVariable(name: \"total\"",
+           "!DILocalVariable(name: \"numbers\"",
+           "!DIGlobalVariable(name: \"limit\"",
+           "!DIBasicType(name: \"int\", size: 32, encoding: DW_ATE_signed)",
+           "!DICompositeType(tag: DW_TAG_array_type",
+           "!DICompositeType(tag: DW_TAG_structure_type, name: \"Point\"",
+           "!DIDerivedType(tag: DW_TAG_member, name: \"x\"",
+           "!DILocation(line: 15,",
+       }) {
+    EXPECT_NE(ir.find(expected), std::string::npos) << expected;
+  }
+  EXPECT_NE(ir.find("call i32 @helper"), std::string::npos);
+  EXPECT_NE(ir.find("\"frame-pointer\"=\"all\""), std::string::npos);
+}
+
+TEST_F(CliTest, Release_Build_Has_No_Debug_Info) {
+  auto path = writeSource("released.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(1);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--release", "--emit-llvm"}, out, err), 0)
+      << out;
+  std::ifstream file("released.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+  EXPECT_NE(ir.find("define i32 @main"), std::string::npos) << ir;
+  EXPECT_EQ(ir.find("DICompileUnit"), std::string::npos) << ir;
+  EXPECT_EQ(WEXITSTATUS(std::system("./released > /dev/null")), 0);
+}
+
+TEST_F(CliTest, Debug_Build_Works_In_Gdb) {
+  if (std::system("command -v gdb > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "gdb is not installed";
+  }
+
+  auto path = writeSource("stepped.swa", R"swa(
+    dialect:english;
+    struct Point {
+      x int,
+      y float,
+    }
+    let limit int := 42;
+    func helper(count int, scale float) int {
+      let total int := 0;
+      let i int := 0;
+      while i < count {
+        total := total + i;
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let numbers [3]int := [7, 8, 9];
+      let p Point;
+      let name string := "swa";
+      print(helper(3, 2.5));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  std::system("gdb -q -batch -nx -ex 'break stepped.swa:15' -ex run "
+              "-ex bt -ex 'print total' -ex 'print limit' -ex finish "
+              "-ex 'print numbers' -ex 'print p' -ex 'print name' "
+              "./stepped > gdb.txt 2>&1");
+  std::ifstream file("gdb.txt");
+  std::string session((std::istreambuf_iterator<char>(file)),
+                      std::istreambuf_iterator<char>());
+
+  for (const std::string expected : {
+           "helper (count=3, scale=2.5) at stepped.swa:15",
+           "in main () at stepped.swa:21",
+           "$1 = 3",
+           "$2 = 42",
+           "{7, 8, 9}",
+           "{x = 0, y = 0}",
+           "\"swa\"",
+       }) {
+    EXPECT_NE(session.find(expected), std::string::npos) << expected << "\n"
+                                                         << session;
+  }
 }
 
 TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
