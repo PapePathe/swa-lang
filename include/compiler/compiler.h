@@ -7,6 +7,7 @@
 #include <llvm/IR/Module.h>
 #include <memory>
 #include <parser/parser.h>
+#include <set>
 #include <string>
 
 class SwaCompiler {
@@ -24,7 +25,8 @@ public:
            const std::string &sourceName = "swa_source");
 };
 
-void link(const std::string &objectFile, const std::string &executableName);
+void link(const std::string &objectFile, const std::string &executableName,
+          const std::set<std::string> &libraries = {});
 void verifyModule(llvm::Module *module);
 void dumpModuleToFile(llvm::Module *module, const std::string &filename);
 void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,

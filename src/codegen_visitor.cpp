@@ -566,6 +566,8 @@ void CodeGenVisitor::Visit(LTEExpr *expr) {
                               llvm::CmpInst::ICMP_SLE,
                               llvm::CmpInst::FCMP_OLE));
 }
+void CodeGenVisitor::Visit(DepExpr *expr) {}
+
 void CodeGenVisitor::Visit(FuncExpr *expr) {
   log("Visit FuncExpr " + expr->Proto->Name);
 

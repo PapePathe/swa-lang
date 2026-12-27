@@ -66,6 +66,7 @@ enum class TokenType {
   UNKNOWN,
   NOT,
   TEST,
+  DEP,
   TEST_ASSERT_FALSE,
   TEST_ASSERT_TRUE,
   TEST_ASSERT_EQUAL,

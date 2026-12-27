@@ -43,6 +43,8 @@ private:
   std::unique_ptr<Expr> parseStruct();
   std::unique_ptr<Type> parseType();
   std::unique_ptr<Expr> parseFunction();
+  std::unique_ptr<ProtoExpr> parsePrototype(const std::string &name, Span span);
+  std::unique_ptr<Expr> parseDep();
   std::unique_ptr<BlockExpr> parseBlock();
   std::unique_ptr<Expr> parseDeclaration();
   std::unique_ptr<Expr> createBinaryNode(TokenType op,

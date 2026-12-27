@@ -10,7 +10,9 @@
 #include <llvm/IR/Type.h>
 #include <llvm/IR/Value.h>
 
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 
 struct SourceLocation {
@@ -44,6 +46,8 @@ public:
   bool TestMode;
   bool InsideFunction = false;
   bool Debug = false;
+  std::map<std::string, std::string> DepFunctions;
+  std::set<std::string> DepLibraries;
 
   explicit SwaCompilerDriver(std::string moduleName)
       : Builder(Context),

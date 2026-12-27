@@ -2513,6 +2513,106 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
   assertSwaOutput(input, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Dep_C_Functions) {
+  std::string program = R"(
+    dialect:english;
+    dep "m" {
+      func sqrtf(x float) float;
+      func powf(x float, y float) float;
+    }
+    dep "c" {
+      func abs(x int) int;
+      func srand(seed int);
+    }
+    start() int {
+      srand(1);
+      print_f("%f %f %d", sqrtf(16.0), powf(2.0, 3.0), abs(-5));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4.000000 8.000000 5");
+}
+
+TEST_F(JITOutputTest, Dep_Functions_In_Tests) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func abs(x int) int;
+    }
+    test "abs" {
+      assert_equal abs(-3), 3;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Test(program);
+  });
+  EXPECT_NE(output.find("[PASS]"), std::string::npos) << output;
+}
+
+TEST_F(JITOutputTest, Dep_Missing_C_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func no_such_function(x int) int;
+    }
+    start() int {
+      return no_such_function(1);
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "cannot find C function 'no_such_function' from dep \"c\"");
+}
+
+TEST_F(JITOutputTest, Dep_Inside_Function) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      dep "c" {
+        func abs(x int) int;
+      }
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("dep blocks must be at the top level"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Dep_Function_With_Struct_Argument) {
+  std::string program = R"(
+    dialect:english;
+    struct Point {
+      x int,
+    }
+    dep "c" {
+      func bad(p Point) int;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Unsupported type in a dep function"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("a C function cannot take a Struct Point"),
+            std::string::npos)
+      << output;
+}
+
 class CliTest : public ::testing::Test {
 protected:
   const std::string USAGE =
@@ -2679,6 +2779,58 @@ TEST_F(CliTest, Run_Rejects_Build_Options) {
   std::string out, err;
   EXPECT_EQ(run({"run", path, "-o", "x"}, out, err), 1);
   EXPECT_EQ(err, "Unknown option: -o\n" + USAGE);
+}
+
+TEST_F(CliTest, Build_Links_Dep_Library) {
+  auto path = writeSource("root.swa", R"(
+    dialect:english;
+    dep "m" {
+      func sqrtf(x float) float;
+    }
+    start() int {
+      print_f("%f", sqrtf(9.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(./root)\" = 3.000000")), 0);
+}
+
+TEST_F(CliTest, Build_With_Missing_Dep_Library) {
+  auto path = writeSource("nolib.swa", R"(
+    dialect:english;
+    dep "no_such_library" {
+      func abs(x int) int;
+    }
+    start() int {
+      return abs(0);
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", path}, out, err), 1);
+  EXPECT_FALSE(std::filesystem::exists(dir / "nolib"));
+}
+
+TEST_F(CliTest, Run_With_Missing_C_Function) {
+  auto path = writeSource("missing.swa", R"(
+    dialect:english;
+    dep "c" {
+      func no_such_function(x int) int;
+    }
+    start() int {
+      return no_such_function(1);
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot find C function 'no_such_function' from dep "
+                 "\"c\"\n");
 }
 
 TEST_F(CliTest, Diagnostic_Shows_File_Path) {

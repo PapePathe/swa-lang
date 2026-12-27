@@ -43,6 +43,13 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
 // FIXME main expr should be removed at it's not used
 void DeclarationVisitor::Visit(MainExpr *expr) {}
 void DeclarationVisitor::Visit(FuncExpr *expr) { expr->Proto->Accept(*this); }
+void DeclarationVisitor::Visit(DepExpr *expr) {
+  driver->DepLibraries.insert(expr->Library);
+  for (auto &function : expr->Functions) {
+    function->Accept(*this);
+    driver->DepFunctions[function->Name] = expr->Library;
+  }
+}
 void DeclarationVisitor::Visit(StructDefExpr *expr) {
   llvm::StructType *structDef =
       llvm::StructType::getTypeByName(driver->Context, expr->Name);

@@ -312,6 +312,54 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
   }
 }
 void TypeCheckVisitor::Visit(ProtoExpr *expr) {}
+
+static bool isCType(const Type *type) {
+  switch (type->GetKind()) {
+  case TypeKind::Int:
+  case TypeKind::Float:
+  case TypeKind::String:
+  case TypeKind::Byte:
+  case TypeKind::Bool:
+  case TypeKind::Pointer:
+    return true;
+  default:
+    return false;
+  }
+}
+
+void TypeCheckVisitor::Visit(DepExpr *expr) {
+  if (functionDepth > 0) {
+    errors.push_back(
+        CodeGenException("dep blocks must be at the top level", expr->span));
+    return;
+  }
+  if (expr->Library.empty()) {
+    errors.push_back(
+        CodeGenException("dep needs a library name", expr->span,
+                         "for example dep \"m\" for the C math library"));
+  }
+
+  for (auto &function : expr->Functions) {
+    for (auto &argType : function->ArgsTypes) {
+      if (!isCType(argType.get())) {
+        errors.push_back(CodeGenException(
+            "Unsupported type in a dep function", argType->span,
+            "a C function cannot take a " + argType->GetName()));
+      }
+    }
+    if (function->Ret->GetKind() != TypeKind::Void &&
+        !isCType(function->Ret.get())) {
+      errors.push_back(CodeGenException(
+          "Unsupported type in a dep function", function->Ret->span,
+          "a C function cannot return a " + function->Ret->GetName()));
+    }
+
+    driver->currentSymbols->defineSwaSymbol(
+        function->Name,
+        std::make_unique<SwaSymbol>(function->Ret->Clone(),
+                                    SwaSymbolKind::Function, function.get()));
+  }
+}
 void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   log("Visit ReturnExpr");
   if (!expr->Value) {
