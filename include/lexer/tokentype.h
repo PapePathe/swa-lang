@@ -8,6 +8,8 @@ enum class TokenType {
   IF,
   ELSE,
   WHILE,
+  BREAK,
+  CONTINUE,
   INT,
   INT64,
   FLOAT,

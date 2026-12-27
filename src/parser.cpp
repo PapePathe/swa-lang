@@ -103,6 +103,10 @@ std::unique_ptr<Expr> Parser::parseStatement() {
   if (current().type == TokenType::WHILE) {
     return parseWhile();
   }
+  if (current().type == TokenType::BREAK ||
+      current().type == TokenType::CONTINUE) {
+    return parseLoopJump();
+  }
   if (current().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() &&
       tokens[pos + 1].type == TokenType::ASSIGNMENT) {
     return parseAssignment();
@@ -419,6 +423,21 @@ std::unique_ptr<Expr> Parser::parseWhile() {
   span.end = body->span.end;
 
   return std::make_unique<WhileExpr>(std::move(cond), std::move(body), span);
+}
+
+std::unique_ptr<Expr> Parser::parseLoopJump() {
+  auto keyword = expect(current().type);
+  auto lasttok = expect(TokenType::SEMICOLON, [keyword](Span s) {
+    return ParserException("'" + keyword.value +
+                               "' must be terminated by a semi colon",
+                           s, "", "add ; after '" + keyword.value + "'");
+  });
+  Span span{keyword.span.start, lasttok.span.end};
+
+  if (keyword.type == TokenType::BREAK) {
+    return std::make_unique<BreakExpr>(span);
+  }
+  return std::make_unique<ContinueExpr>(span);
 }
 
 std::unique_ptr<Expr> Parser::parseAssignment() {

@@ -554,13 +554,31 @@ void CodeGenVisitor::Visit(WhileExpr *expr) {
   driver->Builder.CreateCondBr(cond, bodyBlock, endBlock);
 
   driver->Builder.SetInsertPoint(bodyBlock);
+  loops.push_back({condBlock, endBlock, driver->currentSymbols});
   expr->Body->Accept(*this);
+  loops.pop_back();
   if (!driver->Builder.GetInsertBlock()->getTerminator()) {
     driver->Builder.CreateBr(condBlock);
   }
 
   endBlock->moveAfter(driver->Builder.GetInsertBlock());
   driver->Builder.SetInsertPoint(endBlock);
+}
+
+void CodeGenVisitor::jumpOutOfLoopBody(llvm::BasicBlock *target) {
+  for (auto *scope = driver->currentSymbols;
+       scope && scope != loops.back().outerScope; scope = scope->getParent()) {
+    emitScopeCleanup(scope);
+  }
+  driver->Builder.CreateBr(target);
+}
+
+void CodeGenVisitor::Visit(BreakExpr *expr) {
+  jumpOutOfLoopBody(loops.back().breakBlock);
+}
+
+void CodeGenVisitor::Visit(ContinueExpr *expr) {
+  jumpOutOfLoopBody(loops.back().continueBlock);
 }
 
 void CodeGenVisitor::Visit(AssignExpr *expr) {
