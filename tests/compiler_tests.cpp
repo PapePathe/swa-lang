@@ -2534,6 +2534,21 @@ TEST_F(JITOutputTest, Std_Math) {
   assertSwaOutput(program, "1.414214 1024.000000 7 9");
 }
 
+TEST_F(JITOutputTest, Std_Io_Output) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("a");
+      io::new_line();
+      io::print_line("hello");
+      io::print_char(66);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "a\nhello\nB");
+}
+
 TEST_F(JITOutputTest, Std_Math_In_Tests) {
   std::string program = R"(
     dialect:english;
@@ -2944,6 +2959,29 @@ TEST_F(CliTest, Build_With_Std_Module) {
   std::string out, err;
   ASSERT_EQ(run({"build", path}, out, err), 0) << out;
   EXPECT_EQ(WEXITSTATUS(std::system("test \"$(./root)\" = 3.000000")), 0);
+}
+
+TEST_F(CliTest, Build_With_Std_Io_Reads_Input) {
+  auto path = writeSource("shout.swa", R"(
+    dialect:english;
+    func shout() {
+      let c int := io::read_char();
+      if c != -1 {
+        io::print_char(c - 32);
+        shout();
+      }
+    }
+    start() int {
+      shout();
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(printf abc | ./shout)\" = ABC")),
+            0);
 }
 
 TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
