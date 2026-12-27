@@ -1,0 +1,34 @@
+# Builds swa from the checkout this file is in, including uncommitted changes.
+# Usage: cd packaging/arch && makepkg -si
+
+pkgname=swa
+pkgver=0.0.1.r148.g57161dd
+pkgrel=1
+pkgdesc="A multi dialect compiler"
+arch=('x86_64')
+url="https://github.com/PapePathe/swa-lang"
+license=('custom')
+depends=('llvm21-libs' 'clang')
+makedepends=('llvm21' 'cmake' 'ninja' 'gtest' 'git')
+
+_repo="$startdir/../.."
+
+pkgver() {
+  git -C "$_repo" describe --long --tags | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
+build() {
+  cmake -S "$_repo" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+check() {
+  cd build
+  ./compiler_tests
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
