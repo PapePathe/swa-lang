@@ -2600,6 +2600,79 @@ TEST_F(JITOutputTest, Std_Sqlite_Errors) {
   assertSwaOutput(program, "0 no such table: nope\n1");
 }
 
+TEST_F(JITOutputTest, Std_Postgres_Connection_Failure) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let conn *byte := postgres::connect("host=/nonexistent port=1");
+      print_f("%s", postgres::error_message(conn));
+      print_f("%d %d %d\n", postgres::connected(conn),
+              postgres::query(conn, "select 1") = zero,
+              postgres::exec(conn, "select 1"));
+      print_f("%s", postgres::error_message(conn));
+      postgres::close(conn);
+      return 0;
+    }
+  )swa";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_EQ(output.find("connection to server on socket "
+                        "\"/nonexistent/.s.PGSQL.1\" failed"),
+            0)
+      << output;
+  EXPECT_NE(output.find("0 1 0\nno connection to the server\n"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Std_Postgres_Round_Trip) {
+  const char *conninfo = std::getenv("SWA_TEST_POSTGRES");
+  if (conninfo == nullptr) {
+    GTEST_SKIP() << "set SWA_TEST_POSTGRES to a connection string";
+  }
+
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let conn *byte := postgres::connect(")swa" +
+                        std::string(conninfo) + R"swa(");
+      postgres::exec(conn, "set client_min_messages = warning");
+      postgres::exec(conn, "drop table if exists swa_test_people");
+      postgres::exec(conn, "create table swa_test_people(name text, age int)");
+      postgres::exec(conn, "insert into swa_test_people values ('ada', 36), ('bob', null)");
+
+      let result *byte := postgres::query(conn, "select name, age from swa_test_people order by name");
+      print_f("%d %d %s\n", postgres::rows(result), postgres::columns(result),
+              postgres::column_name(result, 1));
+      let row int := 0;
+      while row < postgres::rows(result) {
+        print_f("%s %s %d\n", postgres::value(result, row, 0),
+                postgres::value(result, row, 1), postgres::is_null(result, row, 1));
+        row := row + 1;
+      }
+      postgres::clear(result);
+
+      print_f("%d\n", postgres::query(conn, "select nope") = zero);
+      print_f("%s", postgres::error_message(conn));
+      postgres::exec(conn, "drop table swa_test_people");
+      postgres::close(conn);
+      return 0;
+    }
+  )swa";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_EQ(output.substr(0, 31), "2 2 age\nada 36 0\nbob  1\n1\nERROR")
+      << output;
+  EXPECT_NE(output.find("column \"nope\" does not exist"), std::string::npos)
+      << output;
+}
+
 TEST_F(JITOutputTest, Std_Math_In_Tests) {
   std::string program = R"(
     dialect:english;
@@ -3373,6 +3446,26 @@ TEST_F(CliTest, Build_With_Std_Sqlite) {
   EXPECT_EQ(WEXITSTATUS(
                 std::system("./notes > /dev/null && test \"$(./notes)\" = 2")),
             0);
+}
+
+TEST_F(CliTest, Build_With_Std_Postgres) {
+  auto path = writeSource("pg.swa", R"swa(
+    dialect:english;
+    start() int {
+      let conn *byte := postgres::connect("host=/nonexistent port=1");
+      let ok bool := postgres::connected(conn);
+      postgres::close(conn);
+      if ok {
+        return 0;
+      }
+      return 7;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./pg")), 7);
 }
 
 TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
