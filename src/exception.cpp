@@ -11,11 +11,13 @@ void ParserException::emitDiagnostic(const SourceManager &sm,
 
   // 1. Core Header Block (Bold Red formatting)
   std::cout << "\033[1;31m" << error_category << "\033[0m: " << message << "\n";
-  std::cout << "  --> " << sm.getName() << ":" << line << ":" << col << "\n";
+  std::cout << "  --> " << sm.getName(span.start) << ":" << line << ":" << col
+            << "\n";
 
   // 2. Code Frame Context Line
   std::cout << "   |\n";
-  std::cout << " " << line << " | " << sm.getLineSnippet(line) << "\n";
+  std::cout << " " << line << " | " << sm.getLineSnippet(line, span.start)
+            << "\n";
 
   // 3. Highlight Carets (^^^^) underneath the exact bytes
   std::cout << "   | ";

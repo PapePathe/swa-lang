@@ -58,6 +58,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "ASSIGNMENT";
   case TokenType::COLON:
     return "COLON";
+  case TokenType::DOUBLE_COLON:
+    return "DOUBLE_COLON";
   case TokenType::COMMA:
     return "COMMA";
   case TokenType::DOT:

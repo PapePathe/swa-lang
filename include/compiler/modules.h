@@ -1,0 +1,18 @@
+#pragma once
+
+#include <ast/node.h>
+#include <lexer/lexer.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+struct LoadedProgram {
+  std::unique_ptr<BlockExpr> Program;
+  std::vector<std::unique_ptr<Test_Expr>> Tests;
+};
+
+std::string findStdDirectory();
+
+LoadedProgram loadProgram(const std::string &source,
+                          const std::string &sourceName, SourceManager &sm);

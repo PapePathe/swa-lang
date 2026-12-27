@@ -1,0 +1,81 @@
+dialect:english;
+
+dep "m" {
+  func sqrtf(x float) float;
+  func powf(x float, y float) float;
+  func floorf(x float) float;
+  func ceilf(x float) float;
+  func fabsf(x float) float;
+  func sinf(x float) float;
+  func cosf(x float) float;
+}
+
+func sqrt(x float) float {
+  return sqrtf(x);
+}
+
+func pow(x float, y float) float {
+  return powf(x, y);
+}
+
+func floor(x float) float {
+  return floorf(x);
+}
+
+func ceil(x float) float {
+  return ceilf(x);
+}
+
+func fabs(x float) float {
+  return fabsf(x);
+}
+
+func sin(x float) float {
+  return sinf(x);
+}
+
+func cos(x float) float {
+  return cosf(x);
+}
+
+func abs(x int) int {
+  if x < 0 {
+    return -x;
+  }
+  return x;
+}
+
+func min(a int, b int) int {
+  if a < b {
+    return a;
+  }
+  return b;
+}
+
+func max(a int, b int) int {
+  if a > b {
+    return a;
+  }
+  return b;
+}
+
+test "sqrt and pow" {
+  assert_true sqrt(16.0) = 4.0;
+  assert_true pow(2.0, 10.0) = 1024.0;
+}
+
+test "rounding" {
+  assert_true floor(2.5) = 2.0;
+  assert_true ceil(2.5) = 3.0;
+  assert_true fabs(-2.5) = 2.5;
+}
+
+test "abs" {
+  assert_equal abs(-3), 3;
+  assert_equal abs(3), 3;
+}
+
+test "min and max" {
+  assert_equal min(2, 5), 2;
+  assert_equal max(2, 5), 5;
+}

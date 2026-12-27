@@ -12,6 +12,14 @@
 #include <string>
 #include <sys/wait.h>
 
+class SwaRootEnvironment : public ::testing::Environment {
+public:
+  void SetUp() override { setenv("SWA_ROOT", SWA_SOURCE_DIR, 1); }
+};
+
+const auto *swaRootEnvironment =
+    ::testing::AddGlobalTestEnvironment(new SwaRootEnvironment);
+
 class JITOutputTest : public ::testing::Test {
 protected:
   std::string runAndCapture(std::function<void()> func) {
@@ -2513,6 +2521,93 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
   assertSwaOutput(input, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Std_Math) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print_f("%f %f %d %d", math::sqrt(2.0), math::pow(2.0, 10.0),
+              math::abs(-7), math::max(3, 9));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1.414214 1024.000000 7 9");
+}
+
+TEST_F(JITOutputTest, Std_Math_In_Tests) {
+  std::string program = R"(
+    dialect:english;
+    test "sqrt" {
+      assert_true math::sqrt(9.0) = 3.0;
+    }
+  )";
+
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_sqrt\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(JITOutputTest, Module_And_Program_Declare_Same_Dep_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "m" {
+      func sqrtf(x float) float;
+    }
+    start() int {
+      print_f("%f %f", sqrtf(4.0), math::sqrt(4.0));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2.000000 2.000000");
+}
+
+TEST_F(JITOutputTest, Module_Functions_Need_The_Module_Name) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(math::abs(-1));
+      return abs(-1);
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("abs does not exist"), std::string::npos) << output;
+}
+
+TEST_F(JITOutputTest, Unknown_Module) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      return nope::f();
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("unknown module 'nope'"), std::string::npos) << output;
+}
+
+TEST_F(JITOutputTest, Unknown_Module_Function) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      return math::nope(1);
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("math::nope does not exist"), std::string::npos)
+      << output;
+}
+
 TEST_F(JITOutputTest, Dep_C_Functions) {
   std::string program = R"(
     dialect:english;
@@ -2779,6 +2874,119 @@ TEST_F(CliTest, Run_Rejects_Build_Options) {
   std::string out, err;
   EXPECT_EQ(run({"run", path, "-o", "x"}, out, err), 1);
   EXPECT_EQ(err, "Unknown option: -o\n" + USAGE);
+}
+
+TEST_F(CliTest, Run_With_Local_Modules) {
+  writeSource("geometry.swa", R"(
+    dialect:english;
+    func area(w int, h int) int {
+      return scale(w) * h;
+    }
+    func scale(x int) int {
+      return shapes::unit() * x;
+    }
+    test "ignored" {
+      assert_equal 1, 2;
+    }
+  )");
+  writeSource("shapes.swa", R"(
+    dialect:english;
+    func unit() int {
+      return 1;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    func area() int {
+      return 0;
+    }
+    start() int {
+      print(geometry::area(3, 4), area());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "12 0");
+}
+
+TEST_F(CliTest, Local_Module_Is_Found_Before_Std) {
+  writeSource("math.swa", R"(
+    dialect:english;
+    func sqrt(x float) float {
+      return 42.0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(math::sqrt(4.0));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "42.000000");
+}
+
+TEST_F(CliTest, Build_With_Std_Module) {
+  auto path = writeSource("root.swa", R"(
+    dialect:english;
+    start() int {
+      print_f("%f", math::sqrt(9.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(./root)\" = 3.000000")), 0);
+}
+
+TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
+  writeSource("broken.swa", R"(
+    dialect:english;
+    func f() int {
+      let x int := "no";
+      return 0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return broken::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  auto modulePath = (dir / "examples" / "broken.swa").string();
+  EXPECT_NE(out.find("  --> " + modulePath + ":4:20\n"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find(" 4 |       let x int := \"no\";\n"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Module_Cannot_Define_Start) {
+  writeSource("other.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return other::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("a module cannot define start"), std::string::npos) << out;
 }
 
 TEST_F(CliTest, Build_Links_Dep_Library) {

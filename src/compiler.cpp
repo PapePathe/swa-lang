@@ -1,5 +1,6 @@
 #include <compiler/codegen.h>
 #include <compiler/declaration.h>
+#include <compiler/modules.h>
 #include <compiler/typechecker.h>
 #include <lexer/lexer.h>
 
@@ -75,11 +76,9 @@ int SwaCompiler::Run(const std::string &_source,
                      const std::string &sourceName) {
   SourceManager sm(_source, sourceName);
 
-  Lexer l(_source, KEYWORDS_ENGLISH);
-  Parser parser(l.tokenize());
-
   try {
-    auto program = parser.parseProgram();
+    auto loaded = loadProgram(_source, sourceName, sm);
+    auto &program = loaded.Program;
     auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
     driver->Debug = Debug;
 
@@ -117,11 +116,9 @@ int SwaCompiler::Build(const std::string &_source,
                        const std::string &outputPath) {
   SourceManager sm(_source, sourceName);
 
-  Lexer l(_source, KEYWORDS_ENGLISH);
-  Parser parser(l.tokenize());
-
   try {
-    auto program = parser.parseProgram();
+    auto loaded = loadProgram(_source, sourceName, sm);
+    auto &program = loaded.Program;
     auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
     driver->Debug = Debug;
 
@@ -166,12 +163,10 @@ int SwaCompiler::Test(const std::string &_source,
                       const std::string &sourceName) {
   SourceManager sm(_source, sourceName);
 
-  Lexer l(_source, KEYWORDS_ENGLISH);
-  Parser parser(l.tokenize());
-
   try {
-    auto program = parser.parseProgram();
-    auto tests = parser.Tests();
+    auto loaded = loadProgram(_source, sourceName, sm);
+    auto &program = loaded.Program;
+    auto &tests = loaded.Tests;
     auto driver = std::make_unique<SwaCompilerDriver>("swa_test_module", true);
     driver->Debug = Debug;
 

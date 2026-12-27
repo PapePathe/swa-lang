@@ -251,6 +251,24 @@ TEST_F(ParserTests, Dep_Block_Without_Library) {
                ParserException);
 }
 
+TEST_F(ParserTests, Module_Path_Call) {
+  auto stmts = PARSE_PROGRAM("print(math::sqrt(2.0));", 1);
+
+  auto print = dynamic_cast<PrintExpr *>(stmts[0].get());
+  ASSERT_NE(print, nullptr);
+  auto call = dynamic_cast<CallExpr *>(print->Values[0].get());
+  ASSERT_NE(call, nullptr);
+  auto callee = dynamic_cast<IdExpr *>(call->Callee.get());
+  ASSERT_NE(callee, nullptr);
+  ASSERT_EQ(callee->Name, "math::sqrt");
+  ASSERT_EQ(callee->span.start.offset, 6);
+  ASSERT_EQ(callee->span.end.offset, 16);
+}
+
+TEST_F(ParserTests, Module_Path_Without_Name) {
+  ASSERT_THROW(PARSE_PROGRAM("print(math::(2.0));", 1), ParserException);
+}
+
 TEST_F(ParserTests, Dep_Function_With_Body) {
   ASSERT_THROW(
       PARSE_PROGRAM("dep \"c\" { func abs(x int) int { return x; } }", 1),

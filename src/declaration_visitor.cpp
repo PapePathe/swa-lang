@@ -46,6 +46,9 @@ void DeclarationVisitor::Visit(FuncExpr *expr) { expr->Proto->Accept(*this); }
 void DeclarationVisitor::Visit(DepExpr *expr) {
   driver->DepLibraries.insert(expr->Library);
   for (auto &function : expr->Functions) {
+    if (driver->DepFunctions.count(function->Name)) {
+      continue;
+    }
     function->Accept(*this);
     driver->DepFunctions[function->Name] = expr->Library;
   }
