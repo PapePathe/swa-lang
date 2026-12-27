@@ -196,6 +196,18 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class BreakExpr : public Expr {
+public:
+  explicit BreakExpr(Span s) : Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class ContinueExpr : public Expr {
+public:
+  explicit ContinueExpr(Span s) : Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class AssignExpr : public Expr {
 public:
   std::unique_ptr<IdExpr> Target;

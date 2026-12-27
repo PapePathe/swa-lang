@@ -204,7 +204,26 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
         ""));
   }
 
+  ++loopDepth;
   expr->Body->Accept(*this);
+  --loopDepth;
+}
+
+void TypeCheckVisitor::ValidateInsideLoop(const Span &span,
+                                          const std::string &keyword) {
+  if (loopDepth == 0) {
+    errors.push_back(CodeGenException(
+        "Invalid " + keyword, span,
+        "'" + keyword + "' can only be used inside a 'while' loop", ""));
+  }
+}
+
+void TypeCheckVisitor::Visit(BreakExpr *expr) {
+  ValidateInsideLoop(expr->span, "break");
+}
+
+void TypeCheckVisitor::Visit(ContinueExpr *expr) {
+  ValidateInsideLoop(expr->span, "continue");
 }
 
 void TypeCheckVisitor::Visit(AssignExpr *expr) {
