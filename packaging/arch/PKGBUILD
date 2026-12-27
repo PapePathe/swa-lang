@@ -10,6 +10,8 @@ url="https://github.com/PapePathe/swa-lang"
 license=('custom')
 depends=('llvm21-libs' 'clang')
 makedepends=('llvm21' 'cmake' 'ninja' 'gtest' 'git')
+checkdepends=('sqlite')
+optdepends=('sqlite: for the sqlite standard library module')
 
 _repo="$startdir/../.."
 
