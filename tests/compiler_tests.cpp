@@ -3545,7 +3545,10 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
       postgres::exec(conn, "set client_min_messages = warning");
       postgres::exec(conn, "drop table if exists swa_test_people");
       postgres::exec(conn, "create table swa_test_people(name text, age int)");
-      postgres::exec(conn, "insert into swa_test_people values ('ada', 36), ('bob', null)");
+      let ada [2]string := ["ada", "36"];
+      postgres::exec_params(conn, "insert into swa_test_people values ($1, $2)", 2, ada);
+      let bob [1]string := ["bob'); drop table swa_test_people; --"];
+      postgres::exec_params(conn, "insert into swa_test_people(name) values ($1)", 1, bob);
 
       let result *byte := postgres::query(conn, "select name, age from swa_test_people order by name");
       print_f("%d %d %s\n", postgres::rows(result), postgres::columns(result),
@@ -3558,6 +3561,11 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
       }
       postgres::clear(result);
 
+      let minimum [1]string := ["30"];
+      let older *byte := postgres::query_params(conn, "select name from swa_test_people where age > $1", 1, minimum);
+      print_f("%d %s\n", postgres::rows(older), postgres::value(older, 0, 0));
+      postgres::clear(older);
+
       print_f("%d\n", postgres::query(conn, "select nope") = zero);
       print_f("%s", postgres::error_message(conn));
       postgres::exec(conn, "drop table swa_test_people");
@@ -3568,7 +3576,9 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
 
   std::string out, err;
   ASSERT_EQ(run({"run", path}, out, err), 0) << out;
-  EXPECT_EQ(out.substr(0, 31), "2 2 age\nada 36 0\nbob  1\n1\nERROR") << out;
+  std::string expected = "2 2 age\nada 36 0\nbob'); drop table "
+                         "swa_test_people; --  1\n1 ada\n1\nERROR";
+  EXPECT_EQ(out.substr(0, expected.size()), expected) << out;
   EXPECT_NE(out.find("column \"nope\" does not exist"), std::string::npos)
       << out;
 }
