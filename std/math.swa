@@ -60,14 +60,14 @@ func max(a int, b int) int {
 }
 
 test "sqrt and pow" {
-  assert_true sqrt(16.0) = 4.0;
-  assert_true pow(2.0, 10.0) = 1024.0;
+  assert_equal sqrt(16.0), 4.0;
+  assert_equal pow(2.0, 10.0), 1024.0;
 }
 
 test "rounding" {
-  assert_true floor(2.5) = 2.0;
-  assert_true ceil(2.5) = 3.0;
-  assert_true fabs(-2.5) = 2.5;
+  assert_equal floor(2.5), 2.0;
+  assert_equal ceil(2.5), 3.0;
+  assert_equal fabs(-2.5), 2.5;
 }
 
 test "abs" {

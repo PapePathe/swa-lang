@@ -639,11 +639,10 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
   return false;
 }
 void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
-  expr->Left->Accept(*this);
-  expr->Right->Accept(*this);
+  ValidateComparison(expr->Left, expr->Right, expr->span, "=", true);
 }
 void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
-  ValidateComparison(expr->Left, expr->Right, expr->span, "!=");
+  ValidateComparison(expr->Left, expr->Right, expr->span, "!=", true);
 }
 void TypeCheckVisitor::ValidateBoolAssertion(Expr *assertion,
                                              const std::string &assertName) {
@@ -764,7 +763,8 @@ static bool supportsComparison(TypeKind kind, const std::string &opName) {
 bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
                                           std::unique_ptr<Expr> &right,
                                           const Span &span,
-                                          const std::string &opName) {
+                                          const std::string &opName,
+                                          bool allowStrings) {
   left->Accept(*this);
   right->Accept(*this);
 
@@ -781,7 +781,9 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
     return false;
   }
 
-  if (!supportsComparison(left->datatype->GetKind(), opName)) {
+  const bool isString = left->datatype->GetKind() == TypeKind::String;
+  if (!(allowStrings && isString) &&
+      !supportsComparison(left->datatype->GetKind(), opName)) {
     errors.push_back(CodeGenException(
         "Invalid Comparison", span,
         "The '" + opName + "' operator is not supported for type '" +

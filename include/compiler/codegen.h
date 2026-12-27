@@ -65,6 +65,16 @@ private:
   llvm::Value *emitShortCircuit(Expr *left, Expr *right, bool isAnd);
   void emitAssertion(llvm::Value *passed, const std::string &failFormat,
                      std::vector<llvm::Value *> failArgs);
+  struct AssertedComparison {
+    llvm::Value *passed;
+    llvm::Value *left;
+    llvm::Value *right;
+    std::string spec;
+  };
+  AssertedComparison
+  compareForAssertion(Expr *left, Expr *right,
+                      llvm::CmpInst::Predicate intPredicate,
+                      llvm::CmpInst::Predicate floatPredicate);
   void emitComparisonAssertion(Expr *left, Expr *right,
                                llvm::CmpInst::Predicate intPredicate,
                                llvm::CmpInst::Predicate floatPredicate,

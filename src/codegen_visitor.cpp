@@ -1015,38 +1015,52 @@ void CodeGenVisitor::Visit(Test_Expr *expr) {
 }
 
 void CodeGenVisitor::Visit(Assert_Equal_Expr *expr) {
-  auto l = loadIfAddress(evaluate(expr->Left.get()));
-  auto r = loadIfAddress(evaluate(expr->Right.get()));
+  auto c = compareForAssertion(expr->Left.get(), expr->Right.get(),
+                               llvm::CmpInst::ICMP_EQ, llvm::CmpInst::FCMP_OEQ);
+  emitAssertion(c.passed, "Expected " + c.spec + ", but got " + c.spec,
+                {c.right, c.left});
+}
 
-  emitAssertion(driver->Builder.CreateICmpEQ(l, r), "Expected %d, but got %d",
-                {r, l});
+CodeGenVisitor::AssertedComparison
+CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
+                                    llvm::CmpInst::Predicate intPredicate,
+                                    llvm::CmpInst::Predicate floatPredicate) {
+  auto [l, r] = evaluate_bin_expr(left, right);
+  auto &b = driver->Builder;
+
+  if (left->datatype->GetKind() == TypeKind::String) {
+    auto strcmpTy = llvm::FunctionType::get(
+        b.getInt32Ty(), {b.getPtrTy(), b.getPtrTy()}, false);
+    auto strcmpFn = driver->Module->getOrInsertFunction("strcmp", strcmpTy);
+    auto order = b.CreateCall(strcmpFn, {l, r});
+    return {b.CreateICmp(intPredicate, order, b.getInt32(0)), l, r, "\"%s\""};
+  }
+  if (l->getType()->isFloatingPointTy()) {
+    return {b.CreateFCmp(floatPredicate, l, r),
+            b.CreateFPExt(l, b.getDoubleTy()),
+            b.CreateFPExt(r, b.getDoubleTy()), "%f"};
+  }
+  if (l->getType()->isPointerTy()) {
+    return {b.CreateICmp(intPredicate, l, r), l, r, "%p"};
+  }
+  auto passed = b.CreateICmp(intPredicate, l, r);
+  if (l->getType()->isIntegerTy(1)) {
+    auto name = [&](llvm::Value *value) {
+      return b.CreateSelect(value, b.CreateGlobalString("true"),
+                            b.CreateGlobalString("false"));
+    };
+    return {passed, name(l), name(r), "%s"};
+  }
+  return {passed, b.CreateIntCast(l, b.getInt32Ty(), true),
+          b.CreateIntCast(r, b.getInt32Ty(), true), "%d"};
 }
 
 void CodeGenVisitor::emitComparisonAssertion(
     Expr *left, Expr *right, llvm::CmpInst::Predicate intPredicate,
     llvm::CmpInst::Predicate floatPredicate, const std::string &opName) {
-  auto [l, r] = evaluate_bin_expr(left, right);
-  const bool isFloat = l->getType()->isFloatingPointTy();
-  auto passed =
-      driver->Builder.CreateCmp(isFloat ? floatPredicate : intPredicate, l, r);
-
-  const bool isBool = l->getType()->isIntegerTy(1);
-  auto printable = [&](llvm::Value *value) -> llvm::Value * {
-    if (isFloat) {
-      return driver->Builder.CreateFPExt(value, driver->Builder.getDoubleTy());
-    }
-    if (isBool) {
-      return driver->Builder.CreateSelect(
-          value, driver->Builder.CreateGlobalString("true"),
-          driver->Builder.CreateGlobalString("false"));
-    }
-    return driver->Builder.CreateIntCast(value, driver->Builder.getInt32Ty(),
-                                         true);
-  };
-
-  const std::string spec = isFloat ? "%f" : isBool ? "%s" : "%d";
-  emitAssertion(passed, "Expected " + spec + " " + opName + " " + spec,
-                {printable(l), printable(r)});
+  auto c = compareForAssertion(left, right, intPredicate, floatPredicate);
+  emitAssertion(c.passed, "Expected " + c.spec + " " + opName + " " + c.spec,
+                {c.left, c.right});
 }
 
 void CodeGenVisitor::emitAssertion(llvm::Value *passed,
