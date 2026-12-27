@@ -1,0 +1,27 @@
+dialect:english;
+
+start() int {
+  let conn *byte := postgres::connect("");
+  if !postgres::connected(conn) {
+    print_f("cannot connect: %s", postgres::error_message(conn));
+    postgres::close(conn);
+    return 1;
+  }
+
+  let result *byte := postgres::query(conn, "select datname from pg_database order by datname");
+  if result = zero {
+    print_f("query failed: %s", postgres::error_message(conn));
+    postgres::close(conn);
+    return 1;
+  }
+
+  let row int := 0;
+  while row < postgres::rows(result) {
+    print_f("%s\n", postgres::value(result, row, 0));
+    row := row + 1;
+  }
+
+  postgres::clear(result);
+  postgres::close(conn);
+  return 0;
+}
