@@ -629,8 +629,8 @@ TEST_F(JITOutputTest, Global_Initialized_With_Function_Call) {
       " 6 |     let g int := three();\n"
       "   |                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m use a literal or arithmetic on literals\n"
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m use a literal "
+      "or arithmetic on literals\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -653,7 +653,7 @@ TEST_F(JITOutputTest, Global_Initialized_With_Another_Global) {
       "  --> swa_source:4:18\n"
       "   |\n"
       " 4 |     let h int := g;\n"
-      "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m use a "
+      "   |                  \x1B[1;31m^\x1B[0m use a "
       "literal or arithmetic on literals\n"
       "\n";
 
@@ -748,7 +748,7 @@ TEST_F(JITOutputTest, Slices_Of_Different_Types_Are_Incompatible) {
       "  --> swa_source:5:25\n"
       "   |\n"
       " 5 |       let t []string := s;\n"
-      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m "
+      "   |                         \x1B[1;31m^\x1B[0m "
       "Expected Slice[String] but got Slice[Int]\n"
       "\n";
 
@@ -769,8 +769,7 @@ TEST_F(JITOutputTest, Call_Function_That_Does_Not_Exist) {
       "swa_source:4:23\n   |\n 4 |       print(\"Result\", my_func());\n   |   "
       "                    "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
 
   assertSwaOutput(program, expected_diagnostic);
 }
@@ -793,8 +792,8 @@ TEST_F(JITOutputTest, Call_Function_With_Wrong_Argument_Type) {
       "   |\n"
       " 7 |       print(add(1, \"x\"));\n"
       "   |                    "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Argument 2 of 'add' expects Int but got String\n"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Argument 2 of "
+      "'add' expects Int but got String\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -855,7 +854,7 @@ TEST_F(JITOutputTest, MissingSemiColonVarDecl) {
                   "\x1B[1;31merror\x1B[0m: expected variable declaration to "
                   "end with a semicolon\n  --> swa_source:4:20\n   |\n 4 |     "
                   "  let x int := 10\n   |                    "
-                  "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n");
+                  "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n");
 }
 
 TEST_F(JITOutputTest, MissingSemiColonReturnStmt) {
@@ -870,7 +869,7 @@ TEST_F(JITOutputTest, MissingSemiColonReturnStmt) {
   assertSwaOutput(
       program, "\x1B[1;31merror\x1B[0m: return statement must be terminated by "
                "a semi colon\n  --> swa_source:5:14\n   |\n 5 |       return "
-               "0\n   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   "
+               "0\n   |              \x1B[1;31m^\x1B[0m\n   "
                "| \x1B[1;36mhelp\x1B[0m: add ; after the return statement\n\n");
 }
 
@@ -886,7 +885,7 @@ TEST_F(JITOutputTest, MissingSemiColonPrintStmt) {
       program,
       "\x1B[1;31merror\x1B[0m: print statement must be terminated by a semi "
       "colon\n  --> swa_source:4:19\n   |\n 4 |       print(\"test\")\n   |    "
-      "               \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
+      "               \x1B[1;31m^\x1B[0m\n   | "
       "\x1B[1;36mhelp\x1B[0m: add ; after the print statement\n\n");
 }
 
@@ -902,7 +901,7 @@ TEST_F(JITOutputTest, MissingSemiColonPrintfStmt) {
       program, "\x1B[1;31merror\x1B[0m: formatted print statement must be "
                "terminated by a semi colon\n  --> swa_source:4:27\n   |\n 4 |  "
                "     print_f(\"test %d\", x)\n   |                           "
-               "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
+               "\x1B[1;31m^\x1B[0m\n   | "
                "\x1B[1;36mhelp\x1B[0m: add ; after the print_f statement\n\n");
 }
 
@@ -918,7 +917,7 @@ TEST_F(JITOutputTest, MissingCloseParentInFunctionCall) {
       program,
       "\x1B[1;31merror\x1B[0m: unclosed function call parameter block\n  --> "
       "swa_source:4:23\n   |\n 4 |       call(\"test %d\", x;\n   |            "
-      "           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m expected a closing ')' "
+      "           \x1B[1;31m^\x1B[0m expected a closing ')' "
       "to match the open parenthesis\n   | \x1B[1;36mhelp\x1B[0m: add a "
       "closing parenthesis to terminate the call parameters list\n\n");
 }
@@ -997,8 +996,7 @@ TEST_F(JITOutputTest, Return_Without_Value_In_Function_With_Return_Type) {
       " 4 |       return;\n"
       "   |       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Expected Int\n"
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected Int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -1106,7 +1104,7 @@ TEST_F(JITOutputTest, TestFrameworkAssertTrueOnInt) {
   assertSwaTestOutput(
       program, "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
                "swa_source:4:19\n   |\n 4 |       assert_true 3;\n   |         "
-               "          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m assert_true "
+               "          \x1B[1;31m^\x1B[0m assert_true "
                "expects Bool but got Int\n\n");
 }
 
@@ -1139,7 +1137,7 @@ TEST_F(JITOutputTest, TestFrameworkAssertFalseOnInt) {
   assertSwaTestOutput(
       program, "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
                "swa_source:4:20\n   |\n 4 |       assert_false 3;\n   |        "
-               "            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m assert_false "
+               "            \x1B[1;31m^\x1B[0m assert_false "
                "expects Bool but got Int\n\n");
 }
 
@@ -1200,7 +1198,7 @@ TEST_F(JITOutputTest, TestFrameworkComparisonAssertTypeMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot compare Int with Float\n\n");
+      "0m Cannot compare Int with Float\n\n");
 }
 
 TEST_F(JITOutputTest, TestFrameworkAssertEqualFloatsStringsAndBools) {
@@ -1253,7 +1251,7 @@ TEST_F(JITOutputTest, TestFrameworkAssertEqualTypeMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot compare String with Int\n\n");
+      "0m Cannot compare String with Int\n\n");
 }
 
 TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
@@ -1348,7 +1346,10 @@ TEST_F(JITOutputTest, Self_Referencing_Struct_Without_pointer) {
       "\x1B[1;31mcode generation error\x1B[0m: Compile Error: Invalid "
       "recursive type. Struct 'Node' cannot directly contain itself without a "
       "pointer.\n  --> swa_source:3:6\n   |\n 3 |      struct Node {\n   |     "
-      " \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n");
+      " \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\n\n");
 }
 
 TEST_F(JITOutputTest, Function_Parameter_Struct_by_Pointer) {
@@ -1391,7 +1392,7 @@ TEST_F(JITOutputTest, Pointers_To_Different_Structs_Are_Incompatible) {
       "  --> swa_source:11:19\n"
       "   |\n"
       " 11 |       let q *B := p;\n"
-      "   |                   \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
+      "   |                   \x1B[1;31m^\x1B[0m Expected "
       "Pointer[Struct B] but got Pointer[Struct A]\n"
       "\n";
 
@@ -1414,7 +1415,7 @@ TEST_F(JITOutputTest, Print_Struct_Is_Reported) {
   assertSwaOutput(
       program, "\x1B[1;31mtype check error\x1B[0m: Unsupported print "
                "argument\n  --> swa_source:8:13\n   |\n 8 |       print(n);\n  "
-               " |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot "
+               " |             \x1B[1;31m^\x1B[0m Cannot "
                "print a value of type Struct Node\n\n");
 }
 
@@ -1434,7 +1435,7 @@ TEST_F(JITOutputTest, Reference_To_Undefined_Struct) {
       "swa_source:3:35\n   |\n 3 |     func new_node(value int, left Node, "
       "right Node) int {\n   |                                   "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\n\n";
+      "0m\n\n";
   assertSwaOutput(program, expected_diagnostic);
 }
 
@@ -1448,8 +1449,7 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature) {
       "\x1B[1;31mtype check error\x1B[0m: second argument of main should "
       "be a slice of strings\n  --> swa_source:2:26\n   |\n 2 |     start(argc "
       "int, argv int) int {\n   |                          "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1465,7 +1465,7 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature2) {
       "be of TypeInt\n  --> swa_source:2:16\n   |\n 2 |     start(argc string) "
       "int {\n   |                "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1481,7 +1481,7 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature3) {
       "be a slice of strings\n  --> swa_source:2:32\n   |\n 2 |     start(a "
       "int, b []string, c string) int {\n   |                                "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1507,8 +1507,7 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature4) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1524,10 +1523,10 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature5) {
       "TypeInt\n  --> swa_source:2:13\n   |\n 2 |     start() string{\n   |    "
       "         "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n"
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n"
       "\x1B[1;31mtype check error\x1B[0m: Incompatible return type\n  --> "
       "swa_source:3:14\n   |\n 3 |       return 0;\n   |              "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
+      "\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1539,7 +1538,7 @@ TEST_F(JITOutputTest, Error_AddIntString) {
       "swa_source:1:14\n   |\n 1 | let a int := 10 + \"10\";\n   |             "
       " \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1552,8 +1551,8 @@ TEST_F(JITOutputTest, Error_NestedMathMismatch) {
       "  |                          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Cannot '+' variable of type Int with a value of type "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
+      "variable of type Int with a value of type "
       "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition "
       "\n  --> swa_source:1:20\n   |\n 1 | let x int := (10 + (20 + (30 + "
       "\"40\")));\n   |                    "
@@ -1561,7 +1560,7 @@ TEST_F(JITOutputTest, Error_NestedMathMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
       "variable of type Int with a value of type Dirty(TypeChecking "
       "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition "
       "\n  --> swa_source:1:14\n   |\n 1 | let x int := (10 + (20 + (30 + "
@@ -1572,7 +1571,7 @@ TEST_F(JITOutputTest, Error_NestedMathMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1585,7 +1584,7 @@ TEST_F(JITOutputTest, Error_AddBooleans) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m The '+'  operator cannot be applied to type "
+      "0m The '+'  operator cannot be applied to type "
       "'Bool'.\n   | \x1B[1;36mhelp\x1B[0m: Consider using logical operators "
       "like '&&' or '||' if you intended to perform a logical operation.\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -1600,7 +1599,7 @@ TEST_F(JITOutputTest, Error_AssignStringToInt) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected Int but got String\n\n";
+      "0m\x1B[1;31m^\x1B[0m Expected Int but got String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -1614,7 +1613,7 @@ TEST_F(JITOutputTest, Error_AddStringsNotSupported) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Operator '+' is not supported "
+      "0m\x1B[1;31m^\x1B[0m Operator '+' is not supported "
       "for types 'String' and 'String'.\n   | \x1B[1;36mhelp\x1B[0m: Check "
       "your types or use the appropriate library function for this "
       "operation.\n\n";
@@ -1628,18 +1627,19 @@ TEST_F(JITOutputTest, Error_VariableTypeMismatch) {
       "swa_source:1:34\n   |\n 1 | let x int := 10; let y string := x + 5;\n   "
       "|                                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
+      "0m\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_IntMultiplyString) {
   std::string input = "let x int := 10 * \"5\";";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
+      "--> "
       "swa_source:1:14\n   |\n 1 | let x int := 10 * \"5\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type Int with a value of "
+      "0m Cannot '*' variable of type Int with a value of "
       "type String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1651,7 +1651,7 @@ TEST_F(JITOutputTest, Error_BoolDivideInt) {
       "swa_source:1:14\n   |\n 1 | let x int := true / 2;\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '/' variable of type Bool with a value of "
+      "0m Cannot '/' variable of type Bool with a value of "
       "type Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1665,8 +1665,8 @@ TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Cannot '/' variable of type String with a value of type "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '/' "
+      "variable of type String with a value of type "
       "Int\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  "
       "--> swa_source:1:14\n   |\n 1 | let x int := (5 * (10 - 2)) + "
       "(\"invalid\" / 2);\n   |              "
@@ -1678,7 +1678,7 @@ TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int with a value of "
+      "0m Cannot '+' variable of type Int with a value of "
       "type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1689,7 +1689,7 @@ TEST_F(JITOutputTest, Error_AssignBoolToString) {
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
       "swa_source:1:17\n   |\n 1 | let x string := true;\n   |                 "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Expected String but got Bool\n\n";
+      "0m Expected String but got Bool\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 // Operator Precedence/Grouping Errors
@@ -1700,19 +1700,20 @@ TEST_F(JITOutputTest, Error_OperatorPrecedenceMismatch) {
   // multiplication
   std::string input = "let x int := 10 + 20 * \"3\";";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
+      "--> "
       "swa_source:1:19\n   |\n 1 | let x int := 10 + 20 * \"3\";\n   |         "
       "          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type Int with a value of "
+      "0m Cannot '*' variable of type Int with a value of "
       "type String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
       "addition \n  --> swa_source:1:14\n   |\n 1 | let x int := 10 + 20 * "
       "\"3\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1729,7 +1730,7 @@ TEST_F(JITOutputTest, Error_VariableTypeDrift) {
       "\"hello\"; let y int := x + 5; }\n   |                                  "
       "                        "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
       "String with a value of type Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1747,19 +1748,21 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "                                "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Cannot '+' variable of type Int with a value of type "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
+      "variable of type Int with a value of type "
       "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
-      "division \n  --> swa_source:1:56\n   |\n 1 | let a int := 1; let b int := 2; let c int "
+      "division \n  --> swa_source:1:56\n   |\n 1 | let a int := 1; let b int "
+      ":= 2; let c int "
       ":= (a + (b * (10 / (a + \"str\"))));\n   |                              "
       "                          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '/' "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '/' "
       "variable of type Int with a value of type Dirty(TypeChecking "
-      "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication "
+      "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
+      "multiplication "
       "\n  --> swa_source:1:51\n   |\n 1 | let a int := 1; let b int := 2; let "
       "c int := (a + (b * (10 / (a + \"str\"))));\n   |                        "
       "                           "
@@ -1769,7 +1772,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type Int with a value of "
+      "0m Cannot '*' variable of type Int with a value of "
       "type Dirty(TypeChecking failed)\n\n\x1B[1;31mtype check error\x1B[0m: "
       "Type mismatch in addition \n  --> swa_source:1:46\n   |\n 1 | let a int "
       ":= 1; let b int := 2; let c int := (a + (b * (10 / (a + \"str\"))));\n  "
@@ -1781,7 +1784,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
       "variable of type Int with a value of type Dirty(TypeChecking "
       "failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -1794,13 +1797,14 @@ TEST_F(JITOutputTest, Error_BooleanNumericMixedOp) {
   std::string input =
       "let a int := 5; let b bool := true; let res int := a + (b * 10);";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
+      "--> "
       "swa_source:1:56\n   |\n 1 | let a int := 5; let b bool := true; let res "
       "int := a + (b * 10);\n   |                                              "
       "          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type Bool with a value of "
+      "0m Cannot '*' variable of type Bool with a value of "
       "type Int\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
       "addition \n  --> swa_source:1:52\n   |\n 1 | let a int := 5; let b bool "
       ":= true; let res int := a + (b * 10);\n   |                             "
@@ -1808,7 +1812,7 @@ TEST_F(JITOutputTest, Error_BooleanNumericMixedOp) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int with a value of "
+      "0m Cannot '+' variable of type Int with a value of "
       "type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1824,7 +1828,7 @@ TEST_F(JITOutputTest, Error_StringAdditionAttempt) {
       "       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
       "String with a value of type Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1832,11 +1836,12 @@ TEST_F(JITOutputTest, Error_StringAdditionAttempt) {
 TEST_F(JITOutputTest, Error_MultiplyStringWithInt) {
   std::string input = "let x string := \"hello\"; let y int := x * 5;";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  --> "
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
+      "--> "
       "swa_source:1:39\n   |\n 1 | let x string := \"hello\"; let y int := x * "
       "5;\n   |                                       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type "
+      "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type "
       "String with a value of type Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1849,7 +1854,7 @@ TEST_F(JITOutputTest, Error_DivideBoolWithBool) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m The '/'  operator cannot be applied to type "
+      "0m The '/'  operator cannot be applied to type "
       "'Bool'.\n   | \x1B[1;36mhelp\x1B[0m: Consider using logical operators "
       "like '&&' or '||' if you intended to perform a logical operation.\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -1862,7 +1867,7 @@ TEST_F(JITOutputTest, Error_SubtractIntAndString) {
       "swa_source:1:14\n   |\n 1 | let x int := 10 - \"5\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Cannot '-' variable of type Int with a value of "
+      "0m Cannot '-' variable of type Int with a value of "
       "type String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1876,7 +1881,7 @@ TEST_F(JITOutputTest, Error_DeclarationMismatch) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m Expected Int but got String\n\n";
+      "0m Expected Int but got String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -1892,7 +1897,7 @@ TEST_F(JITOutputTest, Error_ComplexArithmeticMixingTypes) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '-' "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '-' "
       "variable of type Int with a value of type String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2003,11 +2008,11 @@ TEST_F(JITOutputTest, Program_Error_ScopeBoundaryViolation) {
       "\x1B[1;31mtype check error\x1B[0m: y does not exist\n  --> "
       "swa_source:8:26\n   |\n 8 |             let z int := y + 5;\n   |       "
       "                   "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n\x1B[1;31mtype check "
+      "\x1B[1;31m^\x1B[0m\n\n\x1B[1;31mtype check "
       "error\x1B[0m: Type mismatch in addition \n  --> swa_source:8:26\n   |\n "
       "8 |             let z int := y + 5;\n   |                          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type "
       "Dirty(TypeChecking failed) with a value of type Int\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2023,7 +2028,7 @@ TEST_F(JITOutputTest, Program_Error_SelfReferencingInitializer) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: x does not exist\n  --> "
       "swa_source:4:26\n   |\n 4 |             let x int := x;\n   |           "
-      "               \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "               \x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2042,7 +2047,7 @@ TEST_F(JITOutputTest, Program_Error_TypeMismatchInExpression) {
       "swa_source:6:26\n   |\n 6 |             let c int := a + b;\n   |       "
       "                   "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type String\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2064,8 +2069,8 @@ TEST_F(JITOutputTest, Program_Error_ComplexNestedMismatch) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m Cannot '-' variable of type Int with a value of type "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '-' "
+      "variable of type Int with a value of type "
       "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition "
       "\n  --> swa_source:6:26\n   |\n 6 |             let c int := (a * b) + "
       "(a - \"invalid\");\n   |                          "
@@ -2075,7 +2080,7 @@ TEST_F(JITOutputTest, Program_Error_ComplexNestedMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2146,11 +2151,11 @@ start() int {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: b does not exist\n  --> "
       "swa_source:8:22\n   |\n 8 |     let c int := a + b;\n   |               "
-      "       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n\x1B[1;31mtype check "
+      "       \x1B[1;31m^\x1B[0m\n\n\x1B[1;31mtype check "
       "error\x1B[0m: Type mismatch in addition \n  --> swa_source:8:18\n   |\n "
       "8 |     let c int := a + b;\n   |                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
+      "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
       "with a value of type Dirty(TypeChecking failed)\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2169,7 +2174,7 @@ TEST_F(JITOutputTest, Error_Array_Type_Mismatch) {
       "|                             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
       "Array[2 * Int] but got Array[2 * Float]\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2188,7 +2193,7 @@ TEST_F(JITOutputTest, Error_Array_SizeMismatch) {
       "|                             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected Array[2 * Int] but got "
+      "0m\x1B[1;31m^\x1B[0m Expected Array[2 * Int] but got "
       "Array[3 * Int]\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2207,7 +2212,7 @@ TEST_F(JITOutputTest, Error_Array_TypeMismatch) {
       "[2]int := [1, \"string\"];\n   |                                 "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\n   | \x1B[1;36mhelp\x1B[0m: Use only one "
+      "0m\n   | \x1B[1;36mhelp\x1B[0m: Use only one "
       "datatype\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2224,7 +2229,7 @@ TEST_F(JITOutputTest, Error_Array_OutOfBounds_Constant) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
       "swa_source:5:21\n   |\n 5 |           print(arr[5]);\n   |              "
-      "       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 5 is out of bounds\n  "
+      "       \x1B[1;31m^\x1B[0m Index 5 is out of bounds\n  "
       " | \x1B[1;36mhelp\x1B[0m: Array contains 2 values and valid indexes go "
       "from 0 to 1\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2243,8 +2248,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType) {
       "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int\n  "
       "--> swa_source:5:21\n   |\n 5 |           print(arr[1.5]);\n   |        "
       "             "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2262,8 +2266,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType_Expression) {
       "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int\n  "
       "--> swa_source:6:21\n   |\n 6 |           print(arr[idx]);\n   |        "
       "             "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2283,8 +2286,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType_Function) {
       "|                     "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\n\n";
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2300,7 +2302,7 @@ TEST_F(JITOutputTest, Error_Array_NegativeIndex) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n  --> "
       "swa_source:5:21\n   |\n 5 |           print(arr[-1]);\n   |             "
-      "        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2316,7 +2318,7 @@ TEST_F(JITOutputTest, Error_Array_OutOfBounds_Exact) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
       "swa_source:5:21\n   |\n 5 |           print(arr[2]);\n   |              "
-      "       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 2 is out of bounds\n  "
+      "       \x1B[1;31m^\x1B[0m Index 2 is out of bounds\n  "
       " | \x1B[1;36mhelp\x1B[0m: Array contains 2 values and valid indexes go "
       "from 0 to 1\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2334,11 +2336,11 @@ TEST_F(JITOutputTest, Error_Array_Access_EmptyArray) {
       "\x1B[1;31mtype check error\x1B[0m: Array initialization must have "
       "values\n  --> swa_source:4:29\n   |\n 4 |           let arr [0]int := "
       "[];\n   |                             "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
       "\x1B[1;36mhelp\x1B[0m: Add values to the array\n\n"
       "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
       "swa_source:5:22\n   |\n 5 |           return arr[0];\n   |          "
-      "            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 0 is out of "
+      "            \x1B[1;31m^\x1B[0m Index 0 is out of "
       "bounds\n   | \x1B[1;36mhelp\x1B[0m: Array is empty and has no valid "
       "indexes\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2358,7 +2360,7 @@ TEST_F(JITOutputTest, Error_Array_NestedDimensionMismatch) {
       "[3]];\n   |                                "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected "
       "Array[2 * Array[2 * Int]] but got Array[2 * Array[1 * Int]]\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2376,7 +2378,7 @@ TEST_F(JITOutputTest, Error_Array_NestedDimensionMismatch_2) {
       "initialization\n  --> swa_source:4:38\n   |\n 4 |           let arr "
       "[2][2]int := [[1], [3, 4]];\n   |                                      "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n   | "
       "\x1B[1;36mhelp\x1B[0m: Use only one datatype\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -2420,8 +2422,8 @@ TEST_F(JITOutputTest, Array_Access_With_Non_Array_Variable) {
       "\x1B[1;31mtype check error\x1B[0m: Cannot index a non-array value\n  "
       "--> swa_source:5:15\n   |\n 5 |         print(arr[1]);\n   |            "
       "   "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m the expression  has type 'Int', but an 'Array' is required\n   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the expression  "
+      "has type 'Int', but an 'Array' is required\n   | "
       "\x1B[1;36mhelp\x1B[0m: Ensure the expression is declared as an array "
       "before attempting to index it\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2454,7 +2456,7 @@ TEST_F(JITOutputTest, Array_With_Index_Identifier_Out_Of_Bounds) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
       "swa_source:6:19\n   |\n 6 |         print(arr[x]);\n   |                "
-      "   \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 5 is out of bounds\n   | "
+      "   \x1B[1;31m^\x1B[0m Index 5 is out of bounds\n   | "
       "\x1B[1;36mhelp\x1B[0m: Array contains 2 values and valid indexes go "
       "from 0 to 1\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2473,7 +2475,7 @@ TEST_F(JITOutputTest, Array_With_Index_Identifier_Negative) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n  --> "
       "swa_source:6:19\n   |\n 6 |         print(arr[-x]);\n   |               "
-      "    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -2491,7 +2493,7 @@ TEST_F(JITOutputTest, Error_Array_DeepIndex_OutOfBounds) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n  --> "
       "swa_source:5:23\n   |\n 5 |          print(arr[0][5]);\n   |            "
-      "           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Index 5 is out of "
+      "           \x1B[1;31m^\x1B[0m Index 5 is out of "
       "bounds\n   | \x1B[1;36mhelp\x1B[0m: Array contains 2 values and valid "
       "indexes go from 0 to 1\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -2896,11 +2898,11 @@ TEST_F(JITOutputTest, Assign_Wrong_Type) {
   )";
 
   assertSwaOutput(
-      program,
-      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
-      "swa_source:5:12\n   |\n 5 |       x := \"no\";\n   |          "
-      "  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^"
-      "\x1B[0m\x1B[1;31m^\x1B[0m Expected Int but got String\n\n");
+      program, "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
+               "swa_source:5:12\n   |\n 5 |       x := \"no\";\n   |          "
+               "  "
+               "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;"
+               "31m^\x1B[0m Expected Int but got String\n\n");
 }
 
 TEST_F(JITOutputTest, Assign_To_Function) {
