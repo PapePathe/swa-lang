@@ -1203,6 +1203,59 @@ TEST_F(JITOutputTest, TestFrameworkComparisonAssertTypeMismatch) {
       "0m\x1B[1;31m^\x1B[0m Cannot compare Int with Float\n\n");
 }
 
+TEST_F(JITOutputTest, TestFrameworkAssertEqualFloatsStringsAndBools) {
+  std::string program = R"(
+    dialect:english;
+    test "passes" {
+      let f float := 1.5;
+      let s string := "abc";
+      let p *int := zero;
+      assert_equal f, 1.5;
+      assert_equal s, "abc";
+      assert_equal true, true;
+      assert_equal p, zero;
+      assert_not_equal s, "abd";
+    }
+    test "fails" {
+      let f float := 1.5;
+      let s string := "abc";
+      assert_equal f, 2.5;
+      assert_equal s, "abd";
+      assert_equal true, false;
+      assert_not_equal s, "abc";
+    }
+  )";
+
+  assertSwaTestOutput(
+      program,
+      "[RUN] swa_test_passes\n  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_fails\n"
+      "  -> \x1B[31m[FAIL]\x1B[0m Expected 2.500000, but got 1.500000\n"
+      "  -> \x1B[31m[FAIL]\x1B[0m Expected \"abd\", but got \"abc\"\n"
+      "  -> \x1B[31m[FAIL]\x1B[0m Expected false, but got true\n"
+      "  -> \x1B[31m[FAIL]\x1B[0m Expected \"abc\" != \"abc\"\n");
+}
+
+TEST_F(JITOutputTest, TestFrameworkAssertEqualTypeMismatch) {
+  std::string program = R"(
+    dialect:english;
+    test "t" {
+      assert_equal "a", 1;
+    }
+  )";
+
+  assertSwaTestOutput(
+      program,
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in comparison\n  --> "
+      "swa_source:4:7\n   |\n 4 |       assert_equal \"a\", 1;\n   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m Cannot compare String with Int\n\n");
+}
+
 TEST_F(JITOutputTest, TestFrameworkFailingTestIsNotReportedAsPassed) {
   std::string program = R"(
     dialect:english;

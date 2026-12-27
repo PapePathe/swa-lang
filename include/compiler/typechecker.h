@@ -44,7 +44,7 @@ private:
   bool IsConstantExpression(const Expr *expr) const;
   bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
-                          const std::string &opName);
+                          const std::string &opName, bool allowStrings = false);
   std::unique_ptr<Type> ComparisonType(std::unique_ptr<Expr> &left,
                                        std::unique_ptr<Expr> &right,
                                        const Span &span,
