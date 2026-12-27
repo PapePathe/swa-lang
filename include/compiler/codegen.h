@@ -47,6 +47,8 @@ private:
   llvm::Value *evaluate(Expr *expr);
   llvm::Type *evaluate(Type *expr);
   llvm::Value *loadIfAddress(llvm::Value *value);
+  llvm::AllocaInst *createEntryAlloca(llvm::Type *type,
+                                      const std::string &name);
   void declareLocal(DeclarationExpr *expr, llvm::Type *type);
   void declareGlobal(DeclarationExpr *expr, llvm::Type *type);
   void initializeStorage(llvm::Value *storage, llvm::Type *type,
@@ -110,6 +112,8 @@ public:
   void Visit(NotEqExpr *expr);
   void Visit(IdExpr *expr);
   void Visit(IfExpr *expr);
+  void Visit(WhileExpr *expr);
+  void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
   void Visit(GTEExpr *expr);
   void Visit(LTExpr *expr);

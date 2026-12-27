@@ -2608,6 +2608,206 @@ TEST_F(JITOutputTest, Unknown_Module_Function) {
       << output;
 }
 
+TEST_F(JITOutputTest, While_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let i int := 0;
+      let sum int := 0;
+      while i < 5 {
+        sum := sum + i;
+        i := i + 1;
+      }
+      print(i, sum);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5 10");
+}
+
+TEST_F(JITOutputTest, While_Loop_Never_Entered) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      while false {
+        print("never");
+      }
+      print("done");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "done");
+}
+
+TEST_F(JITOutputTest, Nested_While_Loops) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row int := 0;
+      while row < 3 {
+        let col int := 0;
+        while col < 3 {
+          print_f("%d", row * col);
+          col := col + 1;
+        }
+        row := row + 1;
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "000012024");
+}
+
+TEST_F(JITOutputTest, Return_From_While_Loop) {
+  std::string program = R"(
+    dialect:english;
+    func first_square_over(n int) int {
+      let i int := 0;
+      while true {
+        if i * i > n {
+          return i;
+        }
+        i := i + 1;
+      }
+      return -1;
+    }
+    start() int {
+      print(first_square_over(50));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, While_Loop_Declarations_Reuse_Stack) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let i int := 0;
+      let total int := 0;
+      while i < 1000000 {
+        let buffer [256]int;
+        let pair [2]int := [i, 1];
+        total := total + buffer[0] + pair[1];
+        i := i + 1;
+      }
+      print(total);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1000000");
+}
+
+TEST_F(JITOutputTest, Assign_Global_And_Float) {
+  std::string program = R"(
+    dialect:english;
+    let count int := 1;
+    start() int {
+      let x float := 1.5;
+      x := x * 2.0;
+      count := count + 41;
+      print(count, x);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "42 3.000000");
+}
+
+TEST_F(JITOutputTest, Assign_Array_From_Itself) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      let b [2]int := [7, 8];
+      a := [a[1], a[0]];
+      b := a;
+      print(a[0], a[1], b[0], b[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 1 2 1");
+}
+
+TEST_F(JITOutputTest, Assign_Wrong_Type) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let x int := 1;
+      x := "no";
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(
+      program,
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
+      "swa_source:5:12\n   |\n 5 |       x := \"no\";\n   |          "
+      "  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^"
+      "\x1B[0m\x1B[1;31m^\x1B[0m Expected Int but got String\n\n");
+}
+
+TEST_F(JITOutputTest, Assign_To_Function) {
+  std::string program = R"(
+    dialect:english;
+    func f() int {
+      return 1;
+    }
+    start() int {
+      f := 2;
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Cannot assign to f"), std::string::npos) << output;
+}
+
+TEST_F(JITOutputTest, Assign_Undefined_Variable) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      y := 2;
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("y does not exist"), std::string::npos) << output;
+}
+
+TEST_F(JITOutputTest, While_Condition_Must_Be_Bool) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      while 1 {
+      }
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("The condition of a 'while' must be of type 'Bool' "
+                        "but got 'Int'."),
+            std::string::npos)
+      << output;
+}
+
 TEST_F(JITOutputTest, Dep_C_Functions) {
   std::string program = R"(
     dialect:english;

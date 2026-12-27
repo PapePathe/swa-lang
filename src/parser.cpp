@@ -100,6 +100,13 @@ std::unique_ptr<Expr> Parser::parseStatement() {
   if (current().type == TokenType::IF) {
     return parseIf();
   }
+  if (current().type == TokenType::WHILE) {
+    return parseWhile();
+  }
+  if (current().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() &&
+      tokens[pos + 1].type == TokenType::ASSIGNMENT) {
+    return parseAssignment();
+  }
   if (current().type == TokenType::TEST) {
     parseTest();
     return nullptr;
@@ -393,6 +400,30 @@ void Parser::parseDialect() {
   expect(TokenType::COLON);
   expect(TokenType::IDENTIFIER);
   expect(TokenType::SEMICOLON);
+}
+
+std::unique_ptr<Expr> Parser::parseWhile() {
+  auto span = expect(TokenType::WHILE).span;
+  auto cond = parseExpression();
+  auto body = parseBlock();
+  span.end = body->span.end;
+
+  return std::make_unique<WhileExpr>(std::move(cond), std::move(body), span);
+}
+
+std::unique_ptr<Expr> Parser::parseAssignment() {
+  auto name = expect(TokenType::IDENTIFIER);
+  expect(TokenType::ASSIGNMENT);
+  auto value = parseExpression();
+  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
+    return ParserException("expected assignment to end with a semicolon", s, "",
+                           "");
+  });
+
+  Span span = name.span;
+  span.end = lasttok.span.end;
+  return std::make_unique<AssignExpr>(
+      std::make_unique<IdExpr>(name.value, name.span), std::move(value), span);
 }
 
 std::unique_ptr<Expr> Parser::parseIf() {

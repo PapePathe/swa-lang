@@ -254,7 +254,7 @@ void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
   llvm::Value *storage = nullptr;
 
   if (!onHeap) {
-    storage = driver->Builder.CreateAlloca(type, nullptr, "alloc-" + expr->Name);
+    storage = createEntryAlloca(type, "alloc-" + expr->Name);
     initializeStorage(storage, type, sizeInBytes, expr->Value.get());
   } else if (expr->Value) {
     storage = driver->Builder.CreateMalloc(
@@ -501,6 +501,51 @@ void CodeGenVisitor::Visit(IdExpr *expr) {
   // FIXME why not use setLastValue ?
   lastValue = v;
 }
+llvm::AllocaInst *CodeGenVisitor::createEntryAlloca(llvm::Type *type,
+                                                    const std::string &name) {
+  auto &entry = driver->Builder.GetInsertBlock()->getParent()->getEntryBlock();
+  llvm::IRBuilder<> builder(&entry, entry.getFirstInsertionPt());
+  return builder.CreateAlloca(type, nullptr, name);
+}
+
+void CodeGenVisitor::Visit(WhileExpr *expr) {
+  auto *function = driver->Builder.GetInsertBlock()->getParent();
+  auto *condBlock =
+      llvm::BasicBlock::Create(driver->Context, "while_cond", function);
+  auto *bodyBlock =
+      llvm::BasicBlock::Create(driver->Context, "while_body", function);
+  auto *endBlock =
+      llvm::BasicBlock::Create(driver->Context, "while_end", function);
+
+  driver->Builder.CreateBr(condBlock);
+  driver->Builder.SetInsertPoint(condBlock);
+  auto *cond = loadIfAddress(evaluate(expr->Cond.get()));
+  driver->Builder.CreateCondBr(cond, bodyBlock, endBlock);
+
+  driver->Builder.SetInsertPoint(bodyBlock);
+  expr->Body->Accept(*this);
+  if (!driver->Builder.GetInsertBlock()->getTerminator()) {
+    driver->Builder.CreateBr(condBlock);
+  }
+
+  endBlock->moveAfter(driver->Builder.GetInsertBlock());
+  driver->Builder.SetInsertPoint(endBlock);
+}
+
+void CodeGenVisitor::Visit(AssignExpr *expr) {
+  auto *storage = driver->currentSymbols->lookup(expr->Target->Name);
+  auto *type = evaluate(expr->Target->datatype.get());
+  auto *value = evaluate(expr->Value.get());
+
+  if (type->isAggregateType() && value->getType()->isPointerTy()) {
+    driver->Builder.CreateMemMove(storage, llvm::MaybeAlign(), value,
+                                  llvm::MaybeAlign(),
+                                  driver->GetTypeSize(type));
+  } else {
+    driver->Builder.CreateStore(loadIfAddress(value), storage);
+  }
+}
+
 void CodeGenVisitor::Visit(IfExpr *expr) {
   auto *cond = loadIfAddress(evaluate(expr->Cond.get()));
   auto *function = driver->Builder.GetInsertBlock()->getParent();
@@ -1097,8 +1142,7 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
 
 void CodeGenVisitor::Visit(Array_Init_Expr *expr) {
   auto typ = evaluate(expr->datatype.get());
-  llvm::AllocaInst *alloca =
-      driver->Builder.CreateAlloca(typ, nullptr, "array_literal");
+  llvm::AllocaInst *alloca = createEntryAlloca(typ, "array_literal");
 
   llvm::Value *zero = llvm::ConstantInt::get(driver->Builder.getInt32Ty(), 0);
 

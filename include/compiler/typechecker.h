@@ -88,6 +88,8 @@ public:
   void Visit(NotEqExpr *expr);
   void Visit(IdExpr *expr);
   void Visit(IfExpr *expr);
+  void Visit(WhileExpr *expr);
+  void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
   void Visit(GTEExpr *expr);
   void Visit(LTExpr *expr);

@@ -226,6 +226,33 @@ TEST_F(ParserTests, ParseMinimalProgramWithDialect) {
   ASSERT_EQ(node->Body.get()->Exprs.size(), 1);
 }
 
+TEST_F(ParserTests, While_Loop) {
+  auto stmts = PARSE_PROGRAM("while i < 3 { i := i + 1; }", 1);
+
+  auto loop = dynamic_cast<WhileExpr *>(stmts[0].get());
+  ASSERT_NE(loop, nullptr);
+  ASSERT_NE(dynamic_cast<LTExpr *>(loop->Cond.get()), nullptr);
+  ASSERT_EQ(loop->Body->Exprs.size(), 1);
+  ASSERT_EQ(loop->span.start.offset, 0);
+  ASSERT_EQ(loop->span.end.offset, 27);
+}
+
+TEST_F(ParserTests, Assignment) {
+  auto stmts = PARSE_PROGRAM("x := 1 + 2;", 1);
+
+  auto assign = dynamic_cast<AssignExpr *>(stmts[0].get());
+  ASSERT_NE(assign, nullptr);
+  ASSERT_EQ(assign->Target->Name, "x");
+  ASSERT_NE(dynamic_cast<AddExpr *>(assign->Value.get()), nullptr);
+  ASSERT_EQ(assign->span.start.offset, 0);
+  ASSERT_EQ(assign->span.end.offset, 11);
+}
+
+TEST_F(ParserTests, Assignment_Without_Semicolon) {
+  AssertParserError("x := 1 y := 2;",
+                    "expected assignment to end with a semicolon", "", 5, 6);
+}
+
 TEST_F(ParserTests, Dep_Block) {
   std::string input = R"(
     dep "m" {

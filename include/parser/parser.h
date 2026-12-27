@@ -43,6 +43,8 @@ private:
   std::unique_ptr<Expr> parseStatement();
   std::unique_ptr<Expr> parsePrimary();
   std::unique_ptr<Expr> parseIf();
+  std::unique_ptr<Expr> parseWhile();
+  std::unique_ptr<Expr> parseAssignment();
   std::unique_ptr<Expr> parsePrintFormatted();
   std::unique_ptr<Expr> parsePrint();
   std::unique_ptr<Expr> parseReturn();

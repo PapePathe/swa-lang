@@ -173,6 +173,25 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class WhileExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Cond;
+  std::unique_ptr<BlockExpr> Body;
+  WhileExpr(std::unique_ptr<Expr> cond, std::unique_ptr<BlockExpr> body, Span s)
+      : Cond(std::move(cond)), Body(std::move(body)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class AssignExpr : public Expr {
+public:
+  std::unique_ptr<IdExpr> Target;
+  std::unique_ptr<Expr> Value;
+  AssignExpr(std::unique_ptr<IdExpr> target, std::unique_ptr<Expr> value,
+             Span s)
+      : Target(std::move(target)), Value(std::move(value)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class ProtoExpr : public Expr {
 public:
   std::string Name;
