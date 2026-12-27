@@ -2570,13 +2570,18 @@ TEST_F(JITOutputTest, Std_Sqlite) {
                 sqlite::column_name(query, 1), sqlite::is_null(query, 1));
       }
       sqlite::finalize(query);
+
+      let first *byte := sqlite::prepare(db, "select body from notes where id = 1");
+      sqlite::step(first);
+      print_f("%s %d\n", sqlite::column_text(first, 0), sqlite::changes(db));
+      sqlite::finalize(first);
       print_f("last %d", sqlite::last_id(db));
       sqlite::close(db);
       return 0;
     }
   )swa";
 
-  assertSwaOutput(program, "2 columns\n1 body 0\n2 body 1\nlast 2");
+  assertSwaOutput(program, "2 columns\n1 body 0\n2 body 1\nfirst 1\nlast 2");
 }
 
 TEST_F(JITOutputTest, Std_Sqlite_Errors) {

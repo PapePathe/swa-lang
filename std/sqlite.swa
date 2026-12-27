@@ -121,6 +121,38 @@ test "insert and query" {
   close(db);
 }
 
+test "text, null and reset" {
+  let db *byte := open(":memory:");
+  assert_true exec(db, "create table notes(body text)");
+
+  let insert *byte := prepare(db, "insert into notes values (?)");
+  assert_true bind_text(insert, 1, "first");
+  assert_false step(insert);
+  assert_true reset(insert);
+  assert_true bind_null(insert, 1);
+  assert_false step(insert);
+  finalize(insert);
+
+  let query *byte := prepare(db, "select body from notes order by rowid");
+  assert_equal column_count(query), 1;
+  assert_true step(query);
+  assert_false is_null(query, 0);
+
+  let check *byte := prepare(db, "select ? = 'first', ? = 'body'");
+  assert_true bind_text(check, 1, column_text(query, 0));
+  assert_true bind_text(check, 2, column_name(query, 0));
+  assert_true step(check);
+  assert_equal column_int(check, 0), 1;
+  assert_equal column_int(check, 1), 1;
+  finalize(check);
+
+  assert_true step(query);
+  assert_true is_null(query, 0);
+  assert_false step(query);
+  finalize(query);
+  close(db);
+}
+
 test "errors" {
   let db *byte := open(":memory:");
   assert_false exec(db, "select nope");
