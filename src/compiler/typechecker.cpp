@@ -165,6 +165,31 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
+void TypeCheckVisitor::Visit(ZeroExpr *expr) {
+  expr->datatype = std::make_unique<TypePointer>(
+      std::make_unique<TypeVoid>(expr->span), expr->span);
+}
+
+void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
+  expr->Target->Accept(*this);
+  if (expr->Target->datatype->GetKind() == TypeKind::DirtyType) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  if (driver->currentSymbols->lookupSwaSymbol(expr->Target->Name)->kind !=
+      SwaSymbolKind::Variable) {
+    errors.push_back(
+        CodeGenException("Cannot take the address of " + expr->Target->Name,
+                         expr->span, "only variables have an address", ""));
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  expr->datatype = std::make_unique<TypePointer>(
+      expr->Target->datatype->Clone(), expr->span);
+}
+
 void TypeCheckVisitor::Visit(WhileExpr *expr) {
   log("Visit WhileExpr");
   expr->Cond->Accept(*this);
@@ -718,6 +743,7 @@ static bool supportsComparison(TypeKind kind, const std::string &opName) {
   case TypeKind::Byte:
     return true;
   case TypeKind::Bool:
+  case TypeKind::Pointer:
     return opName == "=" || opName == "!=";
   default:
     return false;
