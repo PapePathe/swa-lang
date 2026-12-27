@@ -4,6 +4,8 @@
 
 class NumberExpr;
 class AddExpr;
+class WhileExpr;
+class AssignExpr;
 class DepExpr;
 class DeclarationExpr;
 class PrintExpr;
@@ -76,6 +78,8 @@ public:
   virtual void Visit(LTEExpr *expr) = 0;
   virtual void Visit(FuncExpr *expr) = 0;
   virtual void Visit(DepExpr *expr) = 0;
+  virtual void Visit(WhileExpr *expr) = 0;
+  virtual void Visit(AssignExpr *expr) = 0;
   virtual void Visit(MainExpr *expr) = 0;
   virtual void Visit(NumberExpr *expr) = 0;
   virtual void Visit(MulExpr *expr) = 0;

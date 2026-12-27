@@ -165,6 +165,51 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
+void TypeCheckVisitor::Visit(WhileExpr *expr) {
+  log("Visit WhileExpr");
+  expr->Cond->Accept(*this);
+  const Type *condType = expr->Cond->datatype.get();
+
+  if (condType->GetKind() != TypeKind::DirtyType &&
+      condType->GetKind() != TypeKind::Bool) {
+    errors.push_back(CodeGenException(
+        "Type Error", expr->Cond->span,
+        "The condition of a 'while' must be of type 'Bool' but got '" +
+            condType->GetName() + "'.",
+        ""));
+  }
+
+  expr->Body->Accept(*this);
+}
+
+void TypeCheckVisitor::Visit(AssignExpr *expr) {
+  log("Visit AssignExpr");
+  expr->datatype = std::make_unique<TypeVoid>(expr->span);
+  expr->Target->Accept(*this);
+  expr->Value->Accept(*this);
+
+  if (expr->Target->datatype->GetKind() == TypeKind::DirtyType ||
+      expr->Value->datatype->GetKind() == TypeKind::DirtyType) {
+    return;
+  }
+
+  if (driver->currentSymbols->lookupSwaSymbol(expr->Target->Name)->kind !=
+      SwaSymbolKind::Variable) {
+    errors.push_back(CodeGenException("Cannot assign to " + expr->Target->Name,
+                                      expr->Target->span,
+                                      "only variables can be assigned", ""));
+    return;
+  }
+
+  if (!expr->Target->datatype->IsEqual(expr->Value->datatype.get())) {
+    errors.push_back(
+        CodeGenException("Incompatible type", expr->Value->span,
+                         "Expected " + expr->Target->datatype->GetName() +
+                             " but got " + expr->Value->datatype->GetName(),
+                         ""));
+  }
+}
+
 void TypeCheckVisitor::Visit(IfExpr *expr) {
   log("Visit IfExpr");
   expr->Cond->Accept(*this);
