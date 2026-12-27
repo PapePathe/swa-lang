@@ -35,6 +35,7 @@ add_executable(swa
     src/codegen_visitor.cpp
     src/compiler/typechecker.cpp
     src/compiler.cpp
+    src/debug_info.cpp
     src/modules.cpp
     src/cli.cpp
     src/swa.cpp
@@ -57,6 +58,7 @@ add_executable(compiler_tests
   src/declaration_visitor.cpp
   src/codegen_visitor.cpp
   src/compiler.cpp
+  src/debug_info.cpp
   src/modules.cpp
   src/compiler/typechecker.cpp
   src/cli.cpp

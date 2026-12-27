@@ -38,7 +38,8 @@
 #include <vector>
 
 void initTargetTripleAndDataLayout(llvm::Module *TheModule);
-std::unique_ptr<llvm::TargetMachine> createHostTargetMachine();
+std::unique_ptr<llvm::TargetMachine> createHostTargetMachine(
+    llvm::CodeGenOptLevel level = llvm::CodeGenOptLevel::Default);
 
 static void loadDepLibraries(const SwaCompilerDriver &driver) {
   llvm::sys::DynamicLibrary::LoadLibraryPermanently(nullptr);
@@ -124,16 +125,30 @@ int SwaCompiler::Build(const std::string &_source,
 
     initTargetTripleAndDataLayout(driver->Module.get());
     driver = analyzeProgram(program.get(), {}, std::move(driver));
+    if (EmitDebugInfo) {
+      driver->DebugInfo =
+          std::make_unique<DebugInfoEmitter>(*driver->Module, sm);
+      for (auto &stmt : program->Exprs) {
+        if (auto *definition = dynamic_cast<StructDefExpr *>(stmt.get())) {
+          driver->DebugInfo->addStruct(definition);
+        }
+      }
+    }
 
     CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
     gen.visitProgram(program.get());
     driver = gen.finalize();
+    if (driver->DebugInfo) {
+      driver->DebugInfo->finalize();
+    }
     if (!LLVMOutputPath.empty()) {
       dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
     }
     verifyModule(driver->Module.get());
 
-    auto targetMachine = createHostTargetMachine();
+    auto targetMachine =
+        createHostTargetMachine(EmitDebugInfo ? llvm::CodeGenOptLevel::None
+                                              : llvm::CodeGenOptLevel::Default);
     llvm::SmallString<128> objectFile;
     if (auto ec = llvm::sys::fs::createTemporaryFile("swa", "o", objectFile)) {
       throw std::runtime_error("cannot create a temporary object file: " +
@@ -288,7 +303,8 @@ void verifyModule(llvm::Module *module) {
   }
 }
 
-std::unique_ptr<llvm::TargetMachine> createHostTargetMachine() {
+std::unique_ptr<llvm::TargetMachine>
+createHostTargetMachine(llvm::CodeGenOptLevel level) {
   llvm::InitializeAllTargetInfos();
   llvm::InitializeAllTargetMCs();
   llvm::InitializeNativeTarget();
@@ -307,8 +323,8 @@ std::unique_ptr<llvm::TargetMachine> createHostTargetMachine() {
   auto Features = "";
   llvm::TargetOptions opt;
   auto RM = llvm::Reloc::Model::PIC_;
-  return std::unique_ptr<llvm::TargetMachine>(
-      Target->createTargetMachine(TargetTriple, CPU, Features, opt, RM));
+  return std::unique_ptr<llvm::TargetMachine>(Target->createTargetMachine(
+      TargetTriple, CPU, Features, opt, RM, std::nullopt, level));
 }
 
 void initTargetTripleAndDataLayout(llvm::Module *TheModule) {

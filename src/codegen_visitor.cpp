@@ -182,6 +182,11 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
   auto localTable = oldTable->CreateChild();
   driver->currentSymbols = localTable;
 
+  auto *debug = driver->InsideFunction ? driver->DebugInfo.get() : nullptr;
+  const bool lexicalBlock = debug && expr != functionBody;
+  llvm::DIScope *outerScope =
+      lexicalBlock ? debug->beginBlock(expr->span) : nullptr;
+
   codegenvisittrace("start block expr");
   for (auto &e : expr->Exprs) {
     if (!e) {
@@ -193,6 +198,9 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
       break;
     }
 
+    if (debug) {
+      debug->setLocation(driver->Builder, e->span);
+    }
     e->Accept(*this);
   }
   codegenvisittrace("finish block expr");
@@ -202,6 +210,9 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
     emitScopeCleanup(localTable);
   }
 
+  if (lexicalBlock) {
+    debug->endBlock(outerScope);
+  }
   driver->currentSymbols = oldTable;
 }
 
@@ -270,6 +281,11 @@ void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
   }
 
   driver->currentSymbols->define(expr->Name, storage, type);
+  if (driver->DebugInfo) {
+    driver->DebugInfo->declareLocal(storage, expr->Name, expr->T.get(),
+                                    expr->span,
+                                    driver->Builder.GetInsertBlock());
+  }
   if (onHeap) {
     driver->currentSymbols->registerForCleanup(expr->Name, storage);
   }
@@ -468,6 +484,10 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
                                         initializer, expr->Name);
 
   driver->currentSymbols->define(expr->Name, glob, type);
+  if (driver->DebugInfo) {
+    driver->DebugInfo->declareGlobal(glob, expr->Name, expr->T.get(),
+                                     expr->span);
+  }
   setLastValue(glob);
 }
 
@@ -651,6 +671,13 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentExitBlock =
       llvm::BasicBlock::Create(driver->Context, "exit", TheFunction);
 
+  auto *debug = driver->DebugInfo.get();
+  if (debug) {
+    debug->beginFunction(TheFunction, expr->Proto->Name, expr->Proto.get(),
+                         expr->span);
+    driver->Builder.SetCurrentDebugLocation(llvm::DebugLoc());
+  }
+
   if (!currentReturnType->isVoidTy()) {
     currentReturnStorage = driver->Builder.CreateAlloca(currentReturnType);
   }
@@ -663,9 +690,15 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
 
     driver->Builder.CreateStore(&Arg, Alloca);
     driver->currentSymbols->define(ArgName, Alloca, Arg.getType());
+    if (debug) {
+      debug->declareParameter(Alloca, ArgName, Idx,
+                              expr->Proto->ArgsTypes[Idx - 1].get(),
+                              expr->Proto->span, BB);
+    }
   }
 
   if (expr->Body) {
+    functionBody = expr->Body.get();
     expr->Body->Accept(*this);
   }
 
@@ -675,6 +708,11 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   }
 
   driver->Builder.SetInsertPoint(currentExitBlock);
+  if (debug) {
+    debug->setLocation(driver->Builder, Location{expr->span.end.offset > 0
+                                                     ? expr->span.end.offset - 1
+                                                     : expr->span.end.offset});
+  }
 
   if (currentReturnStorage) {
     llvm::Value *finalRetVal =
@@ -688,6 +726,10 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentReturnStorage = nullptr;
   currentReturnType = nullptr;
   currentFunctionSymbols = nullptr;
+  functionBody = nullptr;
+  if (debug) {
+    debug->endFunction(driver->Builder);
+  }
 
   driver->currentSymbols = old;
   driver->InsideFunction = false;
