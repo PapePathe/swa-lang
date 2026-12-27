@@ -6,6 +6,9 @@ dep "pq" {
   func PQerrorMessage(conn *byte) string;
   func PQfinish(conn *byte);
   func PQexec(conn *byte, sql string) *byte;
+  func PQexecParams(conn *byte, sql string, count int, types *byte,
+                    values *string, lengths *byte, formats *byte,
+                    binary int) *byte;
   func PQresultStatus(result *byte) int;
   func PQntuples(result *byte) int;
   func PQnfields(result *byte) int;
@@ -31,8 +34,7 @@ func error_message(conn *byte) string {
   return PQerrorMessage(conn);
 }
 
-func query(conn *byte, sql string) *byte {
-  let result *byte := PQexec(conn, sql);
+func checked(result *byte) *byte {
   let status int := PQresultStatus(result);
   if status = 1 || status = 2 {
     return result;
@@ -41,8 +43,25 @@ func query(conn *byte, sql string) *byte {
   return zero;
 }
 
+func query(conn *byte, sql string) *byte {
+  return checked(PQexec(conn, sql));
+}
+
+func query_params(conn *byte, sql string, count int, values *string) *byte {
+  return checked(PQexecParams(conn, sql, count, zero, values, zero, zero, 0));
+}
+
 func exec(conn *byte, sql string) bool {
   let result *byte := query(conn, sql);
+  if result = zero {
+    return false;
+  }
+  PQclear(result);
+  return true;
+}
+
+func exec_params(conn *byte, sql string, count int, values *string) bool {
+  let result *byte := query_params(conn, sql, count, values);
   if result = zero {
     return false;
   }
@@ -80,5 +99,8 @@ test "connection failure" {
   assert_false connected(conn);
   assert_true query(conn, "select 1") = zero;
   assert_false exec(conn, "select 1");
+  let values [1]string := ["1"];
+  assert_true query_params(conn, "select $1", 1, values) = zero;
+  assert_false exec_params(conn, "select $1", 1, values);
   close(conn);
 }
