@@ -269,6 +269,14 @@ std::vector<Token> Lexer::tokenize() {
         break;
       }
       case ':': {
+        if (peek() == ':') {
+          get();
+          auto tok =
+              Token(TokenType::DOUBLE_COLON, "::", {startPosition}, {pos});
+          tokens.push_back(tok);
+          break;
+        }
+
         if (peek() == '=') {
           get();
           auto tok = Token(TokenType::ASSIGNMENT, ":=", {startPosition}, {pos});

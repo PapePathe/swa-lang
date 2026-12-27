@@ -35,6 +35,7 @@ add_executable(swa
     src/codegen_visitor.cpp
     src/compiler/typechecker.cpp
     src/compiler.cpp
+    src/modules.cpp
     src/cli.cpp
     src/swa.cpp
 )
@@ -56,6 +57,7 @@ add_executable(compiler_tests
   src/declaration_visitor.cpp
   src/codegen_visitor.cpp
   src/compiler.cpp
+  src/modules.cpp
   src/compiler/typechecker.cpp
   src/cli.cpp
 
@@ -71,8 +73,11 @@ target_link_libraries(compiler_tests
     pthread
     LLVM
 )
+target_compile_definitions(compiler_tests PRIVATE
+    SWA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 install(TARGETS swa DESTINATION bin)
+install(DIRECTORY std/ DESTINATION share/swa/std)
 set(CPACK_PACKAGE_NAME "swa")
 set(CPACK_PACKAGE_VENDOR "Engagements")
 set(CPACK_PACKAGE_VERSION "0.0.1")

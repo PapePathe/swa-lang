@@ -28,6 +28,7 @@ enum class TokenType {
   CHARACTER,
   ASSIGNMENT,
   COLON,
+  DOUBLE_COLON,
   COMMA,
   DOT,
   SEMICOLON,

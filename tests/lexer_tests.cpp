@@ -254,6 +254,15 @@ TEST_F(LexerTest, Dialect) {
   AssertTokenSpan(tokens[4], TokenType::END_OF_FILE, "", 16, 16);
 }
 
+TEST_F(LexerTest, Module_Path) {
+  auto tokens = getTokens("math::sqrt", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 4);
+  AssertTokenSpan(tokens[0], TokenType::IDENTIFIER, "math", 0, 4);
+  AssertTokenSpan(tokens[1], TokenType::DOUBLE_COLON, "::", 4, 6);
+  AssertTokenSpan(tokens[2], TokenType::IDENTIFIER, "sqrt", 6, 10);
+}
+
 TEST_F(LexerTest, AllDialectKeywordsAreEqual) {
   ASSERT_EQ(KEYWORDS_ENGLISH.size(), 36);
   ASSERT_EQ(KEYWORDS_FRENCH.size(), 24);

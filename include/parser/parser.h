@@ -24,10 +24,16 @@ public:
   Parser(std::vector<Token> t) : tokens(t) {}
 
   std::vector<std::unique_ptr<Test_Expr>> Tests();
+  const std::vector<std::pair<std::string, Span>> &ModuleReferences() const {
+    return moduleReferences;
+  }
+  const std::vector<IdExpr *> &CalledNames() const { return calledNames; }
   std::unique_ptr<BlockExpr> parseProgram();
 
 private:
   std::vector<std::unique_ptr<Test_Expr>> tests;
+  std::vector<std::pair<std::string, Span>> moduleReferences;
+  std::vector<IdExpr *> calledNames;
 
   void trace(std::string msg);
   void debug(std::string msg);

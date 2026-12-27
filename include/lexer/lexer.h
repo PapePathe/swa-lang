@@ -32,19 +32,38 @@ struct Token {
 };
 
 class SourceManager {
-  std::string source;
-  std::string name;
-  std::vector<size_t> lineOffsets;
+  struct File {
+    std::string source;
+    std::string name;
+    size_t base;
+    std::vector<size_t> lineOffsets;
+  };
+  std::vector<File> files;
+
+  const File &fileAt(Location loc) const {
+    auto it = std::upper_bound(
+        files.begin(), files.end(), loc.offset,
+        [](size_t offset, const File &file) { return offset < file.base; });
+    return *(it - 1);
+  }
 
 public:
-  explicit SourceManager(std::string src, std::string sourceName = "swa_source")
-      : source(std::move(src)), name(std::move(sourceName)) {
-    lineOffsets.push_back(0);
-    for (size_t i = 0; i < source.size(); ++i) {
-      if (source[i] == '\n') {
-        lineOffsets.push_back(i + 1);
+  explicit SourceManager(std::string src,
+                         std::string sourceName = "swa_source") {
+    addFile(std::move(src), std::move(sourceName));
+  }
+
+  size_t addFile(std::string src, std::string sourceName) {
+    size_t base =
+        files.empty() ? 0 : files.back().base + files.back().source.size() + 1;
+    File file{std::move(src), std::move(sourceName), base, {0}};
+    for (size_t i = 0; i < file.source.size(); ++i) {
+      if (file.source[i] == '\n') {
+        file.lineOffsets.push_back(i + 1);
       }
     }
+    files.push_back(std::move(file));
+    return base;
   }
 
   struct LineCol {
@@ -53,22 +72,28 @@ public:
   };
 
   LineCol getLineCol(Location loc) const {
-    auto it =
-        std::upper_bound(lineOffsets.begin(), lineOffsets.end(), loc.offset);
-    size_t lineIdx = std::distance(lineOffsets.begin(), it) - 1;
-    size_t colIdx = loc.offset - lineOffsets[lineIdx] + 1;
+    const File &file = fileAt(loc);
+    size_t offset = loc.offset - file.base;
+    auto it = std::upper_bound(file.lineOffsets.begin(), file.lineOffsets.end(),
+                               offset);
+    size_t lineIdx = std::distance(file.lineOffsets.begin(), it) - 1;
+    size_t colIdx = offset - file.lineOffsets[lineIdx] + 1;
     return {lineIdx + 1, colIdx};
   }
 
-  const std::string &getName() const { return name; }
+  const std::string &getName(Location loc = {}) const {
+    return fileAt(loc).name;
+  }
 
-  std::string getLineSnippet(size_t lineNum) const {
-    if (lineNum == 0 || lineNum > lineOffsets.size())
+  std::string getLineSnippet(size_t lineNum, Location loc = {}) const {
+    const File &file = fileAt(loc);
+    if (lineNum == 0 || lineNum > file.lineOffsets.size())
       return "";
-    size_t start = lineOffsets[lineNum - 1];
-    size_t end = (lineNum < lineOffsets.size()) ? lineOffsets[lineNum] - 1
-                                                : source.size();
-    return source.substr(start, end - start);
+    size_t start = file.lineOffsets[lineNum - 1];
+    size_t end = (lineNum < file.lineOffsets.size())
+                     ? file.lineOffsets[lineNum] - 1
+                     : file.source.size();
+    return file.source.substr(start, end - start);
   }
 };
 

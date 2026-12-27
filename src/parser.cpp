@@ -289,6 +289,9 @@ std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
   });
   span.end = lasttok.span.end;
 
+  if (auto name = dynamic_cast<IdExpr *>(callee.get())) {
+    calledNames.push_back(name);
+  }
   return std::make_unique<CallExpr>(std::move(callee), std::move(args), span);
 }
 
@@ -312,7 +315,15 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
                                        FloatPrecision::F32, tok.span);
   } else if (current().type == TokenType::IDENTIFIER) {
     auto tok = expect(TokenType::IDENTIFIER);
-    expr = std::make_unique<IdExpr>(tok.value, tok.span);
+    if (current().type == TokenType::DOUBLE_COLON) {
+      expect(TokenType::DOUBLE_COLON);
+      auto member = expect(TokenType::IDENTIFIER);
+      moduleReferences.emplace_back(tok.value, tok.span);
+      expr = std::make_unique<IdExpr>(tok.value + "::" + member.value,
+                                      Span::merge(tok.span, member.span));
+    } else {
+      expr = std::make_unique<IdExpr>(tok.value, tok.span);
+    }
 
   } else if (current().type == TokenType::STRING) {
     auto tok = expect(TokenType::STRING);
