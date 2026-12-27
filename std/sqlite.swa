@@ -1,0 +1,129 @@
+dialect:english;
+
+dep "sqlite3" {
+  func sqlite3_open(path string, db **byte) int;
+  func sqlite3_close(db *byte) int;
+  func sqlite3_errmsg(db *byte) string;
+  func sqlite3_exec(db *byte, sql string, callback *byte, argument *byte,
+                    message *byte) int;
+  func sqlite3_changes(db *byte) int;
+  func sqlite3_last_insert_rowid(db *byte) int;
+  func sqlite3_prepare_v2(db *byte, sql string, length int, statement **byte,
+                          tail *byte) int;
+  func sqlite3_step(statement *byte) int;
+  func sqlite3_reset(statement *byte) int;
+  func sqlite3_finalize(statement *byte) int;
+  func sqlite3_bind_int(statement *byte, index int, value int) int;
+  func sqlite3_bind_text(statement *byte, index int, value string, length int,
+                         destructor *byte) int;
+  func sqlite3_bind_null(statement *byte, index int) int;
+  func sqlite3_column_count(statement *byte) int;
+  func sqlite3_column_name(statement *byte, column int) string;
+  func sqlite3_column_type(statement *byte, column int) int;
+  func sqlite3_column_int(statement *byte, column int) int;
+  func sqlite3_column_text(statement *byte, column int) string;
+}
+
+func open(path string) *byte {
+  let db *byte;
+  if sqlite3_open(path, &db) != 0 {
+    return zero;
+  }
+  return db;
+}
+
+func close(db *byte) int {
+  return sqlite3_close(db);
+}
+
+func error_message(db *byte) string {
+  return sqlite3_errmsg(db);
+}
+
+func exec(db *byte, sql string) bool {
+  return sqlite3_exec(db, sql, zero, zero, zero) = 0;
+}
+
+func changes(db *byte) int {
+  return sqlite3_changes(db);
+}
+
+func last_id(db *byte) int {
+  return sqlite3_last_insert_rowid(db);
+}
+
+func prepare(db *byte, sql string) *byte {
+  let statement *byte;
+  if sqlite3_prepare_v2(db, sql, -1, &statement, zero) != 0 {
+    return zero;
+  }
+  return statement;
+}
+
+func step(statement *byte) bool {
+  return sqlite3_step(statement) = 100;
+}
+
+func reset(statement *byte) bool {
+  return sqlite3_reset(statement) = 0;
+}
+
+func finalize(statement *byte) int {
+  return sqlite3_finalize(statement);
+}
+
+func bind_int(statement *byte, index int, value int) bool {
+  return sqlite3_bind_int(statement, index, value) = 0;
+}
+
+func bind_text(statement *byte, index int, value string) bool {
+  return sqlite3_bind_text(statement, index, value, -1, zero) = 0;
+}
+
+func bind_null(statement *byte, index int) bool {
+  return sqlite3_bind_null(statement, index) = 0;
+}
+
+func column_count(statement *byte) int {
+  return sqlite3_column_count(statement);
+}
+
+func column_name(statement *byte, column int) string {
+  return sqlite3_column_name(statement, column);
+}
+
+func is_null(statement *byte, column int) bool {
+  return sqlite3_column_type(statement, column) = 5;
+}
+
+func column_int(statement *byte, column int) int {
+  return sqlite3_column_int(statement, column);
+}
+
+func column_text(statement *byte, column int) string {
+  return sqlite3_column_text(statement, column);
+}
+
+test "insert and query" {
+  let db *byte := open(":memory:");
+  assert_true db != zero;
+  assert_true exec(db, "create table people(id integer primary key, name text, age int)");
+  assert_true exec(db, "insert into people(name, age) values ('ada', 36), ('bob', 25)");
+  assert_equal changes(db), 2;
+  assert_equal last_id(db), 2;
+
+  let query *byte := prepare(db, "select name, age from people where age > ?");
+  assert_true bind_int(query, 1, 30);
+  assert_true step(query);
+  assert_equal column_int(query, 1), 36;
+  assert_false step(query);
+  finalize(query);
+  close(db);
+}
+
+test "errors" {
+  let db *byte := open(":memory:");
+  assert_false exec(db, "select nope");
+  assert_true prepare(db, "selec 1") = zero;
+  close(db);
+}

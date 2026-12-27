@@ -2549,6 +2549,52 @@ TEST_F(JITOutputTest, Std_Io_Output) {
   assertSwaOutput(program, "a\nhello\nB");
 }
 
+TEST_F(JITOutputTest, Std_Sqlite) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let db *byte := sqlite::open(":memory:");
+      sqlite::exec(db, "create table notes(id integer primary key, body text)");
+      let insert *byte := sqlite::prepare(db, "insert into notes(body) values (?)");
+      sqlite::bind_text(insert, 1, "first");
+      sqlite::step(insert);
+      sqlite::reset(insert);
+      sqlite::bind_null(insert, 1);
+      sqlite::step(insert);
+      sqlite::finalize(insert);
+
+      let query *byte := sqlite::prepare(db, "select id, body from notes order by id");
+      print_f("%d columns\n", sqlite::column_count(query));
+      while sqlite::step(query) {
+        print_f("%d %s %d\n", sqlite::column_int(query, 0),
+                sqlite::column_name(query, 1), sqlite::is_null(query, 1));
+      }
+      sqlite::finalize(query);
+      print_f("last %d", sqlite::last_id(db));
+      sqlite::close(db);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "2 columns\n1 body 0\n2 body 1\nlast 2");
+}
+
+TEST_F(JITOutputTest, Std_Sqlite_Errors) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let db *byte := sqlite::open(":memory:");
+      print_f("%d %s\n", sqlite::exec(db, "insert into nope values (1)"),
+              sqlite::error_message(db));
+      print_f("%d", sqlite::prepare(db, "selec 1") = zero);
+      sqlite::close(db);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "0 no such table: nope\n1");
+}
+
 TEST_F(JITOutputTest, Std_Math_In_Tests) {
   std::string program = R"(
     dialect:english;
@@ -3297,6 +3343,30 @@ TEST_F(CliTest, Build_With_Std_Io_Reads_Input) {
   std::string out, err;
   ASSERT_EQ(run({"build", path}, out, err), 0) << out;
   EXPECT_EQ(WEXITSTATUS(std::system("test \"$(printf abc | ./shout)\" = ABC")),
+            0);
+}
+
+TEST_F(CliTest, Build_With_Std_Sqlite) {
+  auto path = writeSource("notes.swa", R"swa(
+    dialect:english;
+    start() int {
+      let db *byte := sqlite::open("notes.db");
+      sqlite::exec(db, "create table if not exists notes(body text)");
+      sqlite::exec(db, "insert into notes values ('hi')");
+      let query *byte := sqlite::prepare(db, "select count(*) from notes");
+      sqlite::step(query);
+      print(sqlite::column_int(query, 0));
+      sqlite::finalize(query);
+      sqlite::close(db);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(
+                std::system("./notes > /dev/null && test \"$(./notes)\" = 2")),
             0);
 }
 
