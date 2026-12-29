@@ -2,6 +2,7 @@
 #include <compiler/declaration.h>
 #include <compiler/modules.h>
 #include <compiler/typechecker.h>
+#include <errors/error.h>
 #include <lexer/lexer.h>
 
 #include <llvm/Bitcode/BitcodeWriter.h>
@@ -104,6 +105,8 @@ int SwaCompiler::Run(const std::string &_source,
     return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
+  } catch (const SwaError &err) {
+    err.emitDiagnostic(sm);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
@@ -166,6 +169,8 @@ int SwaCompiler::Build(const std::string &_source,
     return 0;
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
+  } catch (const SwaError &err) {
+    err.emitDiagnostic(sm);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
@@ -205,6 +210,8 @@ int SwaCompiler::Test(const std::string &_source,
     return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
+  } catch (const SwaError &err) {
+    err.emitDiagnostic(sm);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {

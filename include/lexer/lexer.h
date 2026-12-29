@@ -39,6 +39,7 @@ class SourceManager {
     std::vector<size_t> lineOffsets;
   };
   std::vector<File> files;
+  std::string dialect = "english";
 
   const File &fileAt(Location loc) const {
     auto it = std::upper_bound(
@@ -65,6 +66,9 @@ public:
     files.push_back(std::move(file));
     return base;
   }
+
+  void setDialect(std::string name) { dialect = std::move(name); }
+  const std::string &getDialect() const { return dialect; }
 
   struct LineCol {
     size_t line;
