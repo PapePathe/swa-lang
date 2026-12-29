@@ -39,6 +39,7 @@ public:
   void Visit(BreakExpr *expr) {}
   void Visit(ContinueExpr *expr) {}
   void Visit(ZeroExpr *expr) {}
+  void Visit(SizeExpr *expr) {}
   void Visit(AddressOfExpr *expr) {}
   void Visit(AssignExpr *expr) {}
   void Visit(GTExpr *expr) {}

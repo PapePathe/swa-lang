@@ -73,7 +73,6 @@ private:
                                 llvm::ArrayType *type);
   llvm::Value *evaluateOperand(Expr *expr);
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
-  llvm::Value *evaluateSize(Expr *expr);
   llvm::Function *countStringsFunction();
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
@@ -151,6 +150,7 @@ public:
   void Visit(BreakExpr *expr);
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
+  void Visit(SizeExpr *expr);
   void Visit(AddressOfExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);

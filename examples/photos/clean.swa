@@ -2,7 +2,7 @@ dialect:english;
 
 dep "c" {
   func fdopen(number int, mode string) *byte;
-  func fgets(line *byte, size int, file *byte) *byte;
+  func fgets(line *byte, limit int, file *byte) *byte;
   func strtok(line *byte, separator string) *byte;
   func strdup(text string) *byte;
   func fopen(name *byte, mode string) *byte;
@@ -113,9 +113,9 @@ start() int {
 
   let left int := width * height * 3;
   while left > 0 {
-    let size int := 4096;
-    if left < size {
-      size := left;
+    let length int := 4096;
+    if left < length {
+      length := left;
     }
 
     let total [4096]int;
@@ -123,7 +123,7 @@ start() int {
     while p < count {
       let piece [4096]int;
       let i int := 0;
-      while i < size {
+      while i < length {
         piece[i] := getc(photos[p]);
         if piece[i] = -1 {
           print_f("photo number %d is cut short\n", p + 1);
@@ -138,11 +138,11 @@ start() int {
     let average [4096]int := (total + count / 2) / count;
 
     let i int := 0;
-    while i < size {
+    while i < length {
       putc(average[i], clean);
       i := i + 1;
     }
-    left := left - size;
+    left := left - length;
   }
 
   if fclose(clean) != 0 {

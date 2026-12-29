@@ -274,15 +274,6 @@ llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
   return builder.CreateInsertValue(slice, size, 1);
 }
 
-llvm::Value *CodeGenVisitor::evaluateSize(Expr *expr) {
-  auto *value = evaluateOperand(expr);
-  if (expr->datatype->GetKind() == TypeKind::Array) {
-    auto *array = static_cast<const TypeArray *>(expr->datatype.get());
-    return driver->Builder.getInt32(array->Size);
-  }
-  return driver->Builder.CreateExtractValue(value, 1);
-}
-
 llvm::Function *CodeGenVisitor::countStringsFunction() {
   const std::string name = "swa.count_strings";
   if (auto *existing = driver->Module->getFunction(name)) {
@@ -811,6 +802,16 @@ llvm::AllocaInst *CodeGenVisitor::createEntryAlloca(llvm::Type *type,
   return builder.CreateAlloca(type, nullptr, name);
 }
 
+void CodeGenVisitor::Visit(SizeExpr *expr) {
+  auto *value = evaluateOperand(expr->Value.get());
+  if (expr->Value->datatype->GetKind() == TypeKind::Array) {
+    auto *array = static_cast<const TypeArray *>(expr->Value->datatype.get());
+    setLastValue(driver->Builder.getInt32(array->Size));
+    return;
+  }
+  setLastValue(driver->Builder.CreateExtractValue(value, 1));
+}
+
 void CodeGenVisitor::Visit(ZeroExpr *expr) {
   setLastValue(llvm::ConstantPointerNull::get(driver->Builder.getPtrTy()));
 }
@@ -1237,11 +1238,6 @@ void CodeGenVisitor::Visit(UnaryNotExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(CallExpr *expr) {
-  if (expr->IsSizeCall()) {
-    setLastValue(evaluateSize(expr->Args[0].get()));
-    return;
-  }
-
   if (auto s = dynamic_cast<IdExpr *>(expr->Callee.get()); s != nullptr) {
     auto ft = driver->Module->getFunction(s->Name);
 

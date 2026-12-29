@@ -48,6 +48,7 @@ private:
   std::unique_ptr<Expr> parseAssignment(std::unique_ptr<Expr> target,
                                         Location start);
   std::unique_ptr<Expr> parsePrintFormatted();
+  std::unique_ptr<Expr> parseSize();
   std::unique_ptr<Expr> parsePrint();
   std::unique_ptr<Expr> parseReturn();
   std::unique_ptr<Expr> parseStruct();

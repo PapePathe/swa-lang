@@ -339,6 +339,9 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
   } else if (current().type == TokenType::ZERO) {
     expr = std::make_unique<ZeroExpr>(expect(TokenType::ZERO).span);
 
+  } else if (current().type == TokenType::SIZE) {
+    expr = parseSize();
+
   } else if (current().type == TokenType::AMPERSAND) {
     auto span = expect(TokenType::AMPERSAND).span;
     auto name = expect(TokenType::IDENTIFIER);
@@ -496,6 +499,14 @@ std::unique_ptr<Expr> Parser::parseReturn() {
   span.end = lasttok.span.end;
 
   return std::make_unique<ReturnExpr>(std::move(expr), span);
+}
+
+std::unique_ptr<Expr> Parser::parseSize() {
+  auto span = expect(TokenType::SIZE).span;
+  expect(TokenType::OPEN_PAREN);
+  auto value = parseExpression();
+  span.end = expect(TokenType::CLOSE_PAREN).span.end;
+  return std::make_unique<SizeExpr>(std::move(value), span);
 }
 
 std::unique_ptr<Expr> Parser::parsePrintFormatted() {

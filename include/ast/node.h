@@ -179,6 +179,14 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class SizeExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Value;
+  SizeExpr(std::unique_ptr<Expr> value, Span s)
+      : Expr(s), Value(std::move(value)) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class AddressOfExpr : public Expr {
 public:
   std::unique_ptr<IdExpr> Target;
@@ -330,11 +338,6 @@ public:
   CallExpr(std::unique_ptr<Expr> callee,
            std::vector<std::unique_ptr<Expr>> args, Span s)
       : Callee(std::move(callee)), Args(std::move(args)), Expr(s) {}
-
-  bool IsSizeCall() const {
-    auto *name = dynamic_cast<const IdExpr *>(Callee.get());
-    return name && name->Name == "size";
-  }
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };

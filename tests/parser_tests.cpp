@@ -878,8 +878,23 @@ TEST_F(ParserTests, CallsAsArgumentsInMath) {
   ASSERT_EQ(lright->Value, true);
 }
 
+TEST_F(ParserTests, SizeOfArray) {
+  std::string input = "let count int := size(values);";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+
+  auto size = dynamic_cast<SizeExpr *>(decl->Value.get());
+  ASSERT_NE(size, nullptr);
+
+  auto values = dynamic_cast<IdExpr *>(size->Value.get());
+  ASSERT_NE(values, nullptr);
+  EXPECT_EQ(values->Name, "values");
+}
+
 TEST_F(ParserTests, CallInArrayInitialization) {
-  std::string input = "let buffer []byte := generate_buffer(size());";
+  std::string input = "let buffer []byte := generate_buffer(capacity());";
   auto stmts = PARSE_PROGRAM(input, 1);
 
   auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());

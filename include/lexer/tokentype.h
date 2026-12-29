@@ -61,6 +61,7 @@ enum class TokenType {
   VARIADIC,
   DIALECT,
   ZERO,
+  SIZE,
   WHITESPACE,
   COMMENT,
   NEWLINE,
