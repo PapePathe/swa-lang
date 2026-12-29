@@ -276,8 +276,6 @@ static const Messages ENGLISH = {
          {"Compile Error: Invalid recursive type. Struct '{name}' cannot "
           "directly contain itself without a pointer.",
           "", ""}},
-        {ErrorId::GlobalArrayNotConstant,
-         {"Global array initializers must be constant", "", ""}},
     }};
 
 static const Messages FRENCH = {
@@ -560,8 +558,6 @@ static const Messages FRENCH = {
          {"la structure '{name}' ne peut pas se contenir elle-même sans "
           "pointeur",
           "", ""}},
-        {ErrorId::GlobalArrayNotConstant,
-         {"les valeurs d'un tableau global doivent être constantes", "", ""}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {
