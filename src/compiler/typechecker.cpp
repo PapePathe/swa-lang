@@ -19,6 +19,7 @@
 #include <llvm/Support/Casting.h>
 
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -57,6 +58,17 @@ static bool isZero(const Type *type) {
 static bool canAssign(const Type *expected, const Type *actual) {
   return expected->IsEqual(actual) ||
          (expected->GetKind() == TypeKind::Error && isZero(actual));
+}
+
+const char *const ONE_VARIABLE_PER_VALUE =
+    "Write one variable for each value, separated by commas.";
+
+static CodeGenException incompatibleType(const Type *expected,
+                                         const Type *actual, Span span) {
+  return CodeGenException(
+      "Incompatible type", span,
+      "Expected " + expected->GetName() + " but got " + actual->GetName(),
+      actual->GetKind() == TypeKind::Tuple ? ONE_VARIABLE_PER_VALUE : "");
 }
 
 static bool canCombine(const Type *left, const Type *right) {
@@ -182,11 +194,8 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     log("Visit DeclarationExpr Value type = " +
         expr->Value->datatype->GetName());
     log("Visit DeclarationExpr Var   Type = " + expr->T->GetName());
-    auto err = CodeGenException("Incompatible type", expr->Value->span,
-                                "Expected " + expr->T->GetName() + " but got " +
-                                    expr->Value->datatype->GetName(),
-                                "");
-    errors.push_back(err);
+    errors.push_back(incompatibleType(
+        expr->T.get(), expr->Value->datatype.get(), expr->Value->span));
     return;
   }
 
@@ -339,28 +348,18 @@ void TypeCheckVisitor::Visit(ContinueExpr *expr) {
   ValidateInsideLoop(expr->span, "continue");
 }
 
-void TypeCheckVisitor::Visit(AssignExpr *expr) {
-  log("Visit AssignExpr");
-  expr->datatype = std::make_unique<TypeVoid>(expr->span);
-  expr->Target->Accept(*this);
-  expr->Value->Accept(*this);
-
-  if (expr->Target->datatype->GetKind() == TypeKind::DirtyType ||
-      expr->Value->datatype->GetKind() == TypeKind::DirtyType) {
-    return;
-  }
-
-  Expr *root = expr->Target.get();
-  while (auto *access = dynamic_cast<Array_Access_Expr *>(root)) {
+bool TypeCheckVisitor::checkAssignable(const Expr *target) {
+  const Expr *root = target;
+  while (auto *access = dynamic_cast<const Array_Access_Expr *>(root)) {
     root = access->Array.get();
   }
 
-  auto *variable = dynamic_cast<IdExpr *>(root);
+  auto *variable = dynamic_cast<const IdExpr *>(root);
   if (!variable) {
     errors.push_back(CodeGenException(
         "Cannot assign to this expression", root->span,
         "only variables and array elements can be assigned", ""));
-    return;
+    return false;
   }
 
   auto symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
@@ -368,17 +367,125 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
     errors.push_back(CodeGenException("Cannot assign to " + variable->Name,
                                       variable->span,
                                       "only variables can be assigned", ""));
-    return;
+    return false;
   }
   symbol->initExpr = nullptr;
+  return true;
+}
 
-  if (!canAssign(expr->Target->datatype.get(), expr->Value->datatype.get())) {
-    errors.push_back(
-        CodeGenException("Incompatible type", expr->Value->span,
-                         "Expected " + expr->Target->datatype->GetName() +
-                             " but got " + expr->Value->datatype->GetName(),
-                         ""));
+void TypeCheckVisitor::Visit(AssignExpr *expr) {
+  log("Visit AssignExpr");
+  expr->datatype = std::make_unique<TypeVoid>(expr->span);
+  expr->Target->Accept(*this);
+  expr->Value->Accept(*this);
+
+  const Type *expected = expr->Target->datatype.get();
+  const Type *actual = expr->Value->datatype.get();
+  if (expected->GetKind() == TypeKind::DirtyType ||
+      actual->GetKind() == TypeKind::DirtyType ||
+      !checkAssignable(expr->Target.get())) {
+    return;
   }
+
+  if (!canAssign(expected, actual)) {
+    errors.push_back(incompatibleType(expected, actual, expr->Value->span));
+  }
+}
+
+const TypeTuple *TypeCheckVisitor::evaluateTuple(Expr *value, size_t count) {
+  value->Accept(*this);
+  const Type *type = value->datatype.get();
+  if (type->GetKind() == TypeKind::DirtyType) {
+    return nullptr;
+  }
+
+  const std::string expected =
+      "Expected " + std::to_string(count) + " values but got ";
+  if (type->GetKind() != TypeKind::Tuple) {
+    errors.push_back(CodeGenException("Wrong number of values", value->span,
+                                      expected + type->GetName(), ""));
+    return nullptr;
+  }
+
+  auto *tuple = static_cast<const TypeTuple *>(type);
+  if (tuple->Types.size() != count) {
+    errors.push_back(CodeGenException("Wrong number of values", value->span,
+                                      expected +
+                                          std::to_string(tuple->Types.size()) +
+                                          ": " + tuple->GetName(),
+                                      ONE_VARIABLE_PER_VALUE));
+    return nullptr;
+  }
+  return tuple;
+}
+
+void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
+  log("Visit MultiAssignExpr");
+  expr->datatype = std::make_unique<TypeVoid>(expr->span);
+  for (auto &target : expr->Targets) {
+    target->Accept(*this);
+  }
+  auto *tuple = evaluateTuple(expr->Value.get(), expr->Targets.size());
+
+  for (size_t i = 0; i < expr->Targets.size(); ++i) {
+    const Expr *target = expr->Targets[i].get();
+    const Type *expected = target->datatype.get();
+    if (expected->GetKind() == TypeKind::DirtyType ||
+        !checkAssignable(target) || !tuple) {
+      continue;
+    }
+
+    if (!canAssign(expected, tuple->Types[i].get())) {
+      errors.push_back(
+          incompatibleType(expected, tuple->Types[i].get(), target->span));
+    }
+  }
+}
+
+void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
+  log("Visit MultiDeclarationExpr");
+  if (functionDepth == 0) {
+    errors.push_back(CodeGenException(
+        "Global variable initializers must be constant", expr->Value->span,
+        "use a literal or arithmetic on literals", ""));
+  }
+
+  auto *tuple = evaluateTuple(expr->Value.get(), expr->Variables.size());
+  std::set<std::string> names;
+
+  for (size_t i = 0; i < expr->Variables.size(); ++i) {
+    const auto &variable = *expr->Variables[i];
+    if (!names.insert(variable.Name).second) {
+      errors.push_back(CodeGenException(
+          "Variable declared twice", variable.span,
+          "'" + variable.Name + "' is already in this declaration", ""));
+    }
+
+    if (tuple && !canAssign(variable.T.get(), tuple->Types[i].get())) {
+      errors.push_back(incompatibleType(variable.T.get(), tuple->Types[i].get(),
+                                        variable.span));
+    }
+    driver->currentSymbols->defineSwaSymbol(
+        variable.Name, std::make_unique<SwaSymbol>(variable.T->Clone(),
+                                                   SwaSymbolKind::Variable));
+  }
+}
+
+void TypeCheckVisitor::Visit(TupleExpr *expr) {
+  log("Visit TupleExpr");
+  std::vector<std::unique_ptr<Type>> types;
+  bool dirty = false;
+  for (auto &value : expr->Values) {
+    value->Accept(*this);
+    dirty = dirty || value->datatype->GetKind() == TypeKind::DirtyType;
+    types.push_back(value->datatype->Clone());
+  }
+
+  if (dirty) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+  expr->datatype = std::make_unique<TypeTuple>(std::move(types), expr->span);
 }
 
 void TypeCheckVisitor::Visit(IfExpr *expr) {
@@ -584,6 +691,12 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
                            "Cannot format a value of type " + type->GetName(),
                            "Use string to get the message of an error."));
     }
+    if (type->GetKind() == TypeKind::Tuple) {
+      errors.push_back(
+          CodeGenException("Unsupported print_f argument", value->span,
+                           "Cannot format a value of type " + type->GetName(),
+                           ONE_VARIABLE_PER_VALUE));
+    }
     if (type->GetKind() == TypeKind::Slice ||
         (type->GetKind() == TypeKind::Array &&
          elementType(type)->GetKind() != TypeKind::Byte)) {
@@ -663,6 +776,33 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
     return;
   }
 
+  if (auto *values = dynamic_cast<TupleExpr *>(expr->Value.get())) {
+    auto *tuple = currentReturnType->GetKind() == TypeKind::Tuple
+                      ? static_cast<const TypeTuple *>(currentReturnType)
+                      : nullptr;
+    if (!tuple || tuple->Types.size() != values->Values.size()) {
+      errors.push_back(CodeGenException(
+          "Wrong number of return values", values->span,
+          "Expected " + currentReturnType->GetName() + " but got " +
+              std::to_string(values->Values.size()) + " values",
+          ""));
+      return;
+    }
+
+    const auto &types = tuple->Types;
+    for (size_t i = 0; i < types.size(); ++i) {
+      const Expr *value = values->Values[i].get();
+      if (!canAssign(types[i].get(), value->datatype.get())) {
+        errors.push_back(
+            CodeGenException("Incompatible return type", value->span,
+                             "Expected " + types[i]->GetName() + " but got " +
+                                 value->datatype->GetName(),
+                             ""));
+      }
+    }
+    return;
+  }
+
   if (!canAssign(currentReturnType, valueType)) {
     errors.push_back(CodeGenException(
         "Incompatible return type", expr->Value->span,
@@ -695,10 +835,14 @@ void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
     return;
   }
 
-  if (expr->Right->datatype->GetKind() == TypeKind::Error) {
-    errors.push_back(CodeGenException(
-        "Type Error", expr->span,
-        "The '-' operator cannot be applied to type 'Error'.", ""));
+  const Type *operandType = expr->Right->datatype.get();
+  if (operandType->GetKind() == TypeKind::Error ||
+      operandType->GetKind() == TypeKind::Tuple) {
+    errors.push_back(
+        CodeGenException("Type Error", expr->span,
+                         "The '-' operator cannot be applied to type '" +
+                             operandType->GetName() + "'.",
+                         ""));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -932,6 +1076,7 @@ void TypeCheckVisitor::Visit(TypeInt *expr) {}
 void TypeCheckVisitor::Visit(TypeFloat *expr) {}
 void TypeCheckVisitor::Visit(TypeString *expr) {}
 void TypeCheckVisitor::Visit(TypeError *expr) {}
+void TypeCheckVisitor::Visit(TypeTuple *expr) {}
 void TypeCheckVisitor::Visit(TypeVoid *expr) {}
 void TypeCheckVisitor::Visit(TypeBool *expr) {}
 void TypeCheckVisitor::Visit(TypeByte *expr) {}
@@ -970,7 +1115,8 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
   }
 
   const auto kind = left->datatype->GetKind();
-  if ((kind == TypeKind::String || kind == TypeKind::Error) &&
+  if ((kind == TypeKind::String || kind == TypeKind::Error ||
+       kind == TypeKind::Tuple) &&
       right->datatype->GetKind() == kind) {
     std::string msg = "Operator '" + opName + "' is not supported for types '" +
                       left->datatype->GetName() + "' and '" +

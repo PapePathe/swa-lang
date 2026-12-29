@@ -106,6 +106,9 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
              member("size", type(&size), pointerBits)}));
     break;
   }
+  case TypeKind::Tuple:
+    created = builder.createUnspecifiedType(key);
+    break;
   case TypeKind::Array: {
     const auto *array = static_cast<const TypeArray *>(swaType);
     llvm::DIType *element = type(array->T.get());

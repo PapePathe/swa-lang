@@ -42,6 +42,9 @@ public:
   void Visit(SizeExpr *expr) {}
   void Visit(ErrorExpr *expr) {}
   void Visit(ToStringExpr *expr) {}
+  void Visit(TupleExpr *expr) {}
+  void Visit(MultiDeclarationExpr *expr) {}
+  void Visit(MultiAssignExpr *expr) {}
   void Visit(AddressOfExpr *expr) {}
   void Visit(AssignExpr *expr) {}
   void Visit(GTExpr *expr) {}
@@ -79,6 +82,7 @@ public:
   void Visit(FloatExpr *expr) {};
 
   void Visit(TypeSlice *expr);
+  void Visit(TypeTuple *expr);
   void Visit(TypeArray *expr);
   void Visit(TypeInt *expr);
   void Visit(TypeFloat *expr);

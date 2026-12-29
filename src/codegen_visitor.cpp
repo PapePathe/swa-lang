@@ -499,6 +499,44 @@ void CodeGenVisitor::Visit(DeclarationExpr *expr) {
   }
 }
 
+void CodeGenVisitor::Visit(MultiDeclarationExpr *expr) {
+  auto *values = evaluate(expr->Value.get());
+  for (unsigned i = 0; i < expr->Variables.size(); ++i) {
+    auto *storage = evaluate(expr->Variables[i].get());
+    driver->Builder.CreateStore(driver->Builder.CreateExtractValue(values, i),
+                                storage);
+  }
+}
+
+void CodeGenVisitor::Visit(MultiAssignExpr *expr) {
+  std::vector<llvm::Value *> storages;
+  for (auto &target : expr->Targets) {
+    storages.push_back(evaluate(target.get()));
+  }
+
+  auto *values = evaluate(expr->Value.get());
+  for (unsigned i = 0; i < storages.size(); ++i) {
+    driver->Builder.CreateStore(driver->Builder.CreateExtractValue(values, i),
+                                storages[i]);
+  }
+}
+
+void CodeGenVisitor::Visit(TupleExpr *expr) {
+  std::vector<llvm::Value *> values;
+  std::vector<llvm::Type *> types;
+  for (auto &value : expr->Values) {
+    values.push_back(loadIfAddress(evaluate(value.get())));
+    types.push_back(values.back()->getType());
+  }
+
+  llvm::Value *tuple =
+      llvm::PoisonValue::get(llvm::StructType::get(driver->Context, types));
+  for (unsigned i = 0; i < values.size(); ++i) {
+    tuple = driver->Builder.CreateInsertValue(tuple, values[i], i);
+  }
+  setLastValue(tuple);
+}
+
 void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
   const size_t sizeInBytes = driver->GetTypeSize(type);
   const bool onHeap = sizeInBytes > STACK_LIMIT_BYTES;
@@ -1614,6 +1652,13 @@ void CodeGenVisitor::Visit(TypeInt *expr) {
 void CodeGenVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);
   setLastType(t);
+}
+void CodeGenVisitor::Visit(TypeTuple *expr) {
+  std::vector<llvm::Type *> types;
+  for (auto &type : expr->Types) {
+    types.push_back(evaluate(type.get()));
+  }
+  setLastType(llvm::StructType::get(driver->Context, types));
 }
 void CodeGenVisitor::Visit(TypeError *expr) {
   setLastType(driver->Builder.getPtrTy());

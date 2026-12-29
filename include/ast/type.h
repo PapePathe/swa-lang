@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <ast/visitor.h>
 #include <lexer/lexer.h>
+#include <vector>
 
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/LLVMContext.h>
@@ -25,6 +27,7 @@ enum class TypeKind {
   Pointer,
   Array,
   Slice,
+  Tuple,
   DirtyType
 };
 
@@ -256,6 +259,42 @@ public:
 
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeArray>(Size, T->Clone(), span));
+  };
+};
+
+class TypeTuple : public Type {
+public:
+  std::vector<std::unique_ptr<Type>> Types;
+  TypeTuple(std::vector<std::unique_ptr<Type>> types, Span s)
+      : Type(s), Types(std::move(types)) {}
+  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  TypeKind GetKind() const override { return TypeKind::Tuple; }
+  std::string GetName() const override {
+    std::string name;
+    for (const auto &type : Types) {
+      name += (name.empty() ? "" : ", ") + type->GetName();
+    }
+    return "(" + name + ")";
+  };
+  bool IsEqual(const Type *other) const override {
+    if (other->GetKind() != TypeKind::Tuple) {
+      return false;
+    }
+
+    const auto &otherTypes = static_cast<const TypeTuple *>(other)->Types;
+    return std::equal(Types.begin(), Types.end(), otherTypes.begin(),
+                      otherTypes.end(),
+                      [](const auto &left, const auto &right) {
+                        return left->IsEqual(right.get());
+                      });
+  }
+
+  std::unique_ptr<Type> Clone() const override {
+    std::vector<std::unique_ptr<Type>> types;
+    for (const auto &type : Types) {
+      types.push_back(type->Clone());
+    }
+    return std::make_unique<TypeTuple>(std::move(types), span);
   };
 };
 

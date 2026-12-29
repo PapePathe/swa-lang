@@ -241,6 +241,16 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class MultiAssignExpr : public Expr {
+public:
+  std::vector<std::unique_ptr<Expr>> Targets;
+  std::unique_ptr<Expr> Value;
+  MultiAssignExpr(std::vector<std::unique_ptr<Expr>> targets,
+                  std::unique_ptr<Expr> value, Span s)
+      : Targets(std::move(targets)), Value(std::move(value)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class ProtoExpr : public Expr {
 public:
   std::string Name;
@@ -303,6 +313,17 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class MultiDeclarationExpr : public Expr {
+public:
+  std::vector<std::unique_ptr<DeclarationExpr>> Variables;
+  std::unique_ptr<Expr> Value;
+  MultiDeclarationExpr(std::vector<std::unique_ptr<DeclarationExpr>> variables,
+                       std::unique_ptr<Expr> value, Span s)
+      : Variables(std::move(variables)), Value(std::move(value)), Expr(s) {}
+
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class StrExpr : public Expr {
 public:
   std::string Name;
@@ -325,6 +346,15 @@ public:
   std::unique_ptr<Expr> Right;
   UnaryNotExpr(std::unique_ptr<Expr> right, Span s)
       : Right(std::move(right)), Expr(s) {}
+
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class TupleExpr : public Expr {
+public:
+  std::vector<std::unique_ptr<Expr>> Values;
+  TupleExpr(std::vector<std::unique_ptr<Expr>> values, Span s)
+      : Values(std::move(values)), Expr(s) {}
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
