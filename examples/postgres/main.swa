@@ -1,16 +1,15 @@
 dialect:english;
 
 start() int {
-  let conn *byte := postgres::connect("");
-  if !postgres::connected(conn) {
-    print_f("cannot connect: %s", postgres::error_message(conn));
-    postgres::close(conn);
+  let conn *byte, err error := postgres::connect("");
+  if err != zero {
+    print_f("cannot connect: %s", string(err));
     return 1;
   }
 
-  let result *byte := postgres::query(conn, "select datname from pg_database order by datname");
-  if result = zero {
-    print_f("query failed: %s", postgres::error_message(conn));
+  let result *byte, err error := postgres::query(conn, "select datname from pg_database order by datname");
+  if err != zero {
+    print_f("query failed: %s", string(err));
     postgres::close(conn);
     return 1;
   }

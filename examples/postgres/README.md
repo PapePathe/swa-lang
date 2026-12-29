@@ -21,12 +21,10 @@ PGHOST=localhost PGUSER=postgres swa run examples/postgres/main.swa
 
 | Function | Does |
 |---|---|
-| `connect(conninfo)` | opens a connection (libpq returns one even on failure) |
-| `connected(conn)` | `true` if the connection succeeded |
-| `error_message(conn)` | the last error, from connecting or from a query |
+| `connect(conninfo)` | opens a connection; returns the connection and an error |
 | `close(conn)` | closes the connection |
-| `query(conn, sql)` | the result, or `zero` if the query failed |
-| `exec(conn, sql)` | runs a statement and frees its result; `true` on success |
+| `query(conn, sql)` | runs a query; returns the result and an error |
+| `exec(conn, sql)` | runs a statement and frees its result; returns an error |
 | `query_params(conn, sql, count, values)` | like `query`, with `$1`, `$2`, … taken from `values` |
 | `exec_params(conn, sql, count, values)` | like `exec`, with parameters |
 | `rows`, `columns`, `column_name(result, column)` | the result's shape |
@@ -34,16 +32,27 @@ PGHOST=localhost PGUSER=postgres swa run examples/postgres/main.swa
 | `is_null(result, row, column)` | `true` for SQL null |
 | `clear(result)` | frees a result |
 
+The error is `zero` when everything went well. Otherwise it carries
+PostgreSQL's message, which ends with a new line:
+
+```swa
+let result *byte, err error := postgres::query(conn, "select nope");
+if err != zero {
+  print(err);
+}
+```
+
 Pass values as parameters rather than putting them in the SQL text, so that
 input can never change the query. Parameters are an array of strings, which
 PostgreSQL converts to the column's type:
 
 ```swa
 let values [2]string := ["ada", "36"];
-postgres::exec_params(conn, "insert into people values ($1, $2)", 2, values);
+let err error := postgres::exec_params(conn,
+    "insert into people values ($1, $2)", 2, values);
 
 let minimum [1]string := ["30"];
-let result *byte := postgres::query_params(conn,
+let result *byte, err error := postgres::query_params(conn,
     "select name from people where age > $1", 1, minimum);
 ```
 
