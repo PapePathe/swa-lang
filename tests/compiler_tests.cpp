@@ -9,9 +9,11 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <lexer/keywords.h>
 #include <stdexcept>
 #include <string>
 #include <sys/wait.h>
+#include <vector>
 
 class SwaRootEnvironment : public ::testing::Environment {
 public:
@@ -69,7 +71,8 @@ protected:
 
 TEST_F(JITOutputTest, ParseMinimalProgram2) {
   std::string output = runAndCapture([&]() {
-    std::string program = "main()int { print(\"1 + 3 = 4\"); return 0; }";
+    std::string program =
+        "dialect:english; main()int { print(\"1 + 3 = 4\"); return 0; }";
     SwaCompiler swa;
     swa.Run(program);
   });
@@ -79,12 +82,306 @@ TEST_F(JITOutputTest, ParseMinimalProgram2) {
 
 TEST_F(JITOutputTest, ParseMinimalProgram) {
   std::string output = runAndCapture([&]() {
-    std::string program = "main()int { print(\"Salam\"); return 0;}";
+    std::string program =
+        "dialect:english; main()int { print(\"Salam\"); return 0;}";
     SwaCompiler swa = SwaCompiler();
     swa.Run(program);
   });
 
   ASSERT_EQ(output, "Salam");
+}
+
+TEST_F(JITOutputTest, English_Program) {
+  std::string program = R"(
+    dialect:english;
+    func sum(n int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < n {
+        i := i + 1;
+        if i = 2 {
+          continue;
+        }
+        if i > 4 {
+          break;
+        }
+        total := total + i;
+      }
+      return total;
+    }
+    start() int {
+      if sum(9) > 100 {
+        print("big");
+      } else {
+        print(sum(9));
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, French_Program) {
+  std::string program = R"(
+    dialecte:french;
+    fonction sum(n entier) entier {
+      variable total entier := 0;
+      variable i entier := 0;
+      tantque i < n {
+        i := i + 1;
+        si i = 2 {
+          continuer;
+        }
+        si i > 4 {
+          arreter;
+        }
+        total := total + i;
+      }
+      retourner total;
+    }
+    demarrer() entier {
+      si sum(9) > 100 {
+        afficher("big");
+      } sinon {
+        afficher(sum(9));
+      }
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Malinke_Program) {
+  std::string program = R"(
+    kan:malinke;
+    baara sum(n jate) jate {
+      atö total jate := 0;
+      atö i jate := 0;
+      tuma i < n {
+        i := i + 1;
+        ni i = 2 {
+          taanye;
+        }
+        ni i > 4 {
+          lo;
+        }
+        total := total + i;
+      }
+      segin total;
+    }
+    daminen() jate {
+      ni sum(9) > 100 {
+        yira("big");
+      } wala {
+        yira(sum(9));
+      }
+      segin 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Soussou_Program) {
+  std::string program = R"(
+    khuien:soussou;
+    wali sum(n konti) konti {
+      kouicé total konti := 0;
+      kouicé i konti := 0;
+      be i < n {
+        i := i + 1;
+        xa i = 2 {
+          siga;
+        }
+        xa i > 4 {
+          ti;
+        }
+        total := total + i;
+      }
+      gbilen total;
+    }
+    sodé() konti {
+      xa sum(9) > 100 {
+        masen("big");
+      } xamuara {
+        masen(sum(9));
+      }
+      gbilen 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Wolof_Program) {
+  std::string program = R"(
+    làkk:wolof;
+    doxalin sum(n lëmm) lëmm {
+      dencukaay total lëmm := 0;
+      dencukaay i lëmm := 0;
+      feek i < n {
+        i := i + 1;
+        sudee i = 2 {
+          wéy;
+        }
+        sudee i > 4 {
+          taxaw;
+        }
+        total := total + i;
+      }
+      delloo total;
+    }
+    tàmbali() lëmm {
+      sudee sum(9) > 100 {
+        wone("big");
+      } sudul {
+        wone(sum(9));
+      }
+      delloo 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Igbo_Program) {
+  std::string program = R"(
+    oluasusu:igbo;
+    oru sum(n onuogugu) onuogugu {
+      ka total onuogugu := 0;
+      ka i onuogugu := 0;
+      dika i < n {
+        i := i + 1;
+        oburu i = 2 {
+          gaba;
+        }
+        oburu i > 4 {
+          kwụsị;
+        }
+        total := total + i;
+      }
+      weghachi total;
+    }
+    mbido() onuogugu {
+      oburu sum(9) > 100 {
+        deputa("big");
+      } maobu {
+        deputa(sum(9));
+      }
+      weghachi 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Swahili_Program) {
+  std::string program = R"(
+    lahaja:swahili;
+    kazi sum(n namba) namba {
+      acha total namba := 0;
+      acha i namba := 0;
+      wakati i < n {
+        i := i + 1;
+        kama i = 2 {
+          endelea;
+        }
+        kama i > 4 {
+          sitisha;
+        }
+        total := total + i;
+      }
+      rudisha total;
+    }
+    anza() namba {
+      kama sum(9) > 100 {
+        chapisha("big");
+      } sivyo {
+        chapisha(sum(9));
+      }
+      rudisha 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Yoruba_Program) {
+  std::string program = R"(
+    èdè:yoruba;
+    iṣẹ́ sum(n nọ́mbà) nọ́mbà {
+      jẹ́ total nọ́mbà := 0;
+      jẹ́ i nọ́mbà := 0;
+      nígbàtí i < n {
+        i := i + 1;
+        bí i = 2 {
+          tẹ̀síwájú;
+        }
+        bí i > 4 {
+          dúró;
+        }
+        total := total + i;
+      }
+      padà total;
+    }
+    bẹ̀rẹ̀() nọ́mbà {
+      bí sum(9) > 100 {
+        tẹ̀jáde("big");
+      } míràn {
+        tẹ̀jáde(sum(9));
+      }
+      padà 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Error_Missing_Dialect_Line) {
+  for (const std::string program :
+       {"", "start() int { return 0; }", "dialect:english",
+        "dialect english; start() int { return 0; }",
+        "dialect:english\nstart() int { return 0; }"}) {
+    SCOPED_TRACE(program);
+    std::string output = runAndCapture([&]() {
+      SwaCompiler swa;
+      EXPECT_EQ(swa.Run(program), 1);
+    });
+
+    EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+              std::string::npos)
+        << output;
+    EXPECT_NE(output.find("start the file with a line such as "
+                          "dialect:english;"),
+              std::string::npos)
+        << output;
+  }
+}
+
+TEST_F(JITOutputTest, Error_Unknown_Dialect) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("dialect:klingon; start() int { return 0; }"), 1);
+  });
+
+  EXPECT_NE(output.find("unknown dialect 'klingon'\n  --> swa_source:1:9\n"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Dialect_Keyword_Of_Another_Dialect) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("dialect:wolof; tàmbali() lëmm { delloo 0; }"), 1);
+  });
+
+  EXPECT_NE(output.find("wrong keyword for the wolof dialect\n"
+                        "  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("write làkk:wolof;"), std::string::npos) << output;
 }
 
 TEST_F(JITOutputTest, Print) {
@@ -1532,10 +1829,11 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature5) {
 }
 
 TEST_F(JITOutputTest, Error_AddIntString) {
-  std::string input = "let a int := 10 + \"10\";";
+  std::string input = "dialect:english;\n"
+                      "let a int := 10 + \"10\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  --> "
-      "swa_source:1:14\n   |\n 1 | let a int := 10 + \"10\";\n   |             "
+      "swa_source:2:14\n   |\n 2 | let a int := 10 + \"10\";\n   |             "
       " \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int "
@@ -1544,17 +1842,18 @@ TEST_F(JITOutputTest, Error_AddIntString) {
 }
 
 TEST_F(JITOutputTest, Error_NestedMathMismatch) {
-  std::string input = "let x int := (10 + (20 + (30 + \"40\")));";
+  std::string input = "dialect:english;\n"
+                      "let x int := (10 + (20 + (30 + \"40\")));";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  --> "
-      "swa_source:1:26\n   |\n 1 | let x int := (10 + (20 + (30 + \"40\")));\n "
+      "swa_source:2:26\n   |\n 2 | let x int := (10 + (20 + (30 + \"40\")));\n "
       "  |                          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
       "variable of type Int with a value of type "
       "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition "
-      "\n  --> swa_source:1:20\n   |\n 1 | let x int := (10 + (20 + (30 + "
+      "\n  --> swa_source:2:20\n   |\n 2 | let x int := (10 + (20 + (30 + "
       "\"40\")));\n   |                    "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1563,7 +1862,7 @@ TEST_F(JITOutputTest, Error_NestedMathMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
       "variable of type Int with a value of type Dirty(TypeChecking "
       "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition "
-      "\n  --> swa_source:1:14\n   |\n 1 | let x int := (10 + (20 + (30 + "
+      "\n  --> swa_source:2:14\n   |\n 2 | let x int := (10 + (20 + (30 + "
       "\"40\")));\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1577,10 +1876,11 @@ TEST_F(JITOutputTest, Error_NestedMathMismatch) {
 }
 
 TEST_F(JITOutputTest, Error_AddBooleans) {
-  std::string input = "let a bool := true + false;";
+  std::string input = "dialect:english;\n"
+                      "let a bool := true + false;";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type Error\n  --> swa_source:1:15\n  "
-      " |\n 1 | let a bool := true + false;\n   |               "
+      "\x1B[1;31mtype check error\x1B[0m: Type Error\n  --> swa_source:2:15\n  "
+      " |\n 2 | let a bool := true + false;\n   |               "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1591,10 +1891,11 @@ TEST_F(JITOutputTest, Error_AddBooleans) {
 }
 
 TEST_F(JITOutputTest, Error_AssignStringToInt) {
-  std::string input = "let a int := \"hello world\";";
+  std::string input = "dialect:english;\n"
+                      "let a int := \"hello world\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
-      "swa_source:1:14\n   |\n 1 | let a int := \"hello world\";\n   |         "
+      "swa_source:2:14\n   |\n 2 | let a int := \"hello world\";\n   |         "
       "     "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1604,10 +1905,11 @@ TEST_F(JITOutputTest, Error_AssignStringToInt) {
 }
 
 TEST_F(JITOutputTest, Error_AddStringsNotSupported) {
-  std::string input = "let a string := \"hello\" + \"world\";";
+  std::string input = "dialect:english;\n"
+                      "let a string := \"hello\" + \"world\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n  --> "
-      "swa_source:1:17\n   |\n 1 | let a string := \"hello\" + \"world\";\n   "
+      "swa_source:2:17\n   |\n 2 | let a string := \"hello\" + \"world\";\n   "
       "|                 "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1621,10 +1923,11 @@ TEST_F(JITOutputTest, Error_AddStringsNotSupported) {
 }
 
 TEST_F(JITOutputTest, Error_VariableTypeMismatch) {
-  std::string input = "let x int := 10; let y string := x + 5;";
+  std::string input = "dialect:english;\n"
+                      "let x int := 10; let y string := x + 5;";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
-      "swa_source:1:34\n   |\n 1 | let x int := 10; let y string := x + 5;\n   "
+      "swa_source:2:34\n   |\n 2 | let x int := 10; let y string := x + 5;\n   "
       "|                                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
@@ -1632,11 +1935,12 @@ TEST_F(JITOutputTest, Error_VariableTypeMismatch) {
 }
 
 TEST_F(JITOutputTest, Error_IntMultiplyString) {
-  std::string input = "let x int := 10 * \"5\";";
+  std::string input = "dialect:english;\n"
+                      "let x int := 10 * \"5\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
       "--> "
-      "swa_source:1:14\n   |\n 1 | let x int := 10 * \"5\";\n   |              "
+      "swa_source:2:14\n   |\n 2 | let x int := 10 * \"5\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '*' variable of type Int with a value of "
@@ -1645,10 +1949,11 @@ TEST_F(JITOutputTest, Error_IntMultiplyString) {
 }
 
 TEST_F(JITOutputTest, Error_BoolDivideInt) {
-  std::string input = "let x int := true / 2;";
+  std::string input = "dialect:english;\n"
+                      "let x int := true / 2;";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
-      "swa_source:1:14\n   |\n 1 | let x int := true / 2;\n   |              "
+      "swa_source:2:14\n   |\n 2 | let x int := true / 2;\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '/' variable of type Bool with a value of "
@@ -1657,10 +1962,11 @@ TEST_F(JITOutputTest, Error_BoolDivideInt) {
 }
 
 TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
-  std::string input = "let x int := (5 * (10 - 2)) + (\"invalid\" / 2);";
+  std::string input = "dialect:english;\n"
+                      "let x int := (5 * (10 - 2)) + (\"invalid\" / 2);";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in division \n  --> "
-      "swa_source:1:31\n   |\n 1 | let x int := (5 * (10 - 2)) + (\"invalid\" "
+      "swa_source:2:31\n   |\n 2 | let x int := (5 * (10 - 2)) + (\"invalid\" "
       "/ 2);\n   |                               "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1668,7 +1974,7 @@ TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '/' "
       "variable of type String with a value of type "
       "Int\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  "
-      "--> swa_source:1:14\n   |\n 1 | let x int := (5 * (10 - 2)) + "
+      "--> swa_source:2:14\n   |\n 2 | let x int := (5 * (10 - 2)) + "
       "(\"invalid\" / 2);\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1684,10 +1990,11 @@ TEST_F(JITOutputTest, Error_ComplexNestedArithmeticMismatch) {
 }
 
 TEST_F(JITOutputTest, Error_AssignBoolToString) {
-  std::string input = "let x string := true;";
+  std::string input = "dialect:english;\n"
+                      "let x string := true;";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
-      "swa_source:1:17\n   |\n 1 | let x string := true;\n   |                 "
+      "swa_source:2:17\n   |\n 2 | let x string := true;\n   |                 "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Expected String but got Bool\n\n";
   assertSwaOutput(input, expected_diagnostic);
@@ -1698,17 +2005,18 @@ TEST_F(JITOutputTest, Error_AssignBoolToString) {
 TEST_F(JITOutputTest, Error_OperatorPrecedenceMismatch) {
   // Programmer expects 10 + 20 then * "3", compiler should catch String type in
   // multiplication
-  std::string input = "let x int := 10 + 20 * \"3\";";
+  std::string input = "dialect:english;\n"
+                      "let x int := 10 + 20 * \"3\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
       "--> "
-      "swa_source:1:19\n   |\n 1 | let x int := 10 + 20 * \"3\";\n   |         "
+      "swa_source:2:19\n   |\n 2 | let x int := 10 + 20 * \"3\";\n   |         "
       "          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '*' variable of type Int with a value of "
       "type String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
-      "addition \n  --> swa_source:1:14\n   |\n 1 | let x int := 10 + 20 * "
+      "addition \n  --> swa_source:2:14\n   |\n 2 | let x int := 10 + 20 * "
       "\"3\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1723,10 +2031,11 @@ TEST_F(JITOutputTest, Error_OperatorPrecedenceMismatch) {
 // nested scope
 TEST_F(JITOutputTest, Error_VariableTypeDrift) {
   std::string input =
+      "dialect:english;\n"
       "let x int := 10; { let x string := \"hello\"; let y int := x + 5; }";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  --> "
-      "swa_source:1:58\n   |\n 1 | let x int := 10; { let x string := "
+      "swa_source:2:58\n   |\n 2 | let x int := 10; { let x string := "
       "\"hello\"; let y int := x + 5; }\n   |                                  "
       "                        "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1739,11 +2048,12 @@ TEST_F(JITOutputTest, Error_VariableTypeDrift) {
 // Errors often occur at the "leaf" of a complex tree; this ensures the error
 // bubbles up
 TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
-  std::string input = "let a int := 1; let b int := 2; let c int := (a + (b * "
+  std::string input = "dialect:english;\n"
+                      "let a int := 1; let b int := 2; let c int := (a + (b * "
                       "(10 / (a + \"str\"))));";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  --> "
-      "swa_source:1:62\n   |\n 1 | let a int := 1; let b int := 2; let c int "
+      "swa_source:2:62\n   |\n 2 | let a int := 1; let b int := 2; let c int "
       ":= (a + (b * (10 / (a + \"str\"))));\n   |                              "
       "                                "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1751,7 +2061,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' "
       "variable of type Int with a value of type "
       "String\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
-      "division \n  --> swa_source:1:56\n   |\n 1 | let a int := 1; let b int "
+      "division \n  --> swa_source:2:56\n   |\n 2 | let a int := 1; let b int "
       ":= 2; let c int "
       ":= (a + (b * (10 / (a + \"str\"))));\n   |                              "
       "                          "
@@ -1763,7 +2073,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "variable of type Int with a value of type Dirty(TypeChecking "
       "failed)\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
       "multiplication "
-      "\n  --> swa_source:1:51\n   |\n 1 | let a int := 1; let b int := 2; let "
+      "\n  --> swa_source:2:51\n   |\n 2 | let a int := 1; let b int := 2; let "
       "c int := (a + (b * (10 / (a + \"str\"))));\n   |                        "
       "                           "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1774,7 +2084,7 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '*' variable of type Int with a value of "
       "type Dirty(TypeChecking failed)\n\n\x1B[1;31mtype check error\x1B[0m: "
-      "Type mismatch in addition \n  --> swa_source:1:46\n   |\n 1 | let a int "
+      "Type mismatch in addition \n  --> swa_source:2:46\n   |\n 2 | let a int "
       ":= 1; let b int := 2; let c int := (a + (b * (10 / (a + \"str\"))));\n  "
       " |                                              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1795,18 +2105,19 @@ TEST_F(JITOutputTest, Error_DeepExpressionTypeCollision) {
 // boolean logic
 TEST_F(JITOutputTest, Error_BooleanNumericMixedOp) {
   std::string input =
+      "dialect:english;\n"
       "let a int := 5; let b bool := true; let res int := a + (b * 10);";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
       "--> "
-      "swa_source:1:56\n   |\n 1 | let a int := 5; let b bool := true; let res "
+      "swa_source:2:56\n   |\n 2 | let a int := 5; let b bool := true; let res "
       "int := a + (b * 10);\n   |                                              "
       "          "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '*' variable of type Bool with a value of "
       "type Int\n\n\x1B[1;31mtype check error\x1B[0m: Type mismatch in "
-      "addition \n  --> swa_source:1:52\n   |\n 1 | let a int := 5; let b bool "
+      "addition \n  --> swa_source:2:52\n   |\n 2 | let a int := 5; let b bool "
       ":= true; let res int := a + (b * 10);\n   |                             "
       "                       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1821,10 +2132,11 @@ TEST_F(JITOutputTest, Error_BooleanNumericMixedOp) {
 // Modern compilers are strict; this tests the rejection of "loose" coding
 // styles
 TEST_F(JITOutputTest, Error_StringAdditionAttempt) {
-  std::string input = "let a string := \"val\" + 5;";
+  std::string input = "dialect:english;\n"
+                      "let a string := \"val\" + 5;";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n  --> "
-      "swa_source:1:17\n   |\n 1 | let a string := \"val\" + 5;\n   |          "
+      "swa_source:2:17\n   |\n 2 | let a string := \"val\" + 5;\n   |          "
       "       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1834,11 +2146,12 @@ TEST_F(JITOutputTest, Error_StringAdditionAttempt) {
 }
 
 TEST_F(JITOutputTest, Error_MultiplyStringWithInt) {
-  std::string input = "let x string := \"hello\"; let y int := x * 5;";
+  std::string input = "dialect:english;\n"
+                      "let x string := \"hello\"; let y int := x * 5;";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n  "
       "--> "
-      "swa_source:1:39\n   |\n 1 | let x string := \"hello\"; let y int := x * "
+      "swa_source:2:39\n   |\n 2 | let x string := \"hello\"; let y int := x * "
       "5;\n   |                                       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type "
@@ -1847,10 +2160,11 @@ TEST_F(JITOutputTest, Error_MultiplyStringWithInt) {
 }
 
 TEST_F(JITOutputTest, Error_DivideBoolWithBool) {
-  std::string input = "let x bool := true / false;";
+  std::string input = "dialect:english;\n"
+                      "let x bool := true / false;";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Type Error\n  --> swa_source:1:15\n  "
-      " |\n 1 | let x bool := true / false;\n   |               "
+      "\x1B[1;31mtype check error\x1B[0m: Type Error\n  --> swa_source:2:15\n  "
+      " |\n 2 | let x bool := true / false;\n   |               "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1861,10 +2175,11 @@ TEST_F(JITOutputTest, Error_DivideBoolWithBool) {
 }
 
 TEST_F(JITOutputTest, Error_SubtractIntAndString) {
-  std::string input = "let x int := 10 - \"5\";";
+  std::string input = "dialect:english;\n"
+                      "let x int := 10 - \"5\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in subtraction \n  --> "
-      "swa_source:1:14\n   |\n 1 | let x int := 10 - \"5\";\n   |              "
+      "swa_source:2:14\n   |\n 2 | let x int := 10 - \"5\";\n   |              "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m Cannot '-' variable of type Int with a value of "
@@ -1873,10 +2188,11 @@ TEST_F(JITOutputTest, Error_SubtractIntAndString) {
 }
 
 TEST_F(JITOutputTest, Error_DeclarationMismatch) {
-  std::string input = "let x int := \"not an int\";";
+  std::string input = "dialect:english;\n"
+                      "let x int := \"not an int\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n  --> "
-      "swa_source:1:14\n   |\n 1 | let x int := \"not an int\";\n   |          "
+      "swa_source:2:14\n   |\n 2 | let x int := \"not an int\";\n   |          "
       "    "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
       "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -1887,10 +2203,11 @@ TEST_F(JITOutputTest, Error_DeclarationMismatch) {
 
 TEST_F(JITOutputTest, Error_ComplexArithmeticMixingTypes) {
   std::string input =
+      "dialect:english;\n"
       "let x int := 10; let y int := 20; let z int := (x + y) - \"string\";";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Type mismatch in subtraction \n  --> "
-      "swa_source:1:48\n   |\n 1 | let x int := 10; let y int := 20; let z int "
+      "swa_source:2:48\n   |\n 2 | let x int := 10; let y int := 20; let z int "
       ":= (x + y) - \"string\";\n   |                                          "
       "      "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
@@ -4152,6 +4469,44 @@ TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
   EXPECT_NE(out.find("  --> " + modulePath + ":4:20\n"), std::string::npos)
       << out;
   EXPECT_NE(out.find(" 4 |       let x int := \"no\";\n"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Modules_In_Different_Dialects) {
+  writeSource("geometry.swa", R"(
+    dialect:english;
+    func area(w int, h int) int {
+      return w * h;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      wone(geometry::area(3, 4), math::sqrt(4.0));
+      delloo 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "12 2.000000");
+}
+
+TEST_F(CliTest, Unknown_Dialect_In_Module_Shows_Module_Path) {
+  writeSource("broken.swa", "dialect:klingon;");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return broken::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  auto modulePath = (dir / "examples" / "broken.swa").string();
+  EXPECT_NE(
+      out.find("unknown dialect 'klingon'\n  --> " + modulePath + ":1:9\n"),
+      std::string::npos)
       << out;
 }
 
