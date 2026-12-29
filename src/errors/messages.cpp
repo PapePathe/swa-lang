@@ -166,7 +166,7 @@ static const Messages ENGLISH = {
           "{actual}",
           ""}},
         {ErrorId::SizeOfNonArray,
-         {"Incompatible argument type", "{size} works on arrays but got {type}",
+         {"Incompatible argument type", "{size} works on arrays and strings but got {type}",
           ""}},
         {ErrorId::ErrorMessageNotAString,
          {"Incompatible argument type",
@@ -281,6 +281,9 @@ static const Messages ENGLISH = {
         {ErrorId::UnknownField, {"Unknown field", "{name} does not have a field named {field}", ""}},
         {ErrorId::FieldOfNonStruct, {"Cannot read a field of this value", "only a struct has fields but got {type}", ""}},
         {ErrorId::NotAddressable, {"Cannot take the address of this expression", "only variables, their fields and their elements have an address", ""}},
+        {ErrorId::CharacterNotOneByte, {"A character must take one byte", "this one takes {size} bytes", "put longer text between double quotes"}},
+        {ErrorId::UnsupportedConversion, {"Unsupported conversion", "{target} cannot convert {type}", "{int} converts a Byte and {byte} converts an Int"}},
+        {ErrorId::StringIsFixed, {"Cannot change a letter of a string", "the letters of a string are fixed", "use an array of bytes for text that changes"}},
     }};
 
 static const Messages FRENCH = {
@@ -449,7 +452,7 @@ static const Messages FRENCH = {
           ""}},
         {ErrorId::SizeOfNonArray,
          {"type d'argument incompatible",
-          "{size} s'utilise avec un tableau, mais on trouve {type}", ""}},
+          "{size} s'utilise avec un tableau ou une chaine, mais on trouve {type}", ""}},
         {ErrorId::ErrorMessageNotAString,
          {"type d'argument incompatible",
           "le message d'une erreur doit être une chaine, mais on trouve {type}",
@@ -568,6 +571,9 @@ static const Messages FRENCH = {
         {ErrorId::UnknownField, {"champ inconnu", "{name} n'a pas de champ nommé {field}", ""}},
         {ErrorId::FieldOfNonStruct, {"cette valeur n'a pas de champs", "seule une structure a des champs, mais on trouve {type}", ""}},
         {ErrorId::NotAddressable, {"impossible de prendre l'adresse de cette expression", "seuls une variable, ses champs et ses éléments ont une adresse", ""}},
+        {ErrorId::CharacterNotOneByte, {"un caractère doit tenir sur un octet", "celui-ci prend {size} octets", "mettez un texte plus long entre guillemets doubles"}},
+        {ErrorId::UnsupportedConversion, {"conversion impossible", "{target} ne peut pas convertir {type}", "{int} convertit un octet et {byte} convertit un entier"}},
+        {ErrorId::StringIsFixed, {"impossible de changer une lettre d'une chaine", "les lettres d'une chaine sont fixes", "utilisez un tableau d'octets pour un texte qui change"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {

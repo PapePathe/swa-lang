@@ -80,6 +80,8 @@ private:
   void emitStructLiteralInto(StructLiteralExpr *literal, llvm::Value *storage,
                              llvm::Type *type);
   llvm::Value *errorText(llvm::Value *error);
+  llvm::Value *textOrEmpty(llvm::Value *text);
+  llvm::Value *compareTexts(llvm::Value *left, llvm::Value *right);
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
@@ -158,6 +160,8 @@ public:
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(SizeExpr *expr);
+  void Visit(ByteExpr *expr);
+  void Visit(ConversionExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
   void Visit(TupleExpr *expr);

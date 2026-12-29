@@ -47,6 +47,8 @@ public:
   void Visit(ContinueExpr *expr) {}
   void Visit(ZeroExpr *expr) {}
   void Visit(SizeExpr *expr) {}
+  void Visit(ByteExpr *expr) {}
+  void Visit(ConversionExpr *expr) {}
   void Visit(ErrorExpr *expr) {}
   void Visit(ToStringExpr *expr) {}
   void Visit(TupleExpr *expr) {}

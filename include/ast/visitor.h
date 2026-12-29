@@ -9,6 +9,8 @@ class BreakExpr;
 class ContinueExpr;
 class ZeroExpr;
 class SizeExpr;
+class ByteExpr;
+class ConversionExpr;
 class ErrorExpr;
 class ToStringExpr;
 class TupleExpr;
@@ -97,6 +99,8 @@ public:
   virtual void Visit(ContinueExpr *expr) = 0;
   virtual void Visit(ZeroExpr *expr) = 0;
   virtual void Visit(SizeExpr *expr) = 0;
+  virtual void Visit(ByteExpr *expr) = 0;
+  virtual void Visit(ConversionExpr *expr) = 0;
   virtual void Visit(ErrorExpr *expr) = 0;
   virtual void Visit(ToStringExpr *expr) = 0;
   virtual void Visit(TupleExpr *expr) = 0;

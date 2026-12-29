@@ -2,6 +2,7 @@
 
 #include <errors/error.h>
 
+#include <cstddef>
 #include <string>
 
 class UnexpectedEndOfFile : public SwaError {
@@ -104,4 +105,9 @@ class SingleReturnType : public SwaError {
 public:
   explicit SingleReturnType(Span span)
       : SwaError(ErrorId::SingleReturnType, span) {}
+};
+
+class CharacterNotOneByte : public SwaError {
+public:
+  CharacterNotOneByte(Span span, size_t size) : SwaError(ErrorId::CharacterNotOneByte, span, {{"size", std::to_string(size)}}) {}
 };

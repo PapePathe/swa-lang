@@ -23,6 +23,45 @@ char Lexer::get() {
   return c;
 }
 
+char Lexer::readEscape() {
+  get();
+  const char escaped = get();
+  switch (escaped) {
+  case 'n':
+    return '\n';
+  case 't':
+    return '\t';
+  case 'r':
+    return '\r';
+  default:
+    return escaped;
+  }
+}
+
+Token Lexer::readCharacter() {
+  const size_t start = pos;
+  get();
+  std::string text;
+  while (pos < src.length() && peek() != '\'' && peek() != '\n') {
+    if (peek() != '\\') {
+      text += get();
+    } else if (pos + 1 < src.length() && src[pos + 1] == '0') {
+      get();
+      get();
+      text += '\0';
+    } else {
+      text += readEscape();
+    }
+  }
+
+  if (peek() != '\'') {
+    return Token(TokenType::UNKNOWN, src.substr(start, pos - start), {start},
+                 {pos});
+  }
+  get();
+  return Token(TokenType::CHARACTER, text, {start}, {pos});
+}
+
 std::vector<Token> Lexer::tokenize() {
   std::vector<Token> tokens;
 
@@ -44,25 +83,7 @@ std::vector<Token> Lexer::tokenize() {
 
       while (peek() != '"' && pos < src.length()) {
         if (peek() == '\\') {
-          get(); // Consume backslash
-          char escaped = get();
-          switch (escaped) {
-          case 'n':
-            literal += '\n';
-            break;
-          case 't':
-            literal += '\t';
-            break;
-          case '\"':
-            literal += '\"';
-            break;
-          case '\\':
-            literal += '\\';
-            break;
-          default:
-            literal += escaped;
-            break;
-          }
+          literal += readEscape();
         } else {
           literal += get();
         }
@@ -77,6 +98,11 @@ std::vector<Token> Lexer::tokenize() {
             Token(TokenType::STRING_LITERAL, literal, {startPosition}, {pos});
         tokens.push_back(tok);
       }
+      continue;
+    }
+
+    if (c == '\'') {
+      tokens.push_back(readCharacter());
       continue;
     }
 

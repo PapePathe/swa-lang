@@ -2154,6 +2154,436 @@ TEST_F(JITOutputTest, Error_Array_Maths_On_Slice) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, String_Letters) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "banana";
+      let count int := 0;
+      let i int := 0;
+      while i < size(word) {
+        if word[i] = 'a' {
+          count := count + 1;
+        }
+        i := i + 1;
+      }
+      print(count);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, String_In_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Person { name string, grade byte }
+    start() int {
+      let people [2]Person := [Person{name: "Awa", grade: 'A'}, Person{grade: 'B'}];
+      let p *Person := &people[0];
+      if p.name = "Awa" {
+        print_f("%c %d %c ", p.name[1], size(p.name), p.grade);
+      }
+      if people[1].name = "" {
+        print(size(people[1].name), int(people[1].grade));
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "w 3 A 0 66");
+}
+
+TEST_F(JITOutputTest, String_Size) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "banana";
+      let words [2]string := ["one", "three"];
+      print(size(word), size(""), size("é"), size(words[1]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6 0 2 5");
+}
+
+TEST_F(JITOutputTest, String_Equality) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "banana";
+      print(word = "banana", word != "banana", word = "Banana", "a" != "b");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true false false true");
+}
+
+TEST_F(JITOutputTest, String_Without_A_Value_Is_Empty) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string;
+      print(size(word), word = "", word[0] = '\0');
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 true true");
+}
+
+TEST_F(JITOutputTest, String_Letters_Are_Copied_To_Bytes) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "cat";
+      let bytes [4]byte;
+      bytes[0] := 'b';
+      bytes[1] := word[1];
+      bytes[2] := word[2];
+      print_f("%s %c %d", bytes, word[0], word[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "bat c 99");
+}
+
+TEST_F(JITOutputTest, Character_Escapes) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(int('\n'), int('\t'), int('\r'), int('\0'), int('\''), int('\\'), int('"'));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "10 9 13 0 39 92 34");
+}
+
+TEST_F(JITOutputTest, Character_Global) {
+  std::string program = R"(
+    dialect:english;
+    let letter byte := 'z';
+    let vowels [2]byte := ['a', 'e'];
+    start() int {
+      print(int(letter), int(vowels[1]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "122 101");
+}
+
+TEST_F(JITOutputTest, Convert_Between_Byte_And_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let digit byte := '7';
+      let next byte := byte(int(digit) + 1);
+      print(int(digit) - int('0'), next = '8', int(byte(300)));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 true 44");
+}
+
+TEST_F(JITOutputTest, Bytes_Are_Never_Negative) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let accent byte := "é"[0];
+      let halves [2]byte := [byte(200), byte(100)] / byte(2);
+      print(int(accent), accent > 'z', int(byte(200) / byte(2)), int(halves[0]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "195 true 100 100");
+}
+
+TEST_F(JITOutputTest, String_Carriage_Return) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(int("a\rb"[1]), size("a\rb"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "13 3");
+}
+
+TEST_F(JITOutputTest, String_Letters_In_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable mot chaine := "bon";
+      afficher(taille(mot), entier(mot[0]), mot[1] = 'o');
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 98 true");
+}
+
+TEST_F(JITOutputTest, Error_Character_Too_Long) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letter byte := 'ab';
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: A character must take one byte\n"
+      "  --> swa_source:4:26\n"
+      "   |\n"
+      " 4 |       let letter byte := 'ab';\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this one takes 2 bytes\n"
+      "   | \x1B[1;36mhelp\x1B[0m: put longer text between double quotes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Character_With_Accent) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letter byte := 'é';
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: A character must take one byte\n"
+      "  --> swa_source:4:26\n"
+      "   |\n"
+      " 4 |       let letter byte := 'é';\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this one takes 2 bytes\n"
+      "   | \x1B[1;36mhelp\x1B[0m: put longer text between double quotes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Character_Empty) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letter byte := '';
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: A character must take one byte\n"
+      "  --> swa_source:4:26\n"
+      "   |\n"
+      " 4 |       let letter byte := '';\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this one takes 0 bytes\n"
+      "   | \x1B[1;36mhelp\x1B[0m: put longer text between double quotes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Character_Not_Closed) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letter byte := 'a;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Expected expression but got 'a;\n"
+      "  --> swa_source:4:26\n"
+      "   |\n"
+      " 4 |       let letter byte := 'a;\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Assign_String_Letter) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "abc";
+      word[0] := 'x';
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot change a letter of a string\n"
+      "  --> swa_source:5:11\n"
+      "   |\n"
+      " 5 |       word[0] := 'x';\n"
+      "   |           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the letters of a string are fixed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use an array of bytes for text that changes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Address_Of_String_Letter) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word string := "abc";
+      let p *byte := &word[0];
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot change a letter of a string\n"
+      "  --> swa_source:5:27\n"
+      "   |\n"
+      " 5 |       let p *byte := &word[0];\n"
+      "   |                           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the letters of a string are fixed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use an array of bytes for text that changes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Assign_String_Letter_In_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Person { name string }
+    start() int {
+      let p Person := Person{name: "Awa"};
+      p.name[0] := 'E';
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot change a letter of a string\n"
+      "  --> swa_source:6:13\n"
+      "   |\n"
+      " 6 |       p.name[0] := 'E';\n"
+      "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the letters of a string are fixed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use an array of bytes for text that changes\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Convert_Float_To_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(int(1.5));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported conversion\n"
+      "  --> swa_source:4:17\n"
+      "   |\n"
+      " 4 |       print(int(1.5));\n"
+      "   |                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m int cannot convert Float\n"
+      "   | \x1B[1;36mhelp\x1B[0m: int converts a Byte and byte converts an Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Convert_Byte_To_Byte) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(byte('a'));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported conversion\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |       print(byte('a'));\n"
+      "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m byte cannot convert Byte\n"
+      "   | \x1B[1;36mhelp\x1B[0m: int converts a Byte and byte converts an Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Compare_Letter_With_String) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("a"[0] = "a");
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in comparison\n"
+      "  --> swa_source:4:16\n"
+      "   |\n"
+      " 4 |       print(\"a\"[0] = \"a\");\n"
+      "   |                \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot compare Byte with String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_String_Negative_Index) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("abc"[-1]);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n"
+      "  --> swa_source:4:19\n"
+      "   |\n"
+      " 4 |       print(\"abc\"[-1]);\n"
+      "   |                   \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Convert_Float) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(entier(1.5));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: conversion impossible\n"
+      "  --> swa_source:4:23\n"
+      "   |\n"
+      " 4 |       afficher(entier(1.5));\n"
+      "   |                       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m entier ne peut pas convertir decimal\n"
+      "   | \x1B[1;36maide\x1B[0m: entier convertit un octet et octet convertit un entier\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Error_Size_Of_Number) {
   std::string program = R"(
     dialect:english;
@@ -2169,7 +2599,7 @@ TEST_F(JITOutputTest, Error_Size_Of_Number) {
       " 4 |       return size(3);\n"
       "   |                   "
       "\x1B[1;31m^\x1B[0m"
-      " size works on arrays but got Int\n"
+      " size works on arrays and strings but got Int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

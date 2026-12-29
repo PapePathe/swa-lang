@@ -228,13 +228,37 @@ void TypeCheckVisitor::Visit(SizeExpr *expr) {
   expr->Value->Accept(*this);
   const Type *type = expr->Value->datatype.get();
   if (type->GetKind() == TypeKind::Array ||
-      type->GetKind() == TypeKind::Slice) {
+      type->GetKind() == TypeKind::Slice ||
+      type->GetKind() == TypeKind::String) {
     expr->datatype = std::make_unique<TypeInt>(expr->span);
     return;
   }
 
   if (type->GetKind() != TypeKind::DirtyType) {
     errors.push_back(SizeOfNonArray(expr->Value->span, type));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+}
+
+void TypeCheckVisitor::Visit(ByteExpr *expr) {
+  expr->datatype = std::make_unique<TypeByte>(expr->span);
+}
+
+void TypeCheckVisitor::Visit(ConversionExpr *expr) {
+  expr->Value->Accept(*this);
+  const Type *type = expr->Value->datatype.get();
+  if (expr->Target == TokenType::INT && type->GetKind() == TypeKind::Byte) {
+    expr->datatype = std::make_unique<TypeInt>(expr->span);
+    return;
+  }
+  if (expr->Target == TokenType::BYTE && type->GetKind() == TypeKind::Int) {
+    expr->datatype = std::make_unique<TypeByte>(expr->span);
+    return;
+  }
+
+  if (type->GetKind() != TypeKind::DirtyType) {
+    errors.push_back(
+        UnsupportedConversion(expr->Value->span, expr->Target, type));
   }
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
@@ -287,9 +311,20 @@ static const Expr *storageRoot(const Expr *target) {
   }
 }
 
+static bool isStringLetter(const Expr *target) {
+  auto *access = dynamic_cast<const Array_Access_Expr *>(target);
+  return access && access->Array->datatype->GetKind() == TypeKind::String;
+}
+
 void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
   expr->Target->Accept(*this);
   if (expr->Target->datatype->GetKind() == TypeKind::DirtyType) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  if (isStringLetter(expr->Target.get())) {
+    errors.push_back(StringIsFixed(expr->Target->span));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -345,6 +380,11 @@ void TypeCheckVisitor::Visit(ContinueExpr *expr) {
 }
 
 bool TypeCheckVisitor::checkAssignable(const Expr *target) {
+  if (isStringLetter(target)) {
+    errors.push_back(StringIsFixed(target->span));
+    return false;
+  }
+
   const Expr *root = storageRoot(target);
   if (!root) {
     return true;
@@ -1008,6 +1048,7 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
   }
 
   if (dynamic_cast<const NumberExpr *>(expr) ||
+      dynamic_cast<const ByteExpr *>(expr) ||
       dynamic_cast<const ZeroExpr *>(expr) ||
       dynamic_cast<const FloatExpr *>(expr) ||
       dynamic_cast<const StrExpr *>(expr) ||
@@ -1048,10 +1089,10 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
   return false;
 }
 void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
-  ValidateComparison(expr->Left, expr->Right, expr->span, "=", true);
+  ValidateComparison(expr->Left, expr->Right, expr->span, "=");
 }
 void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
-  ValidateComparison(expr->Left, expr->Right, expr->span, "!=", true);
+  ValidateComparison(expr->Left, expr->Right, expr->span, "!=");
 }
 void TypeCheckVisitor::ValidateBoolAssertion(Expr *assertion,
                                              TokenType assertName) {
@@ -1158,6 +1199,7 @@ static bool supportsComparison(TypeKind kind, const std::string &opName) {
     return true;
   case TypeKind::Bool:
   case TypeKind::Pointer:
+  case TypeKind::String:
     return opName == "=" || opName == "!=";
   default:
     return false;
@@ -1167,8 +1209,7 @@ static bool supportsComparison(TypeKind kind, const std::string &opName) {
 bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
                                           std::unique_ptr<Expr> &right,
                                           const Span &span,
-                                          const std::string &opName,
-                                          bool allowStrings) {
+                                          const std::string &opName) {
   left->Accept(*this);
   right->Accept(*this);
 
@@ -1195,9 +1236,7 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
     return false;
   }
 
-  const bool isString = left->datatype->GetKind() == TypeKind::String;
-  if (!(allowStrings && isString) &&
-      !supportsComparison(left->datatype->GetKind(), opName)) {
+  if (!supportsComparison(left->datatype->GetKind(), opName)) {
     errors.push_back(UnsupportedComparison(span, opName, left->datatype.get()));
     return false;
   }
@@ -1238,7 +1277,8 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
   log("Visit Array_Access_Expr datatype " + expr->Array->datatype->GetName());
 
   if (expr->Array->datatype->GetKind() != TypeKind::Array &&
-      expr->Array->datatype->GetKind() != TypeKind::Slice) {
+      expr->Array->datatype->GetKind() != TypeKind::Slice &&
+      expr->Array->datatype->GetKind() != TypeKind::String) {
     log("Array_Access_Expr Valuee is not an array");
     errors.push_back(
         IndexOfNonArray(expr->Array->span, expr->Array->datatype.get()));
@@ -1296,6 +1336,10 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     }
   }
 
+  if (expr->Array->datatype->GetKind() == TypeKind::String) {
+    expr->datatype = std::make_unique<TypeByte>(expr->span);
+    return;
+  }
   expr->datatype = elementType(expr->Array->datatype.get())->Clone();
 }
 

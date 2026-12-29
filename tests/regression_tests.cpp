@@ -328,17 +328,17 @@ TEST_F(RegressionTest, NotEqualInIfCondition) {
   expectOutput(program, "same\n");
 }
 
-TEST_F(RegressionTest, NotEqualOnStringsIsReported) {
+TEST_F(RegressionTest, LessThanOnStringsIsReported) {
   const std::string program = R"(
     dialect:english;
     start() int {
-      let s bool := "a" != "b";
+      let s bool := "a" < "b";
       return 0;
     }
   )";
 
   expectOutputContains(program,
-                       "The '!=' operator is not supported for type 'String'");
+                       "The '<' operator is not supported for type 'String'");
 }
 
 TEST_F(RegressionTest, PrintFloat) {

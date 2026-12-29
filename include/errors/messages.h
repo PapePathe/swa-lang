@@ -93,6 +93,9 @@ enum class ErrorId {
   UnknownField,
   FieldOfNonStruct,
   NotAddressable,
+  CharacterNotOneByte,
+  UnsupportedConversion,
+  StringIsFixed,
 };
 
 struct Message {

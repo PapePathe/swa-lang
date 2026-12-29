@@ -361,6 +361,17 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
     auto tok = expect(TokenType::STRING_LITERAL);
     expr = std::make_unique<StrExpr>(tok.value, tok.span);
 
+  } else if (current().type == TokenType::CHARACTER) {
+    auto tok = expect(TokenType::CHARACTER);
+    if (tok.value.size() != 1) {
+      throw CharacterNotOneByte(tok.span, tok.value.size());
+    }
+    expr = std::make_unique<ByteExpr>(tok.value[0], tok.span);
+
+  } else if (current().type == TokenType::INT ||
+             current().type == TokenType::BYTE) {
+    expr = parseConversion();
+
   } else if (current().type == TokenType::OPEN_PAREN) {
     auto span = expect(TokenType::OPEN_PAREN).span;
     expr = parseExpression(0);
@@ -571,6 +582,15 @@ std::unique_ptr<Expr> Parser::parseError() {
   auto value = parseExpression();
   span.end = expect(TokenType::CLOSE_PAREN).span.end;
   return std::make_unique<ErrorExpr>(std::move(value), span);
+}
+
+std::unique_ptr<Expr> Parser::parseConversion() {
+  auto target = expect(current().type);
+  expect(TokenType::OPEN_PAREN);
+  auto value = parseExpression();
+  auto lasttok = expect(TokenType::CLOSE_PAREN);
+  return std::make_unique<ConversionExpr>(
+      target.type, std::move(value), Span::merge(target.span, lasttok.span));
 }
 
 std::unique_ptr<Expr> Parser::parseToString() {

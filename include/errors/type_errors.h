@@ -302,3 +302,13 @@ class NotAddressable : public SwaError {
 public:
   explicit NotAddressable(Span span) : SwaError(ErrorId::NotAddressable, span) {}
 };
+
+class UnsupportedConversion : public SwaError {
+public:
+  UnsupportedConversion(Span span, TokenType target, const Type *type) : SwaError(ErrorId::UnsupportedConversion, span, {{"target", target}, {"type", typeFact(type)}, {"int", TokenType::INT}, {"byte", TokenType::BYTE}}) {}
+};
+
+class StringIsFixed : public SwaError {
+public:
+  explicit StringIsFixed(Span span) : SwaError(ErrorId::StringIsFixed, span) {}
+};

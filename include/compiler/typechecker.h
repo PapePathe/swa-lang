@@ -49,7 +49,7 @@ private:
   bool IsConstantExpression(const Expr *expr) const;
   bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
-                          const std::string &opName, bool allowStrings = false);
+                          const std::string &opName);
   std::unique_ptr<Type> ComparisonType(std::unique_ptr<Expr> &left,
                                        std::unique_ptr<Expr> &right,
                                        const Span &span,
@@ -98,6 +98,8 @@ public:
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(SizeExpr *expr);
+  void Visit(ByteExpr *expr);
+  void Visit(ConversionExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
   void Visit(TupleExpr *expr);

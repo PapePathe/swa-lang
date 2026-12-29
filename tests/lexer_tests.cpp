@@ -278,6 +278,19 @@ TEST_F(LexerTest, Module_Path) {
   AssertTokenSpan(tokens[2], TokenType::IDENTIFIER, "sqrt", 6, 10);
 }
 
+TEST_F(LexerTest, Characters) {
+  Lexer lexer(R"('a' '\'' '\n' 'ab' 'c)", KEYWORDS_ENGLISH);
+  auto tokens = lexer.tokenize();
+
+  ASSERT_EQ(tokens.size(), 6);
+  EXPECT_EQ(tokens[0].type, TokenType::CHARACTER);
+  EXPECT_EQ(tokens[0].value, "a");
+  EXPECT_EQ(tokens[1].value, "'");
+  EXPECT_EQ(tokens[2].value, "\n");
+  EXPECT_EQ(tokens[3].value, "ab");
+  EXPECT_EQ(tokens[4].type, TokenType::UNKNOWN);
+}
+
 TEST_F(LexerTest, BreakAndContinueInEveryDialect) {
   auto malinke = getTokens("lo taanye", KEYWORDS_MALINKE);
   ASSERT_EQ(malinke.size(), 3);
