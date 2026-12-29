@@ -1,11 +1,10 @@
 #include "ast/node.h"
-#include "compiler/codegen.h"
 #include "compiler/declaration.h"
-#include "parser/exception.h"
 #include <algorithm>
 #include <ast/visitor.h>
 #include <compiler/compiler.h>
 #include <compiler/declaration.h>
+#include <errors/codegen_errors.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/Function.h>
@@ -188,7 +187,7 @@ void DeclarationVisitor::Visit(TypeStruct *expr) {
   llvm::StructType *structDef =
       llvm::StructType::getTypeByName(driver->Context, expr->Name);
   if (!structDef) {
-    throw CodeGenException("Undefined struct " + expr->Name, expr->span);
+    throw UndefinedStruct(expr->span, expr->Name);
   }
 
   setLastType(structDef);

@@ -20,10 +20,6 @@ std::string typeName(const Type *type, const std::string &dialect);
 std::string fillPlaceholders(const std::string &text, const Facts &facts,
                              const std::string &dialect);
 
-void printDiagnostic(const SourceManager &sm, const std::string &category,
-                     const std::string &helpWord, const Span &span,
-                     const Message &message);
-
 class SwaError : public std::exception {
   ErrorId id;
   Span span;

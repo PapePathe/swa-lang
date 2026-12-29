@@ -5,6 +5,7 @@
 #include <compiler/compiler.h>
 #include <compiler/declaration.h>
 #include <cstddef>
+#include <errors/codegen_errors.h>
 #include <filesystem>
 #include <iostream>
 #include <llvm/IR/Constant.h>
@@ -809,15 +810,13 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
 
   if (literal && arrayType) {
     if (!isConstantArrayLiteral(literal, arrayType)) {
-      throw CodeGenException("Global array initializers must be constant",
-                             literal->span);
+      throw GlobalArrayNotConstant(literal->span);
     }
     initializer = constantPartOfArrayLiteral(literal, arrayType);
   } else if (expr->Value) {
     initializer = llvm::dyn_cast<llvm::Constant>(evaluate(expr->Value.get()));
     if (!initializer) {
-      throw CodeGenException("Global variable initializers must be constant",
-                             expr->Value->span);
+      throw std::logic_error("global variable without a constant value");
     }
   }
 
@@ -1305,10 +1304,7 @@ void CodeGenVisitor::Visit(StructDefExpr *expr) {
     if (type->isStructTy()) {
       auto t = llvm::dyn_cast<llvm::StructType>(type);
       if (t->getStructName() == expr->Name) {
-        throw CodeGenException(
-            "Compile Error: Invalid recursive type. Struct '" + expr->Name +
-                "' cannot directly contain itself without a pointer.",
-            expr->span);
+        throw RecursiveStruct(expr->span, expr->Name);
       }
     }
     types.push_back(type);
@@ -1368,9 +1364,7 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
     auto ft = driver->Module->getFunction(s->Name);
 
     if (ft == nullptr) {
-      throw CodeGenException("CodeGenException Function named " + s->Name +
-                                 " does not exist",
-                             expr->span);
+      throw std::logic_error("function " + s->Name + " was not declared");
     }
 
     std::vector<llvm::Value *> args;
@@ -1756,8 +1750,7 @@ void CodeGenVisitor::Visit(TypeStruct *expr) {
   llvm::StructType *structDef =
       llvm::StructType::getTypeByName(driver->Context, expr->Name);
   if (!structDef) {
-    throw CodeGenException("Undefined struct " + expr->Name, expr->span, "",
-                           "");
+    throw UndefinedStruct(expr->span, expr->Name);
   }
   setLastType(structDef);
 }

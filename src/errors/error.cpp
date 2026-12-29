@@ -64,9 +64,10 @@ std::string fillPlaceholders(const std::string &text, const Facts &facts,
   return filled + text.substr(position);
 }
 
-void printDiagnostic(const SourceManager &sm, const std::string &category,
-                     const std::string &helpWord, const Span &span,
-                     const Message &message) {
+static void printDiagnostic(const SourceManager &sm,
+                            const std::string &category,
+                            const std::string &helpWord, const Span &span,
+                            const Message &message) {
   auto [line, col] = sm.getLineCol(span.start);
   auto [endLine, endCol] = sm.getLineCol(span.end);
   const std::string snippet = sm.getLineSnippet(line, span.start);

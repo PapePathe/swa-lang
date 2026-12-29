@@ -10,7 +10,6 @@
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Type.h>
 #include <llvm/IR/Value.h>
-#include <parser/exception.h>
 
 #include <fstream>
 #include <functional>
@@ -21,10 +20,6 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-
-class CodeGenException : public ParserException {
-  using ParserException::ParserException;
-};
 
 class CodeGenVisitor : public ASTVisitor {
 private:

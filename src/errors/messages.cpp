@@ -6,6 +6,7 @@
 static const Messages ENGLISH = {
     "error",
     "type check error",
+    "code generation error",
     "help",
     {
         {TokenType::IDENTIFIER, "a name"},
@@ -266,11 +267,23 @@ static const Messages ENGLISH = {
         {ErrorId::MixedArrayLiteral,
          {"Mixed datatatypes in array initialization", "",
           "Use only one datatype"}},
+        {ErrorId::CallOfNonFunction,
+         {"Cannot call {name}", "only functions can be called", ""}},
+        {ErrorId::NotCallable,
+         {"Cannot call this expression", "only functions can be called", ""}},
+        {ErrorId::UndefinedStruct, {"Undefined struct {name}", "", ""}},
+        {ErrorId::RecursiveStruct,
+         {"Compile Error: Invalid recursive type. Struct '{name}' cannot "
+          "directly contain itself without a pointer.",
+          "", ""}},
+        {ErrorId::GlobalArrayNotConstant,
+         {"Global array initializers must be constant", "", ""}},
     }};
 
 static const Messages FRENCH = {
     "erreur",
     "erreur de type",
+    "erreur de génération de code",
     "aide",
     {
         {TokenType::IDENTIFIER, "un nom"},
@@ -535,6 +548,20 @@ static const Messages FRENCH = {
           "Ajoutez des valeurs au tableau"}},
         {ErrorId::MixedArrayLiteral,
          {"ce tableau mélange plusieurs types", "", "Utilisez un seul type"}},
+        {ErrorId::CallOfNonFunction,
+         {"impossible d'appeler {name}", "seule une fonction peut être appelée",
+          ""}},
+        {ErrorId::NotCallable,
+         {"impossible d'appeler cette expression",
+          "seule une fonction peut être appelée", ""}},
+        {ErrorId::UndefinedStruct,
+         {"la structure {name} n'existe pas", "", ""}},
+        {ErrorId::RecursiveStruct,
+         {"la structure '{name}' ne peut pas se contenir elle-même sans "
+          "pointeur",
+          "", ""}},
+        {ErrorId::GlobalArrayNotConstant,
+         {"les valeurs d'un tableau global doivent être constantes", "", ""}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {

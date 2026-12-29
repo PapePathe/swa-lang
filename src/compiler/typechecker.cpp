@@ -826,13 +826,19 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
         }
       }
       return;
-    } catch (...) {
+    } catch (const std::runtime_error &) {
+      if (id->datatype->GetKind() != TypeKind::DirtyType) {
+        errors.push_back(CallOfNonFunction(id->span, id->Name));
+      }
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
   }
 
-  expr->datatype = expr->Callee->datatype->Clone();
+  if (expr->Callee->datatype->GetKind() != TypeKind::DirtyType) {
+    errors.push_back(NotCallable(expr->Callee->span));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
 
 void TypeCheckVisitor::Visit(Logical_Or_Expr *expr) {

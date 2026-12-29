@@ -175,6 +175,17 @@ public:
                   {"actual", typeFact(actual)}}) {}
 };
 
+class CallOfNonFunction : public SwaError {
+public:
+  CallOfNonFunction(Span span, const std::string &name)
+      : SwaError(ErrorId::CallOfNonFunction, span, {{"name", name}}) {}
+};
+
+class NotCallable : public SwaError {
+public:
+  explicit NotCallable(Span span) : SwaError(ErrorId::NotCallable, span) {}
+};
+
 class SizeOfNonArray : public SwaError {
 public:
   SizeOfNonArray(Span span, const Type *type)
