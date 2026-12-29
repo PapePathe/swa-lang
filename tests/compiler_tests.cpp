@@ -1602,6 +1602,469 @@ TEST_F(JITOutputTest, Error_Print_Array_Of_Bytes) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Array_Maths_Add) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let monday [4]int := [1, 2, 3, 4];
+      let tuesday [4]int := [10, 20, 30, 40];
+      let total [4]int := monday + tuesday;
+      print(total[0], total[1], total[2], total[3]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "11 22 33 44");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Printed_Directly) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let celsius [3]float := [31.0, 32.5, 34.5];
+      print(celsius * 1.8 + 32.0, [1, 2] + [3, 4]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[87.8, 90.5, 94.1] [4, 6]");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Subtract_Multiply_Divide) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [10, 20, 30];
+      let b [3]int := [2, 5, 7];
+      let less [3]int := a - b;
+      let times [3]int := a * b;
+      let shared [3]int := a / b;
+      print(less[0], less[1], less[2]);
+      print("", times[0], times[1], times[2]);
+      print("", shared[0], shared[1], shared[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8 15 23 20 100 210 5 4 4");
+}
+
+TEST_F(JITOutputTest, Array_Maths_With_One_Number) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [1, 2, 3];
+      let double [3]int := a * 2;
+      let left [3]int := 10 - a;
+      print(double[0], double[1], double[2], left[0], left[1], left[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 4 6 9 8 7");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Long_Expression) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let maths [2]float := [12.0, 15.5];
+      let reading [2]float := [14.0, 17.5];
+      let science [2]float := [13.0, 12.0];
+      let average [2]float := (maths + reading + science) / 3.0;
+      print_f("%.1f %.1f", average[0], average[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "13.0 15.0");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Size_Not_Multiple_Of_Four) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [11]int := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      let b [11]int := a * a;
+      let i int := 0;
+      while i < 11 {
+        print_f("%d ", b[i]);
+        i := i + 1;
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1 4 9 16 25 36 49 64 81 100 121 ");
+}
+
+TEST_F(JITOutputTest, Array_Maths_One_Element) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [1]int := [20];
+      let b [1]int := a + a + 2;
+      print(b[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "42");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Bytes) {
+  std::string program = R"(
+    dialect:english;
+    func fill(row [19]byte, value byte) [19]byte {
+      let i int := 0;
+      while i < 19 {
+        row[i] := value;
+        i := i + 1;
+      }
+      return row;
+    }
+    func same(row [19]byte, value byte) bool {
+      let i int := 0;
+      while i < 19 {
+        if row[i] != value {
+          return false;
+        }
+        i := i + 1;
+      }
+      return true;
+    }
+    start() int {
+      let empty [19]byte;
+      let bytes [2]byte;
+      let result [19]byte := empty + bytes[0];
+      print(same(result, bytes[1]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Reuses_Its_Target) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let position [5]int := [0, 0, 5, 40, 1];
+      let speed [5]int := [8, 7, 6, 1, 0];
+      let second int := 0;
+      while second < 5 {
+        position := position + speed;
+        second := second + 1;
+      }
+      print(position[0], position[1], position[2], position[3], position[4]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "40 35 35 45 1");
+}
+
+TEST_F(JITOutputTest, Array_Maths_In_Functions) {
+  std::string program = R"(
+    dialect:english;
+    func add(a [6]int, b [6]int) [6]int {
+      return a + b;
+    }
+    func last(a [6]int) int {
+      return a[5];
+    }
+    start() int {
+      let a [6]int := [1, 2, 3, 4, 5, 6];
+      let b [6]int := add(a, a) * add(a, a);
+      print(b[0], b[5], last(a + a), last(a - [1, 1, 1, 1, 1, 1]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 144 12 5");
+}
+
+TEST_F(JITOutputTest, Array_Maths_On_Global_Arrays) {
+  std::string program = R"(
+    dialect:english;
+    let prices [5]int := [1, 2, 3, 4, 5];
+    start() int {
+      prices := prices * 10;
+      let more [5]int := prices + 1;
+      print(prices[4], more[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "50 11");
+}
+
+TEST_F(JITOutputTest, Array_Maths_On_Matrix_Rows) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let grid [2][5]int := [[1, 2, 3, 4, 5], [10, 20, 30, 40, 50]];
+      let both [5]int := grid[0] + grid[1];
+      grid[0] := grid[0] * 3;
+      print(both[0], both[4], grid[0][0], grid[0][4], grid[1][0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "11 55 3 15 10");
+}
+
+TEST_F(JITOutputTest, Array_Maths_On_Large_Arrays) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [100003]int;
+      a[0] := 1;
+      a[100002] := 7;
+      let b [100003]int := a * 6 + 1;
+      a := b + a;
+      print(b[0], b[1], b[100002], a[100002]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 1 43 50");
+}
+
+TEST_F(JITOutputTest, Array_Maths_In_If_And_While) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [5]int := [1, 1, 1, 1, 1];
+      let i int := 0;
+      while i < 3 {
+        if i = 1 {
+          a := a * 10;
+        } else {
+          a := a + 1;
+        }
+        i := i + 1;
+      }
+      print(a[0], a[4]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "21 21");
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_Different_Sizes) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [1, 2, 3];
+      let b [2]int := [1, 2];
+      let c [3]int := a + b;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n"
+      "  --> swa_source:6:23\n"
+      "   |\n"
+      " 6 |       let c [3]int := a + b;\n"
+      "   |                       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Cannot '+' variable of type Array[3 * Int] with a value of type "
+      "Array[2 * Int]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_Different_Number_Types) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      let b [2]int := a * 1.5;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n"
+      "  --> swa_source:5:23\n"
+      "   |\n"
+      " 5 |       let b [2]int := a * 1.5;\n"
+      "   |                       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Cannot '*' variable of type Array[2 * Int] with a value of type Float\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_On_Strings) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]string := ["x", "y"];
+      let b [2]string := a + a;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n"
+      "  --> swa_source:5:26\n"
+      "   |\n"
+      " 5 |       let b [2]string := a + a;\n"
+      "   |                          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Operator '+' is not supported for type 'Array[2 * String]'\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Array maths works on arrays of Int, Float "
+      "or Byte.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Array_Maths_Negate_Ints) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [5]int := [1, -2, 3, 0, 5];
+      print(-a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[-1, 2, -3, 0, -5]");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Negate_Floats) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]float := [1.5, -2.5, 3.0];
+      let b [3]float := -a;
+      print(b);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[-1.5, 2.5, -3.0]");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Negate_In_Formula) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [4]int := [1, 2, 3, 4];
+      let b [4]int := [10, 10, 10, 10];
+      print(-a * 2 + b, b - -a, -(a + b));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "[8, 6, 4, 2] [11, 12, 13, 14] [-11, -12, -13, -14]");
+}
+
+TEST_F(JITOutputTest, Array_Maths_Negate_In_Place) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [5]int := [1, 2, 3, 4, 5];
+      a := -a;
+      print(a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[-1, -2, -3, -4, -5]");
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_Negate_Strings) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]string := ["x", "y"];
+      let b [2]string := -a;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n"
+      "  --> swa_source:5:26\n"
+      "   |\n"
+      " 5 |       let b [2]string := -a;\n"
+      "   |                          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Operator '-' is not supported for type 'Array[2 * String]'\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Array maths works on arrays of Int, Float "
+      "or Byte.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_On_Matrices) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2][2]int := [[1, 2], [3, 4]];
+      let b [2][2]int := a + a;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n"
+      "  --> swa_source:5:26\n"
+      "   |\n"
+      " 5 |       let b [2][2]int := a + a;\n"
+      "   |                          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Operator '+' is not supported for type 'Array[2 * Array[2 * Int]]'\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Array maths works on arrays of Int, Float "
+      "or Byte.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_In_Global_Initializer) {
+  std::string program = R"(
+    dialect:english;
+    let a [2]int := [1, 2] + [3, 4];
+    start() int {
+      print(a[0]);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Global variable initializers must be "
+      "constant\n"
+      "  --> swa_source:3:21\n"
+      "   |\n"
+      " 3 |     let a [2]int := [1, 2] + [3, 4];\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " use a literal or arithmetic on literals\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
   std::string program = R"(
     dialect:english;
