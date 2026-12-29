@@ -94,25 +94,26 @@ TEST_F(JITOutputTest, ParseMinimalProgram) {
 TEST_F(JITOutputTest, Program_In_Every_Dialect) {
   struct Words {
     std::string header, function, integer, let, loop, giveBack, start, when,
-        print, otherwise;
+        print, otherwise, stop, next;
   };
   const std::vector<Words> dialects = {
       {"dialect:english", "func", "int", "let", "while", "return", "start",
-       "if", "print", "else"},
+       "if", "print", "else", "break", "continue"},
       {"dialecte:french", "fonction", "entier", "variable", "tantque",
-       "retourner", "demarrer", "si", "afficher", "sinon"},
+       "retourner", "demarrer", "si", "afficher", "sinon", "arreter",
+       "continuer"},
       {"kan:malinke", "baara", "jate", "atö", "tuma", "segin", "daminen", "ni",
-       "yira", "wala"},
+       "yira", "wala", "lo", "taanye"},
       {"khuien:soussou", "wali", "konti", "kouicé", "be", "gbilen", "sodé",
-       "xa", "masen", "xamuara"},
+       "xa", "masen", "xamuara", "ti", "siga"},
       {"laak:wolof", "fonction", "lëmm", "dencukaay", "while", "deloko",
-       "tambali", "sude", "wanel", "wala"},
+       "tambali", "sude", "wanel", "wala", "taxaw", "wéy"},
       {"oluasusu:igbo", "oru", "onuogugu", "ka", "dika", "weghachi", "mbido",
-       "oburu", "deputa", "maobu"},
+       "oburu", "deputa", "maobu", "kwụsị", "gaba"},
       {"lahaja:swahili", "kazi", "namba", "acha", "wakati", "rudisha", "anza",
-       "kama", "chapisha", "sivyo"},
+       "kama", "chapisha", "sivyo", "sitisha", "endelea"},
       {"èdè:yoruba", "iṣẹ́", "nọ́mbà", "jẹ́", "nígbàtí", "padà", "bẹ̀rẹ̀", "bí",
-       "tẹ̀jáde", "míràn"}};
+       "tẹ̀jáde", "míràn", "dúró", "tẹ̀síwájú"}};
   ASSERT_EQ(dialects.size(), DIALECTS.size());
 
   for (const auto &w : dialects) {
@@ -121,11 +122,13 @@ TEST_F(JITOutputTest, Program_In_Every_Dialect) {
         w.header + ";\n" + w.function + " sum(n " + w.integer + ") " +
         w.integer + " {\n" + w.let + " total " + w.integer + " := 0;\n" +
         w.let + " i " + w.integer + " := 0;\n" + w.loop +
-        " i < n {\ni := i + 1;\ntotal := total + i;\n}\n" + w.giveBack +
-        " total;\n}\n" + w.start + "() " + w.integer + " {\n" + w.when +
-        " sum(4) > 100 {\n" + w.print + "(\"big\");\n} " + w.otherwise +
-        " {\n" + w.print + "(sum(4));\n}\n" + w.giveBack + " 0;\n}\n";
-    assertSwaOutput(program, "10");
+        " i < n {\ni := i + 1;\n" + w.when + " i = 2 {\n" + w.next + ";\n}\n" +
+        w.when + " i > 4 {\n" + w.stop + ";\n}\ntotal := total + i;\n}\n" +
+        w.giveBack + " total;\n}\n" + w.start + "() " + w.integer + " {\n" +
+        w.when + " sum(9) > 100 {\n" + w.print + "(\"big\");\n} " +
+        w.otherwise + " {\n" + w.print + "(sum(9));\n}\n" + w.giveBack +
+        " 0;\n}\n";
+    assertSwaOutput(program, "8");
   }
 }
 

@@ -116,6 +116,10 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_MALINKE = {
     // TODO: find translation for byte
     {"octet", TokenType::BYTE},
     {"yira_f", TokenType::PRINT_F},
+    // TODO: confirm translation for break
+    {"lo", TokenType::BREAK},
+    // TODO: confirm translation for continue
+    {"taanye", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -157,6 +161,10 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SOUSSOU = {
     // TODO: find translation for byte
     {"octet", TokenType::BYTE},
     {"masen_f", TokenType::PRINT_F},
+    // TODO: confirm translation for break
+    {"ti", TokenType::BREAK},
+    // TODO: confirm translation for continue
+    {"siga", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -203,6 +211,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_WOLOF = {
     // TODO: find translation for byte
     {"octet", TokenType::BYTE},
     {"wanel_f", TokenType::PRINT_F},
+    {"taxaw", TokenType::BREAK},
+    {"wéy", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -242,6 +252,9 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_IGBO = {
     // TODO: confirm translation for or, maobu is already else
     {"mobu", TokenType::OR},
     {"deputa_f", TokenType::PRINT_F},
+    {"kwụsị", TokenType::BREAK},
+    // TODO: confirm translation for continue
+    {"gaba", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -280,6 +293,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SWAHILI = {
     {"anuwai", TokenType::VARIADIC},
     {"sifuri", TokenType::ZERO},
     {"chapisha_f", TokenType::PRINT_F},
+    {"sitisha", TokenType::BREAK},
+    {"endelea", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -319,6 +334,9 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_YORUBA = {
     {"oríṣiríṣi", TokenType::VARIADIC},
     {"òdo", TokenType::ZERO},
     {"tẹ̀jáde_f", TokenType::PRINT_F},
+    {"dúró", TokenType::BREAK},
+    // TODO: confirm translation for continue
+    {"tẹ̀síwájú", TokenType::CONTINUE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
