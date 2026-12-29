@@ -266,9 +266,9 @@ llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
 
 llvm::Value *CodeGenVisitor::errorText(llvm::Value *error) {
   auto &builder = driver->Builder;
-  return builder.CreateSelect(builder.CreateIsNull(error),
-                              builder.CreateGlobalString("zero", "no_error"),
-                              error);
+  return builder.CreateSelect(
+      builder.CreateIsNull(error),
+      builder.CreateGlobalString("no error", "no_error"), error);
 }
 
 llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
