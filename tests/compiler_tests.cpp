@@ -3182,16 +3182,58 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature2) {
 
 TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature3) {
   std::string input = R"(dialect:english;
-    start(a int, b []string, c string) int {
+    start(a int, b []string, c []string) int {
       return 0;
     }
   )";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: third argument of main should "
-      "be a slice of strings\n  --> swa_source:2:32\n   |\n 2 |     start(a "
-      "int, b []string, c string) int {\n   |                                "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "\x1B[1;31mtype check error\x1B[0m: main should have at most 2 "
+      "arguments\n"
+      "  --> swa_source:2:5\n"
+      "   |\n"
+      " 2 |     start(a int, b []string, c []string) int {\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -3203,21 +3245,60 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature4) {
     }
   )";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: main should have at most 3 "
-      "arguments\n  --> swa_source:2:5\n   |\n 2 |     start(a int, b "
-      "[]string, c []string, d int) int {\n   |     "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
-      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "\x1B[1;31mtype check error\x1B[0m: main should have at most 2 "
+      "arguments\n"
+      "  --> swa_source:2:5\n"
+      "   |\n"
+      " 2 |     start(a int, b []string, c []string, d int) int {\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\n\n";
 
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -5746,8 +5827,8 @@ TEST_F(CliTest, Build_Emits_Debug_Info) {
 TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
   auto path = writeSource("arguments.swa", R"swa(
     dialect:english;
-    start(argc int, argv []string, environment []string) int {
-      print(size(argv), argv[1], size(environment), environment[1]);
+    start(argc int, argv []string) int {
+      print(size(argv), argv[1]);
       return 0;
     }
   )swa");
@@ -5755,11 +5836,11 @@ TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
 
   std::string out, err;
   ASSERT_EQ(run({"build", path, "-o", "arguments"}, out, err), 0) << out;
-  ASSERT_EQ(std::system("env -i A=1 B=2 ./arguments hello > output.txt"), 0);
+  ASSERT_EQ(std::system("./arguments hello > output.txt"), 0);
   std::ifstream file("output.txt");
   std::string line;
   std::getline(file, line);
-  EXPECT_EQ(line, "2 hello 2 B=2");
+  EXPECT_EQ(line, "2 hello");
 }
 
 TEST_F(CliTest, Release_Build_Has_No_Debug_Info) {

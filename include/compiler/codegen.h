@@ -73,7 +73,6 @@ private:
                                 llvm::ArrayType *type);
   llvm::Value *evaluateOperand(Expr *expr);
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
-  llvm::Function *countStringsFunction();
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
   using ArrayOperands = std::unordered_map<const Expr *, llvm::Value *>;

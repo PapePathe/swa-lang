@@ -274,38 +274,6 @@ llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
   return builder.CreateInsertValue(slice, size, 1);
 }
 
-llvm::Function *CodeGenVisitor::countStringsFunction() {
-  const std::string name = "swa.count_strings";
-  if (auto *existing = driver->Module->getFunction(name)) {
-    return existing;
-  }
-
-  auto &context = driver->Context;
-  llvm::IRBuilder<> builder(context);
-  auto *function = llvm::Function::Create(
-      llvm::FunctionType::get(builder.getInt32Ty(), builder.getPtrTy(), false),
-      llvm::Function::InternalLinkage, name, driver->Module.get());
-  auto *entry = llvm::BasicBlock::Create(context, "entry", function);
-  auto *next = llvm::BasicBlock::Create(context, "next", function);
-  auto *done = llvm::BasicBlock::Create(context, "done", function);
-
-  builder.SetInsertPoint(entry);
-  builder.CreateBr(next);
-
-  builder.SetInsertPoint(next);
-  auto *count = builder.CreatePHI(builder.getInt32Ty(), 2, "count");
-  count->addIncoming(builder.getInt32(0), entry);
-  count->addIncoming(builder.CreateAdd(count, builder.getInt32(1)), next);
-  auto *text = builder.CreateLoad(
-      builder.getPtrTy(),
-      builder.CreateGEP(builder.getPtrTy(), function->getArg(0), count));
-  builder.CreateCondBr(builder.CreateIsNull(text), done, next);
-
-  builder.SetInsertPoint(done);
-  builder.CreateRet(count);
-  return function;
-}
-
 void CodeGenVisitor::emitLoop(
     uint64_t end, uint64_t step,
     const std::function<void(llvm::Value *)> &emitBody) {
@@ -997,11 +965,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
     llvm::Value *value = &Arg;
     if (value->getType()->isPointerTy() &&
         expr->Proto->ArgsTypes[Idx - 1]->GetKind() == TypeKind::Slice) {
-      auto *count =
-          Idx == 2
-              ? static_cast<llvm::Value *>(TheFunction->getArg(0))
-              : driver->Builder.CreateCall(countStringsFunction(), {value});
-      value = makeSlice(value, count);
+      value = makeSlice(value, TheFunction->getArg(0));
     }
 
     llvm::AllocaInst *Alloca =
