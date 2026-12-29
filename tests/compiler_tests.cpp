@@ -7305,6 +7305,88 @@ TEST_F(JITOutputTest, Ints_From_Wolof) {
   assertSwaOutput(program, "350");
 }
 
+TEST_F(JITOutputTest, Strings_Length_And_Equal) {
+  std::string program = R"(
+    dialect:english;
+    struct Person { name string }
+    let names [2]string := ["Awa", "Moussa"];
+    start() int {
+      let p Person := Person{name: "Awa"};
+      let unset string;
+      print(strings::equal(p.name, names[0]), strings::equal(p.name, names[1]));
+      print("", strings::length(names[1]), strings::length("é"));
+      print("", strings::length(unset), strings::equal(unset, ""));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true false 6 2 0 true");
+}
+
+TEST_F(JITOutputTest, Strings_Letter) {
+  std::string program = R"(
+    dialect:english;
+    func count(text string, letter byte) int {
+      let total int := 0;
+      let i int := 0;
+      while i < strings::length(text) {
+        if strings::letter(text, i) = letter {
+          total := total + 1;
+        }
+        i := i + 1;
+      }
+      return total;
+    }
+
+    start() int {
+      print(count("banana", strings::letter("a", 0)));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Strings_Letters) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let word *StringLetters := strings::letters("Awa");
+      print_f("%c%c%c", word.at[2], word.at[1], word.at[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "awA");
+}
+
+TEST_F(JITOutputTest, Strings_Code) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let first int := strings::code(strings::letter("é", 0));
+      let next byte := strings::from_code(strings::code(strings::letter("a", 0)) + 1);
+      print(first, strings::code(strings::from_code(255)), "");
+      print_f("%c", next);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "195 255 b");
+}
+
+TEST_F(JITOutputTest, Strings_From_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(strings::length("maison"));
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6");
+}
+
 TEST_F(JITOutputTest, Std_Math) {
   std::string program = R"(
     dialect:english;
@@ -9023,6 +9105,46 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
   EXPECT_EQ(
       readFile("err.txt"),
       "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Strings_Letter_After_The_End_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(strings::code(strings::letter("Awa", 3)));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "strings::letter: the index is outside the string\n");
+}
+
+TEST_F(CliTest, Strings_Code_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(strings::code(strings::from_code(256)));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "strings::from_code: a byte goes from 0 to 255\n");
 }
 
 TEST_F(CliTest, Floats_Limit_With_Not_A_Number_Stops) {
