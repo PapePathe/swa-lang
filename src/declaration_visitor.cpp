@@ -102,6 +102,14 @@ void DeclarationVisitor::Visit(TypeSlice *expr) {
                                               driver->Builder.getInt32Ty()}));
 }
 
+void DeclarationVisitor::Visit(TypeTuple *expr) {
+  std::vector<llvm::Type *> types;
+  for (auto &type : expr->Types) {
+    types.push_back(evaluate(type.get()));
+  }
+  setLastType(llvm::StructType::get(driver->Context, types));
+}
+
 void DeclarationVisitor::Visit(TypeArray *expr) {
   auto inner = evaluate(expr->T.get());
 

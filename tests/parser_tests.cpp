@@ -890,6 +890,43 @@ TEST_F(ParserTests, ErrorToString) {
   EXPECT_NE(dynamic_cast<IdExpr *>(text->Value.get()), nullptr);
 }
 
+TEST_F(ParserTests, FunctionWithSeveralReturnTypes) {
+  std::string input = "func f() (int, error) { return 1, zero; }";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto function = dynamic_cast<FuncExpr *>(stmts[0].get());
+  ASSERT_NE(function, nullptr);
+  EXPECT_EQ(function->Proto->Ret->GetName(), "(Int, Error)");
+
+  auto ret = dynamic_cast<ReturnExpr *>(function->Body->Exprs[0].get());
+  ASSERT_NE(ret, nullptr);
+  auto tuple = dynamic_cast<TupleExpr *>(ret->Value.get());
+  ASSERT_NE(tuple, nullptr);
+  EXPECT_EQ(tuple->Values.size(), 2);
+}
+
+TEST_F(ParserTests, SeveralVariablesInOneDeclaration) {
+  std::string input = "let a int, b error := f();";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto decl = dynamic_cast<MultiDeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+  ASSERT_EQ(decl->Variables.size(), 2);
+  EXPECT_EQ(decl->Variables[0]->Name, "a");
+  EXPECT_EQ(decl->Variables[1]->Name, "b");
+  EXPECT_NE(dynamic_cast<CallExpr *>(decl->Value.get()), nullptr);
+}
+
+TEST_F(ParserTests, SeveralTargetsInOneAssignment) {
+  std::string input = "a, b[0] := f();";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto assign = dynamic_cast<MultiAssignExpr *>(stmts[0].get());
+  ASSERT_NE(assign, nullptr);
+  ASSERT_EQ(assign->Targets.size(), 2);
+  EXPECT_NE(dynamic_cast<CallExpr *>(assign->Value.get()), nullptr);
+}
+
 TEST_F(ParserTests, SizeOfArray) {
   std::string input = "let count int := size(values);";
   auto stmts = PARSE_PROGRAM(input, 1);

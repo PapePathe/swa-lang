@@ -11,6 +11,9 @@ class ZeroExpr;
 class SizeExpr;
 class ErrorExpr;
 class ToStringExpr;
+class TupleExpr;
+class MultiDeclarationExpr;
+class MultiAssignExpr;
 class AddressOfExpr;
 class AssignExpr;
 class DepExpr;
@@ -66,6 +69,7 @@ class TypeVoid;
 class TypeStruct;
 class TypeArray;
 class TypeSlice;
+class TypeTuple;
 class TypePointer;
 
 class ASTVisitor {
@@ -93,6 +97,9 @@ public:
   virtual void Visit(SizeExpr *expr) = 0;
   virtual void Visit(ErrorExpr *expr) = 0;
   virtual void Visit(ToStringExpr *expr) = 0;
+  virtual void Visit(TupleExpr *expr) = 0;
+  virtual void Visit(MultiDeclarationExpr *expr) = 0;
+  virtual void Visit(MultiAssignExpr *expr) = 0;
   virtual void Visit(AddressOfExpr *expr) = 0;
   virtual void Visit(AssignExpr *expr) = 0;
   virtual void Visit(MainExpr *expr) = 0;
@@ -124,6 +131,7 @@ public:
   virtual void Visit(FloatExpr *expr) = 0;
 
   virtual void Visit(TypeSlice *expr) = 0;
+  virtual void Visit(TypeTuple *expr) = 0;
   virtual void Visit(TypeArray *expr) = 0;
   virtual void Visit(TypeInt *expr) = 0;
   virtual void Visit(TypeFloat *expr) = 0;

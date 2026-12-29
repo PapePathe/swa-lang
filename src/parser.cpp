@@ -133,6 +133,9 @@ std::unique_ptr<Expr> Parser::parseStatement() {
   if (!isAtEnd() && current().type == TokenType::ASSIGNMENT) {
     return parseAssignment(std::move(expr), start);
   }
+  if (!isAtEnd() && current().type == TokenType::COMMA) {
+    return parseMultiAssignment(std::move(expr), start);
+  }
   if (!isAtEnd() && current().type == TokenType::SEMICOLON) {
     expect(TokenType::SEMICOLON);
   }
@@ -462,6 +465,26 @@ std::unique_ptr<Expr> Parser::parseAssignment(std::unique_ptr<Expr> target,
                                       Span(start, lasttok.span.end));
 }
 
+std::unique_ptr<Expr> Parser::parseMultiAssignment(std::unique_ptr<Expr> first,
+                                                   Location start) {
+  std::vector<std::unique_ptr<Expr>> targets;
+  targets.push_back(std::move(first));
+  while (current().type == TokenType::COMMA) {
+    expect(TokenType::COMMA);
+    targets.push_back(parseExpression());
+  }
+
+  expect(TokenType::ASSIGNMENT);
+  auto value = parseExpression();
+  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
+    return ParserException("expected assignment to end with a semicolon", s, "",
+                           "");
+  });
+
+  return std::make_unique<MultiAssignExpr>(std::move(targets), std::move(value),
+                                           Span(start, lasttok.span.end));
+}
+
 std::unique_ptr<Expr> Parser::parseIf() {
   trace("begin parse if\n");
   auto span = expect(TokenType::IF).span;
@@ -495,6 +518,18 @@ std::unique_ptr<Expr> Parser::parseReturn() {
   std::unique_ptr<Expr> expr;
   if (current().type != TokenType::SEMICOLON) {
     expr = parseExpression();
+  }
+
+  if (current().type == TokenType::COMMA) {
+    auto valuesSpan = expr->span;
+    std::vector<std::unique_ptr<Expr>> values;
+    values.push_back(std::move(expr));
+    while (current().type == TokenType::COMMA) {
+      expect(TokenType::COMMA);
+      values.push_back(parseExpression());
+    }
+    valuesSpan.end = values.back()->span.end;
+    expr = std::make_unique<TupleExpr>(std::move(values), valuesSpan);
   }
 
   auto lasttok = expect(TokenType::SEMICOLON, [ret](Span s) {
@@ -705,6 +740,27 @@ std::unique_ptr<Type> Parser::parseType() {
                         tok.span);
 }
 
+std::unique_ptr<Type> Parser::parseReturnType() {
+  if (current().type != TokenType::OPEN_PAREN) {
+    return parseType();
+  }
+
+  auto span = expect(TokenType::OPEN_PAREN).span;
+  std::vector<std::unique_ptr<Type>> types;
+  types.push_back(parseType());
+  while (current().type == TokenType::COMMA) {
+    expect(TokenType::COMMA);
+    types.push_back(parseType());
+  }
+  span.end = expect(TokenType::CLOSE_PAREN).span.end;
+
+  if (types.size() < 2) {
+    throw ParserException("Expected several return types", span, "",
+                          "write one return type without parentheses");
+  }
+  return std::make_unique<TypeTuple>(std::move(types), span);
+}
+
 std::unique_ptr<Expr> Parser::parseFunction() {
   trace("begin parse function, current token: " + current().value + "\n");
 
@@ -750,7 +806,7 @@ std::unique_ptr<ProtoExpr> Parser::parsePrototype(const std::string &name,
       current().type == TokenType::SEMICOLON) {
     ret = std::make_unique<TypeVoid>(lasttok.span);
   } else {
-    ret = parseType();
+    ret = parseReturnType();
   }
   span.end = ret->span.end;
 
@@ -798,6 +854,14 @@ std::unique_ptr<Expr> Parser::parseDeclaration() {
   auto typ = parseType();
   std::unique_ptr<Expr> value;
 
+  if (current().type == TokenType::COMMA) {
+    Span variableSpan(name.span.start, typ->span.end);
+    return parseMultiDeclaration(
+        std::make_unique<DeclarationExpr>(name.value, nullptr, std::move(typ),
+                                          variableSpan),
+        span);
+  }
+
   if (current().type != TokenType::SEMICOLON) {
     expect(TokenType::ASSIGNMENT);
     value = parseExpression();
@@ -811,6 +875,32 @@ std::unique_ptr<Expr> Parser::parseDeclaration() {
 
   return std::make_unique<DeclarationExpr>(name.value, std::move(value),
                                            std::move(typ), span);
+}
+
+std::unique_ptr<Expr>
+Parser::parseMultiDeclaration(std::unique_ptr<DeclarationExpr> first,
+                              Span span) {
+  std::vector<std::unique_ptr<DeclarationExpr>> variables;
+  variables.push_back(std::move(first));
+  while (current().type == TokenType::COMMA) {
+    expect(TokenType::COMMA);
+    auto name = expect(TokenType::IDENTIFIER);
+    auto typ = parseType();
+    Span variableSpan(name.span.start, typ->span.end);
+    variables.push_back(std::make_unique<DeclarationExpr>(
+        name.value, nullptr, std::move(typ), variableSpan));
+  }
+
+  expect(TokenType::ASSIGNMENT);
+  auto value = parseExpression();
+  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
+    return ParserException(
+        "expected variable declaration to end with a semicolon", s, "", "");
+  });
+  span.end = lasttok.span.end;
+
+  return std::make_unique<MultiDeclarationExpr>(std::move(variables),
+                                                std::move(value), span);
 }
 
 std::unique_ptr<Expr> Parser::createBinaryNode(TokenType op,

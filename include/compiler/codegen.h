@@ -153,6 +153,9 @@ public:
   void Visit(SizeExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
+  void Visit(TupleExpr *expr);
+  void Visit(MultiDeclarationExpr *expr);
+  void Visit(MultiAssignExpr *expr);
   void Visit(AddressOfExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
@@ -190,6 +193,7 @@ public:
   void Visit(FloatExpr *expr);
 
   virtual void Visit(TypeSlice *expr);
+  virtual void Visit(TypeTuple *expr);
   virtual void Visit(TypeArray *expr);
   virtual void Visit(TypeInt *expr);
   virtual void Visit(TypeFloat *expr);

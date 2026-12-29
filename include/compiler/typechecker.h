@@ -41,6 +41,8 @@ private:
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
+  bool checkAssignable(const Expr *target);
+  const TypeTuple *evaluateTuple(Expr *value, size_t count);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, const std::string &assertName);
   bool IsConstantExpression(const Expr *expr) const;
@@ -97,6 +99,9 @@ public:
   void Visit(SizeExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
+  void Visit(TupleExpr *expr);
+  void Visit(MultiDeclarationExpr *expr);
+  void Visit(MultiAssignExpr *expr);
   void Visit(AddressOfExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
@@ -134,6 +139,7 @@ public:
   void Visit(FloatExpr *expr);
 
   virtual void Visit(TypeSlice *expr);
+  virtual void Visit(TypeTuple *expr);
   virtual void Visit(TypeArray *expr);
   virtual void Visit(TypeInt *expr);
   virtual void Visit(TypeFloat *expr);

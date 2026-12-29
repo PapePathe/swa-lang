@@ -47,6 +47,8 @@ private:
   std::unique_ptr<Expr> parseLoopJump();
   std::unique_ptr<Expr> parseAssignment(std::unique_ptr<Expr> target,
                                         Location start);
+  std::unique_ptr<Expr> parseMultiAssignment(std::unique_ptr<Expr> first,
+                                             Location start);
   std::unique_ptr<Expr> parsePrintFormatted();
   std::unique_ptr<Expr> parseSize();
   std::unique_ptr<Expr> parseError();
@@ -55,11 +57,14 @@ private:
   std::unique_ptr<Expr> parseReturn();
   std::unique_ptr<Expr> parseStruct();
   std::unique_ptr<Type> parseType();
+  std::unique_ptr<Type> parseReturnType();
   std::unique_ptr<Expr> parseFunction();
   std::unique_ptr<ProtoExpr> parsePrototype(const std::string &name, Span span);
   std::unique_ptr<Expr> parseDep();
   std::unique_ptr<BlockExpr> parseBlock();
   std::unique_ptr<Expr> parseDeclaration();
+  std::unique_ptr<Expr>
+  parseMultiDeclaration(std::unique_ptr<DeclarationExpr> first, Span span);
   std::unique_ptr<Expr> createBinaryNode(TokenType op,
                                          std::unique_ptr<Expr> left,
                                          std::unique_ptr<Expr> right);
