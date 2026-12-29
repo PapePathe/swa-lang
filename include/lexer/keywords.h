@@ -18,6 +18,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_ENGLISH = {
     {"start", TokenType::MAIN},
     {"print", TokenType::PRINT},
     {"print_f", TokenType::PRINT_F},
+    {"size", TokenType::SIZE},
     {"return", TokenType::RETURN},
     {"struct", TokenType::STRUCT},
     {"let", TokenType::LET},
@@ -76,6 +77,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_FRENCH = {
     {"demarrer", TokenType::MAIN},
     {"zero", TokenType::ZERO},
     {"afficher_f", TokenType::PRINT_F},
+    {"taille", TokenType::SIZE},
     {"test", TokenType::TEST},
     {"dep", TokenType::DEP},
     {"assert_false", TokenType::TEST_ASSERT_FALSE},
@@ -116,6 +118,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_MALINKE = {
     // TODO: find translation for byte
     {"octet", TokenType::BYTE},
     {"yira_f", TokenType::PRINT_F},
+    // TODO: find translation for size
+    {"size", TokenType::SIZE},
     // TODO: confirm translation for break
     {"lo", TokenType::BREAK},
     // TODO: confirm translation for continue
@@ -161,6 +165,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SOUSSOU = {
     // TODO: find translation for byte
     {"octet", TokenType::BYTE},
     {"masen_f", TokenType::PRINT_F},
+    // TODO: find translation for size
+    {"size", TokenType::SIZE},
     // TODO: confirm translation for break
     {"ti", TokenType::BREAK},
     // TODO: confirm translation for continue
@@ -205,6 +211,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_WOLOF = {
     {"mbaa", TokenType::OR},
     {"octet", TokenType::BYTE},
     {"wone_f", TokenType::PRINT_F},
+    // TODO: confirm translation for size
+    {"dayo", TokenType::SIZE},
     {"taxaw", TokenType::BREAK},
     {"wéy", TokenType::CONTINUE},
     {"test", TokenType::TEST},
@@ -246,6 +254,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_IGBO = {
     // TODO: confirm translation for or, maobu is already else
     {"mobu", TokenType::OR},
     {"deputa_f", TokenType::PRINT_F},
+    // TODO: confirm translation for size
+    {"nha", TokenType::SIZE},
     {"kwụsị", TokenType::BREAK},
     // TODO: confirm translation for continue
     {"gaba", TokenType::CONTINUE},
@@ -287,6 +297,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SWAHILI = {
     {"anuwai", TokenType::VARIADIC},
     {"sifuri", TokenType::ZERO},
     {"chapisha_f", TokenType::PRINT_F},
+    {"ukubwa", TokenType::SIZE},
     {"sitisha", TokenType::BREAK},
     {"endelea", TokenType::CONTINUE},
     {"test", TokenType::TEST},
@@ -328,6 +339,8 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_YORUBA = {
     {"oríṣiríṣi", TokenType::VARIADIC},
     {"òdo", TokenType::ZERO},
     {"tẹ̀jáde_f", TokenType::PRINT_F},
+    // TODO: confirm translation for size
+    {"ìwọ̀n", TokenType::SIZE},
     {"dúró", TokenType::BREAK},
     // TODO: confirm translation for continue
     {"tẹ̀síwájú", TokenType::CONTINUE},

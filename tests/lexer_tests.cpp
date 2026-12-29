@@ -310,15 +310,71 @@ TEST_F(LexerTest, BreakAndContinueInEveryDialect) {
   AssertTokenSpan(yoruba[1], TokenType::CONTINUE, "tẹ̀síwájú", 7, 22);
 }
 
+TEST_F(LexerTest, Size_In_English) {
+  auto tokens = getTokens("size", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "size", 0, 4);
+}
+
+TEST_F(LexerTest, Size_In_French) {
+  auto tokens = getTokens("taille", KEYWORDS_FRENCH);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "taille", 0, 6);
+}
+
+TEST_F(LexerTest, Size_In_Malinke) {
+  auto tokens = getTokens("size", KEYWORDS_MALINKE);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "size", 0, 4);
+}
+
+TEST_F(LexerTest, Size_In_Soussou) {
+  auto tokens = getTokens("size", KEYWORDS_SOUSSOU);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "size", 0, 4);
+}
+
+TEST_F(LexerTest, Size_In_Wolof) {
+  auto tokens = getTokens("dayo", KEYWORDS_WOLOF);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "dayo", 0, 4);
+}
+
+TEST_F(LexerTest, Size_In_Igbo) {
+  auto tokens = getTokens("nha", KEYWORDS_IGBO);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "nha", 0, 3);
+}
+
+TEST_F(LexerTest, Size_In_Swahili) {
+  auto tokens = getTokens("ukubwa", KEYWORDS_SWAHILI);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "ukubwa", 0, 6);
+}
+
+TEST_F(LexerTest, Size_In_Yoruba) {
+  auto tokens = getTokens("ìwọ̀n", KEYWORDS_YORUBA);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::SIZE, "ìwọ̀n", 0, 9);
+}
+
 TEST_F(LexerTest, AllDialectKeywordsAreEqual) {
-  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 38);
-  ASSERT_EQ(KEYWORDS_FRENCH.size(), 37);
-  ASSERT_EQ(KEYWORDS_MALINKE.size(), 37);
-  ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 37);
-  ASSERT_EQ(KEYWORDS_WOLOF.size(), 37);
-  ASSERT_EQ(KEYWORDS_IGBO.size(), 37);
-  ASSERT_EQ(KEYWORDS_SWAHILI.size(), 37);
-  ASSERT_EQ(KEYWORDS_YORUBA.size(), 37);
+  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 39);
+  ASSERT_EQ(KEYWORDS_FRENCH.size(), 38);
+  ASSERT_EQ(KEYWORDS_MALINKE.size(), 38);
+  ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 38);
+  ASSERT_EQ(KEYWORDS_WOLOF.size(), 38);
+  ASSERT_EQ(KEYWORDS_IGBO.size(), 38);
+  ASSERT_EQ(KEYWORDS_SWAHILI.size(), 38);
+  ASSERT_EQ(KEYWORDS_YORUBA.size(), 38);
 }
 
 TEST_F(LexerTest, FrencDialect) {

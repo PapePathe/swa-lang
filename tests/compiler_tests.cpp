@@ -1295,14 +1295,51 @@ TEST_F(JITOutputTest, Size_Of_Array) {
   assertSwaOutput(program, "5 2 3 2");
 }
 
-TEST_F(JITOutputTest, Size_As_Variable_Name) {
+TEST_F(JITOutputTest, Error_Variable_Named_Size) {
   std::string program = R"(
     dialect:english;
     start() int {
-      let a [5]int;
-      let size int := size(a);
-      print(size);
+      let size int := 5;
       return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Unexpected token: ```size```\n"
+      "  --> swa_source:4:11\n"
+      "   |\n"
+      " 4 |       let size int := 5;\n"
+      "   |           "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Size_In_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable a [5]entier;
+      afficher(taille(a));
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5");
+}
+
+TEST_F(JITOutputTest, Size_In_Wolof) {
+  std::string program = R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      dencukaay a [5]lëmm;
+      wone(dayo(a));
+      delloo 0;
     }
   )";
 
@@ -1432,18 +1469,13 @@ TEST_F(JITOutputTest, Error_Size_Without_Argument) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Wrong number of arguments\n"
-      "  --> swa_source:4:14\n"
+      "\x1B[1;31merror\x1B[0m: Expected expression but got )\n"
+      "  --> swa_source:4:19\n"
       "   |\n"
       " 4 |       return size();\n"
-      "   |              "
+      "   |                   "
       "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      " Function 'size' expects 1 argument(s) but got 0\n"
+      "\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -1460,24 +1492,16 @@ TEST_F(JITOutputTest, Error_Function_Named_Size) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Function name already used\n"
-      "  --> swa_source:3:5\n"
+      "\x1B[1;31merror\x1B[0m: Unexpected token: ```size```\n"
+      "  --> swa_source:3:10\n"
       "   |\n"
       " 3 |     func size() {\n"
-      "   |     "
+      "   |          "
       "\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      " size is built into swa\n"
-      "   | \x1B[1;36mhelp\x1B[0m: choose another name\n"
+      "\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

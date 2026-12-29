@@ -218,6 +218,23 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
+void TypeCheckVisitor::Visit(SizeExpr *expr) {
+  expr->Value->Accept(*this);
+  const Type *type = expr->Value->datatype.get();
+  if (type->GetKind() == TypeKind::Array ||
+      type->GetKind() == TypeKind::Slice) {
+    expr->datatype = std::make_unique<TypeInt>(expr->span);
+    return;
+  }
+
+  if (type->GetKind() != TypeKind::DirtyType) {
+    errors.push_back(CodeGenException(
+        "Incompatible argument type", expr->Value->span,
+        "size works on arrays but got " + type->GetName(), ""));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+}
+
 void TypeCheckVisitor::Visit(ZeroExpr *expr) {
   expr->datatype = std::make_unique<TypePointer>(
       std::make_unique<TypeVoid>(expr->span), expr->span);
@@ -401,12 +418,6 @@ static bool alwaysReturns(const BlockExpr *block) {
 }
 
 void TypeCheckVisitor::Visit(FuncExpr *expr) {
-  if (expr->Proto->Name == "size") {
-    errors.push_back(
-        CodeGenException("Function name already used", expr->Proto->span,
-                         "size is built into swa", "choose another name"));
-  }
-
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
     if (retval == nullptr) {
@@ -687,39 +698,8 @@ static bool arrayToSlice(const Type *expected, const Type *actual) {
          elementType(expected)->IsEqual(elementType(actual));
 }
 
-void TypeCheckVisitor::CheckSizeCall(CallExpr *expr) {
-  expr->datatype = std::make_unique<TypeInt>(expr->span);
-  if (expr->Args.size() != 1) {
-    errors.push_back(
-        CodeGenException("Wrong number of arguments", expr->span,
-                         "Function 'size' expects 1 argument(s) but got " +
-                             std::to_string(expr->Args.size()),
-                         ""));
-    expr->datatype = std::make_unique<TypeDirty>(expr->span);
-    return;
-  }
-
-  Expr *argument = expr->Args[0].get();
-  argument->Accept(*this);
-  const auto kind = argument->datatype->GetKind();
-  if (kind == TypeKind::Array || kind == TypeKind::Slice) {
-    return;
-  }
-  if (kind != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException(
-        "Incompatible argument type", argument->span,
-        "size works on arrays but got " + argument->datatype->GetName(), ""));
-  }
-  expr->datatype = std::make_unique<TypeDirty>(expr->span);
-}
-
 void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
-  if (expr->IsSizeCall()) {
-    CheckSizeCall(expr);
-    return;
-  }
-
   expr->Callee->Accept(*this);
 
   for (auto &arg : expr->Args) {

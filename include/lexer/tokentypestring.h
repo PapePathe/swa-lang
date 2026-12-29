@@ -124,6 +124,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "DIALECT";
   case TokenType::ZERO:
     return "ZERO";
+  case TokenType::SIZE:
+    return "SIZE";
   case TokenType::WHITESPACE:
     return "WHITESPACE";
   case TokenType::COMMENT:
