@@ -1329,149 +1329,149 @@ TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_After_If) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      func f(x int) int {
-        if x > 0 {
-          return 1;
-        }
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      if x > 0 {
+        return 1;
       }
-      start() int {
-        print(f(0));
-        return 0;
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:7:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:7:5\n"
+      "   |\n"
+      " 7 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_In_Else) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      func f(x int) string {
-        if x > 0 {
-          return "positive";
-        } else {
-          print("other");
-        }
+  std::string program = R"(
+    dialect:english;
+    func f(x int) string {
+      if x > 0 {
+        return "positive";
+      } else {
+        print("other");
       }
-      start() int {
-        print(f(0));
-        return 0;
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:9:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return String"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:9:5\n"
+      "   |\n"
+      " 9 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_In_Empty_Function) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      func f(x int) int {
-      }
-      start() int {
-        print(f(0));
-        return 0;
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:4:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_After_While) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      func f(x int) int {
-        while x < 3 {
-          return x;
-        }
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      while x < 3 {
+        return x;
       }
-      start() int {
-        print(f(0));
-        return 0;
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:7:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:7:5\n"
+      "   |\n"
+      " 7 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_After_Break) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      func f(x int) int {
-        while true {
-          if x > 3 {
-            break;
-          }
-          x := x + 1;
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      while true {
+        if x > 3 {
+          break;
         }
+        x := x + 1;
       }
-      start() int {
-        print(f(0));
-        return 0;
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:10:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:10:5\n"
+      "   |\n"
+      " 10 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Return_In_Start) {
-  std::string output = runAndCapture([&]() {
-    std::string program = R"(
-      dialect:english;
-      start() int {
-        print("hello");
-      }
-    )";
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(program), 1);
-  });
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("hello");
+    }
+  )";
 
-  EXPECT_NE(output.find("Missing return\n  --> swa_source:5:7\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:5:5\n"
+      "   |\n"
+      " 5 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Return_In_If_And_Else) {
