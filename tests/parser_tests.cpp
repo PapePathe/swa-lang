@@ -1,6 +1,6 @@
 #include "ast/node.h"
+#include "errors/error.h"
 #include "lexer/lexer.h"
-#include "parser/exception.h"
 #include <cstddef>
 #include <exception>
 #include <gtest/gtest.h>
@@ -147,12 +147,12 @@ public:
       // Force evaluation of the program execution block
       auto ast = parser.parseProgram();
       FAIL() << "Parser unexpectedly succeeded for invalid source: " << source;
-    } catch (const ParserException &err) {
+    } catch (const SwaError &err) {
       // Verify the primary structural message details
-      EXPECT_EQ(err.getMessage(), expectedMessage);
+      EXPECT_EQ(err.in("english").title, expectedMessage);
 
       // Use a getter on your exception to verify the contextual label text
-      EXPECT_EQ(err.getLabelText(), expectedLabel);
+      EXPECT_EQ(err.in("english").label, expectedLabel);
 
       // Verify the span points to the exact problem byte range
       Span errorSpan = err.getSpan();
@@ -162,7 +162,7 @@ public:
           << "Mismatched end offset for error in: " << source;
     } catch (...) {
       FAIL() << "Parser threw an unexpected exception type instead of "
-                "ParserException";
+                "SwaError";
     }
   }
 };
@@ -272,7 +272,7 @@ TEST_F(ParserTests, Zero_And_Address_Of) {
 }
 
 TEST_F(ParserTests, Address_Of_Needs_A_Name) {
-  ASSERT_THROW(PARSE_PROGRAM("f(&1);", 1), ParserException);
+  ASSERT_THROW(PARSE_PROGRAM("f(&1);", 1), SwaError);
 }
 
 TEST_F(ParserTests, Pointer_To_Pointer_Type) {
@@ -304,8 +304,7 @@ TEST_F(ParserTests, Dep_Block) {
 }
 
 TEST_F(ParserTests, Dep_Block_Without_Library) {
-  ASSERT_THROW(PARSE_PROGRAM("dep { func abs(x int) int; }", 1),
-               ParserException);
+  ASSERT_THROW(PARSE_PROGRAM("dep { func abs(x int) int; }", 1), SwaError);
 }
 
 TEST_F(ParserTests, Module_Path_Call) {
@@ -323,13 +322,13 @@ TEST_F(ParserTests, Module_Path_Call) {
 }
 
 TEST_F(ParserTests, Module_Path_Without_Name) {
-  ASSERT_THROW(PARSE_PROGRAM("print(math::(2.0));", 1), ParserException);
+  ASSERT_THROW(PARSE_PROGRAM("print(math::(2.0));", 1), SwaError);
 }
 
 TEST_F(ParserTests, Dep_Function_With_Body) {
   ASSERT_THROW(
       PARSE_PROGRAM("dep \"c\" { func abs(x int) int { return x; } }", 1),
-      ParserException);
+      SwaError);
 }
 
 TEST_F(ParserTests, ParseEmptyPrintStatement) {
@@ -337,7 +336,7 @@ TEST_F(ParserTests, ParseEmptyPrintStatement) {
   auto tokens = getTokens(input);
   Parser parser(tokens);
 
-  ASSERT_THROW(parser.parseProgram(), ParserException);
+  ASSERT_THROW(parser.parseProgram(), SwaError);
 }
 
 TEST_F(ParserTests, ParseEmptyPrintFStatement) {
@@ -345,7 +344,7 @@ TEST_F(ParserTests, ParseEmptyPrintFStatement) {
   auto tokens = getTokens(input);
   Parser parser(tokens);
 
-  ASSERT_THROW(parser.parseProgram(), ParserException);
+  ASSERT_THROW(parser.parseProgram(), SwaError);
 }
 
 TEST_F(ParserTests, ParseInvalidPrintFStatement) {
@@ -353,7 +352,7 @@ TEST_F(ParserTests, ParseInvalidPrintFStatement) {
   auto tokens = getTokens(input);
   Parser parser(tokens);
 
-  ASSERT_THROW(parser.parseProgram(), ParserException);
+  ASSERT_THROW(parser.parseProgram(), SwaError);
 }
 
 TEST_F(ParserTests, ParsePrintFStatement) {

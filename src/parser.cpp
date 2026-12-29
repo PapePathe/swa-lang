@@ -3,7 +3,9 @@
 #include "lexer/lexer.h"
 #include "lexer/tokentype.h"
 #include <cstdlib>
+#include <errors/parser_errors.h>
 #include <iostream>
+#include <lexer/tokentypestring.h>
 #include <memory>
 #include <parser/parser.h>
 #include <stdexcept>
@@ -21,25 +23,19 @@ Token Parser::current() {
 Token Parser::previous() { return tokens[pos - 1]; }
 Token Parser::expect(TokenType type) {
   if (isAtEnd()) {
-    throw ParserException("Unexpected end of file. Expected: " +
-                              std::to_string((int)type) + " " + current().value,
-                          current().span);
+    throw UnexpectedEndOfFile(current().span, type);
   }
 
   if (current().type == type) {
     return tokens[pos++];
   }
 
-  throw ParserException("Unexpected token: ```" + current().value + "```",
-                        current().span);
+  throw UnexpectedToken(current().span, current().value);
 }
-Token Parser::expect(
-    TokenType type,
-    std::function<ParserException(Span errorSpan)> errorHandler) {
+Token Parser::expect(TokenType type,
+                     std::function<SwaError(Span errorSpan)> errorHandler) {
   if (isAtEnd()) {
-    throw ParserException("Unexpected end of file. Expected: " +
-                              std::to_string((int)type) + " " + current().value,
-                          current().span);
+    throw UnexpectedEndOfFile(current().span, type);
   }
 
   if (current().type == type) {
@@ -261,7 +257,7 @@ std::unique_ptr<Expr> Parser::parseAsserts() {
   }
 
   default:
-    throw ParserException("unknown assertion for token ", current().span);
+    throw std::logic_error("unknown assertion " + current().value);
   }
 }
 
@@ -278,7 +274,7 @@ void Parser::parseTest() {
 
 std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
   auto span = callee->span;
-  auto tok = expect(TokenType::OPEN_PAREN);
+  expect(TokenType::OPEN_PAREN);
 
   std::vector<std::unique_ptr<Expr>> args;
 
@@ -295,12 +291,8 @@ std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
     }
   }
 
-  auto lasttok = expect(TokenType::CLOSE_PAREN, [tok](Span s) {
-    return ParserException(
-        "unclosed function call parameter block", s,
-        "expected a closing ')' to match the open parenthesis",
-        "add a closing parenthesis to terminate the call parameters list");
-  });
+  auto lasttok =
+      expect(TokenType::CLOSE_PAREN, [](Span s) { return UnclosedCall(s); });
   span.end = lasttok.span.end;
 
   if (auto name = dynamic_cast<IdExpr *>(callee.get())) {
@@ -373,8 +365,7 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
   }
 
   if (!expr) {
-    throw ParserException("Expected expression but got " + current().value,
-                          current().span, "", "");
+    throw ExpectedExpression(current().span, current().value);
   }
 
   return expr;
@@ -386,12 +377,8 @@ std::unique_ptr<Expr> Parser::parseArrayAccess(std::unique_ptr<Expr> sequence) {
 
   auto indexExpr = parseExpression(0);
 
-  auto lasttok = expect(TokenType::CLOSE_BRACKET, [openTok](Span s) {
-    return ParserException(
-        "Missing closing bracket in array subscript access site", s,
-        "Expected a matching ']' to finish indexing calculations",
-        "Add a closing bracket ']'");
-  });
+  auto lasttok =
+      expect(TokenType::CLOSE_BRACKET, [](Span s) { return UnclosedIndex(s); });
 
   s.end = lasttok.span.end;
 
@@ -410,8 +397,7 @@ std::unique_ptr<Expr> Parser::parseArrayInitExpr() {
     if (current().type == TokenType::COMMA) {
       expect(TokenType::COMMA);
     } else if (current().type != TokenType::CLOSE_BRACKET) {
-      throw ParserException("Expected comma or ']' in array initializer",
-                            current().span);
+      throw ArrayElementsNotSeparated(current().span);
     }
   }
 
@@ -440,9 +426,7 @@ std::unique_ptr<Expr> Parser::parseWhile() {
 std::unique_ptr<Expr> Parser::parseLoopJump() {
   auto keyword = expect(current().type);
   auto lasttok = expect(TokenType::SEMICOLON, [keyword](Span s) {
-    return ParserException("'" + keyword.value +
-                               "' must be terminated by a semi colon",
-                           s, "", "add ; after '" + keyword.value + "'");
+    return JumpWithoutSemicolon(s, keyword.value);
   });
   Span span{keyword.span.start, lasttok.span.end};
 
@@ -456,10 +440,8 @@ std::unique_ptr<Expr> Parser::parseAssignment(std::unique_ptr<Expr> target,
                                               Location start) {
   expect(TokenType::ASSIGNMENT);
   auto value = parseExpression();
-  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
-    return ParserException("expected assignment to end with a semicolon", s, "",
-                           "");
-  });
+  auto lasttok = expect(TokenType::SEMICOLON,
+                        [](Span s) { return AssignmentWithoutSemicolon(s); });
 
   return std::make_unique<AssignExpr>(std::move(target), std::move(value),
                                       Span(start, lasttok.span.end));
@@ -476,10 +458,8 @@ std::unique_ptr<Expr> Parser::parseMultiAssignment(std::unique_ptr<Expr> first,
 
   expect(TokenType::ASSIGNMENT);
   auto value = parseExpression();
-  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
-    return ParserException("expected assignment to end with a semicolon", s, "",
-                           "");
-  });
+  auto lasttok = expect(TokenType::SEMICOLON,
+                        [](Span s) { return AssignmentWithoutSemicolon(s); });
 
   return std::make_unique<MultiAssignExpr>(std::move(targets), std::move(value),
                                            Span(start, lasttok.span.end));
@@ -533,9 +513,7 @@ std::unique_ptr<Expr> Parser::parseReturn() {
   }
 
   auto lasttok = expect(TokenType::SEMICOLON, [ret](Span s) {
-    return ParserException(
-        "return statement must be terminated by a semi colon", s, "",
-        "add ; after the return statement");
+    return StatementWithoutSemicolon(s, ret.value);
   });
   span.end = lasttok.span.end;
 
@@ -583,21 +561,17 @@ std::unique_ptr<Expr> Parser::parsePrintFormatted() {
 
   expect(TokenType::CLOSE_PAREN);
   auto lasttok = expect(TokenType::SEMICOLON, [tok](Span s) {
-    return ParserException(
-        "formatted print statement must be terminated by a semi colon", s, "",
-        "add ; after the print_f statement");
+    return FormattedPrintWithoutSemicolon(s, tok.value);
   });
   span.end = lasttok.span.end;
 
   if (values.size() == 0) {
-    throw ParserException("formatted print expr should have at least one value",
-                          span);
+    throw EmptyFormattedPrint(span);
   }
 
   auto format = dynamic_cast<StrExpr *>(values[0].get());
   if (format == nullptr) {
-    throw ParserException(
-        "First arg to formatted print expr should be a string", span);
+    throw PrintFormatNotAString(span);
   }
 
   return std::make_unique<Formatted_Print_Expr>(std::move(values), span);
@@ -620,13 +594,12 @@ std::unique_ptr<Expr> Parser::parsePrint() {
 
   expect(TokenType::CLOSE_PAREN);
   auto lasttok = expect(TokenType::SEMICOLON, [tok](Span s) {
-    return ParserException("print statement must be terminated by a semi colon",
-                           s, "", "add ; after the print statement");
+    return StatementWithoutSemicolon(s, tok.value);
   });
   span.end = lasttok.span.end;
 
   if (values.size() == 0) {
-    throw ParserException("print expr should have at least one value", span);
+    throw EmptyPrint(span);
   }
 
   return std::make_unique<PrintExpr>(std::move(values), span);
@@ -699,10 +672,8 @@ std::unique_ptr<Type> Parser::parseType() {
       size = expect(TokenType::NUMBER).value;
       slice = false;
     }
-    expect(TokenType::CLOSE_BRACKET, [span](Span s) {
-      auto msg = "expected close bracket in array or slice";
-      return ParserException(msg, s, "", "");
-    });
+    expect(TokenType::CLOSE_BRACKET,
+           [](Span s) { return UnclosedArrayType(s); });
     auto typ = parseType();
 
     span.end = typ->span.end;
@@ -736,8 +707,7 @@ std::unique_ptr<Type> Parser::parseType() {
         std::make_unique<TypePointer>(std::move(t), span), span);
   }
 
-  throw ParserException("Unexpected type: ```" + current().value + "```",
-                        tok.span);
+  throw UnexpectedType(tok.span, tok.value);
 }
 
 std::unique_ptr<Type> Parser::parseReturnType() {
@@ -755,8 +725,7 @@ std::unique_ptr<Type> Parser::parseReturnType() {
   span.end = expect(TokenType::CLOSE_PAREN).span.end;
 
   if (types.size() < 2) {
-    throw ParserException("Expected several return types", span, "",
-                          "write one return type without parentheses");
+    throw SingleReturnType(span);
   }
   return std::make_unique<TypeTuple>(std::move(types), span);
 }
@@ -867,10 +836,8 @@ std::unique_ptr<Expr> Parser::parseDeclaration() {
     value = parseExpression();
   }
 
-  auto lasttok = expect(TokenType::SEMICOLON, [name](Span s) {
-    return ParserException(
-        "expected variable declaration to end with a semicolon", s, "", "");
-  });
+  auto lasttok = expect(TokenType::SEMICOLON,
+                        [](Span s) { return DeclarationWithoutSemicolon(s); });
   span.end = lasttok.span.end;
 
   return std::make_unique<DeclarationExpr>(name.value, std::move(value),
@@ -893,10 +860,8 @@ Parser::parseMultiDeclaration(std::unique_ptr<DeclarationExpr> first,
 
   expect(TokenType::ASSIGNMENT);
   auto value = parseExpression();
-  auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
-    return ParserException(
-        "expected variable declaration to end with a semicolon", s, "", "");
-  });
+  auto lasttok = expect(TokenType::SEMICOLON,
+                        [](Span s) { return DeclarationWithoutSemicolon(s); });
   span.end = lasttok.span.end;
 
   return std::make_unique<MultiDeclarationExpr>(std::move(variables),
@@ -938,9 +903,7 @@ std::unique_ptr<Expr> Parser::createBinaryNode(TokenType op,
     return std::make_unique<Logical_Or_Expr>(std::move(left), std::move(right),
                                              span);
   default:
-    throw ParserException("Unknown operator in expression `" + current().value +
-                              "`",
-                          current().span);
+    throw std::logic_error("unknown operator " + tokenTypeToString(op));
   }
 }
 
@@ -1004,8 +967,7 @@ std::unique_ptr<Expr> Parser::parseExpression(int minPrecedence) {
   }
 
   if (!left) {
-    throw ParserException("left is a nullptr " + current().value,
-                          current().span);
+    throw std::logic_error("expression without a left side");
   }
 
   return left;
