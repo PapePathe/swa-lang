@@ -107,10 +107,6 @@ std::unique_ptr<Expr> Parser::parseStatement() {
       current().type == TokenType::CONTINUE) {
     return parseLoopJump();
   }
-  if (current().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() &&
-      tokens[pos + 1].type == TokenType::ASSIGNMENT) {
-    return parseAssignment();
-  }
   if (current().type == TokenType::TEST) {
     parseTest();
     return nullptr;
@@ -132,7 +128,11 @@ std::unique_ptr<Expr> Parser::parseStatement() {
 
   trace("end parse statement\n");
 
+  const Location start = current().span.start;
   auto expr = parseExpression();
+  if (!isAtEnd() && current().type == TokenType::ASSIGNMENT) {
+    return parseAssignment(std::move(expr), start);
+  }
   if (!isAtEnd() && current().type == TokenType::SEMICOLON) {
     expect(TokenType::SEMICOLON);
   }
@@ -440,8 +440,8 @@ std::unique_ptr<Expr> Parser::parseLoopJump() {
   return std::make_unique<ContinueExpr>(span);
 }
 
-std::unique_ptr<Expr> Parser::parseAssignment() {
-  auto name = expect(TokenType::IDENTIFIER);
+std::unique_ptr<Expr> Parser::parseAssignment(std::unique_ptr<Expr> target,
+                                              Location start) {
   expect(TokenType::ASSIGNMENT);
   auto value = parseExpression();
   auto lasttok = expect(TokenType::SEMICOLON, [](Span s) {
@@ -449,10 +449,8 @@ std::unique_ptr<Expr> Parser::parseAssignment() {
                            "");
   });
 
-  Span span = name.span;
-  span.end = lasttok.span.end;
-  return std::make_unique<AssignExpr>(
-      std::make_unique<IdExpr>(name.value, name.span), std::move(value), span);
+  return std::make_unique<AssignExpr>(std::move(target), std::move(value),
+                                      Span(start, lasttok.span.end));
 }
 
 std::unique_ptr<Expr> Parser::parseIf() {

@@ -210,9 +210,9 @@ public:
 
 class AssignExpr : public Expr {
 public:
-  std::unique_ptr<IdExpr> Target;
+  std::unique_ptr<Expr> Target;
   std::unique_ptr<Expr> Value;
-  AssignExpr(std::unique_ptr<IdExpr> target, std::unique_ptr<Expr> value,
+  AssignExpr(std::unique_ptr<Expr> target, std::unique_ptr<Expr> value,
              Span s)
       : Target(std::move(target)), Value(std::move(value)), Expr(s) {}
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }

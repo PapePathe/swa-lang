@@ -258,7 +258,9 @@ TEST_F(ParserTests, Assignment) {
 
   auto assign = dynamic_cast<AssignExpr *>(stmts[0].get());
   ASSERT_NE(assign, nullptr);
-  ASSERT_EQ(assign->Target->Name, "x");
+  auto target = dynamic_cast<IdExpr *>(assign->Target.get());
+  ASSERT_NE(target, nullptr);
+  ASSERT_EQ(target->Name, "x");
   ASSERT_NE(dynamic_cast<AddExpr *>(assign->Value.get()), nullptr);
   ASSERT_EQ(assign->span.start.offset, 0);
   ASSERT_EQ(assign->span.end.offset, 11);
