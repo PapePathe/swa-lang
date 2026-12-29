@@ -4,12 +4,15 @@
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
 #include <cstdlib>
+#include <errors/error.h>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
 #include <lexer/keywords.h>
+#include <regex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <sys/wait.h>
@@ -445,6 +448,114 @@ TEST_F(JITOutputTest, Error_Unknown_Dialect) {
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Dialect_Keyword_Of_Another_Dialect) {
+  std::string program = R"(dialect:french; demarrer() entier { retourner 0; })";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: mauvais mot-clé pour le dialecte french\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | dialect:french; demarrer() entier { retourner 0; }\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez dialecte:french;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Unknown_Module) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      retourner nope::f();
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: module inconnu 'nope'\n"
+      "  --> swa_source:4:17\n"
+      "   |\n"
+      " 4 |       retourner nope::f();\n"
+      "   |                 "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m nope.swa n'est ni à côté de ce fichier ni dans la "
+      "bibliothèque standard\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Without_A_Translation_Is_In_English) {
+  std::string program = R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      delloo nope::f();
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unknown module 'nope'\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       delloo nope::f();\n"
+      "   |              "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m no nope.swa next to this file or in the standard "
+      "library\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      arreter
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: 'arreter' must be terminated by a semi colon\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       arreter\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: add ; after 'arreter'\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+static std::set<std::string> placeholdersIn(const Message &message) {
+  const std::string text = message.title + message.label + message.help;
+  const std::regex pattern("\\{[^}]*\\}");
+  return {std::sregex_token_iterator(text.begin(), text.end(), pattern),
+          std::sregex_token_iterator()};
+}
+
+TEST(MessagesTest, Translations_Use_The_English_Placeholders) {
+  const auto &english = MESSAGES.at("english").errors;
+  for (const auto &[dialect, messages] : MESSAGES) {
+    for (const auto &[id, message] : messages.errors) {
+      ASSERT_EQ(english.count(id), 1u) << dialect << ": " << message.title;
+      EXPECT_EQ(placeholdersIn(message), placeholdersIn(english.at(id)))
+          << dialect << ": " << message.title;
+    }
+  }
+}
+
+TEST(MessagesTest, Placeholders_Are_Filled_Once) {
+  EXPECT_EQ(fillPlaceholders("{a} and {b}", {{"a", "{b}"}, {"b", "two"}}),
+            "{b} and two");
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Keyword_Of_Another_Dialect) {
@@ -7762,6 +7873,32 @@ TEST_F(CliTest, Floats_Limit_With_Not_A_Number_Stops) {
   EXPECT_EQ(
       readFile("err.txt"),
       "floats::limit: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, French_Program_With_Start_In_An_English_Module) {
+  writeSource("extra.swa", R"(dialect:english; start() int { return 0; })");
+  writeSource("main.swa", R"swa(
+    dialecte:french;
+    demarrer() entier {
+      retourner extra::f();
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "examples/main.swa"}, out, err), 1);
+  EXPECT_EQ(out,
+            "\x1B[1;31merreur\x1B[0m: un module ne peut pas définir demarrer\n"
+            "  --> examples/extra.swa:1:18\n"
+            "   |\n"
+            " 1 | dialect:english; start() int { return 0; }\n"
+            "   |                  "
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m seul le fichier du programme "
+            "contient demarrer\n"
+            "\n");
 }
 
 TEST_F(CliTest, Io_Die) {

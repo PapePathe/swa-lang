@@ -1,0 +1,37 @@
+#pragma once
+
+#include <errors/error.h>
+
+#include <string>
+
+class MissingDialectLine : public SwaError {
+public:
+  explicit MissingDialectLine(Span span)
+      : SwaError(ErrorId::MissingDialectLine, span) {}
+};
+
+class UnknownDialect : public SwaError {
+public:
+  UnknownDialect(Span span, const std::string &dialect)
+      : SwaError(ErrorId::UnknownDialect, span, {{"dialect", dialect}}) {}
+};
+
+class WrongDialectKeyword : public SwaError {
+public:
+  WrongDialectKeyword(Span span, const std::string &dialect,
+                      const std::string &keyword)
+      : SwaError(ErrorId::WrongDialectKeyword, span,
+                 {{"dialect", dialect}, {"keyword", keyword}}) {}
+};
+
+class StartInModule : public SwaError {
+public:
+  explicit StartInModule(Span span) : SwaError(ErrorId::StartInModule, span) {}
+};
+
+class UnknownModule : public SwaError {
+public:
+  UnknownModule(Span span, const std::string &module, const std::string &file)
+      : SwaError(ErrorId::UnknownModule, span,
+                 {{"module", module}, {"file", file}}) {}
+};

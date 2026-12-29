@@ -1,6 +1,6 @@
 #include <compiler/modules.h>
+#include <errors/module_errors.h>
 #include <lexer/keywords.h>
-#include <parser/exception.h>
 #include <parser/parser.h>
 
 #include <llvm/Support/FileSystem.h>
@@ -28,7 +28,13 @@ struct ModuleReference {
   std::filesystem::path directory;
 };
 
-const Keywords &detectDialect(const std::string &source, size_t base) {
+struct DialectLine {
+  Token word;
+  Token name;
+  const Keywords &keywords;
+};
+
+DialectLine readDialectLine(const std::string &source, size_t base) {
   const size_t end = source.find(';');
   auto header = Lexer(source.substr(0, end), {}).tokenize();
   for (auto &token : header) {
@@ -40,34 +46,33 @@ const Keywords &detectDialect(const std::string &source, size_t base) {
       header[0].type != TokenType::IDENTIFIER ||
       header[1].type != TokenType::COLON ||
       header[2].type != TokenType::IDENTIFIER) {
-    throw ParserException("missing dialect line", header[0].span, "",
-                          "start the file with a line such as "
-                          "dialect:english;");
+    throw MissingDialectLine(header[0].span);
   }
 
-  const Token &word = header[0];
   const Token &name = header[2];
   auto dialect = DIALECTS.find(name.value);
   if (dialect == DIALECTS.end()) {
-    throw ParserException("unknown dialect '" + name.value + "'", name.span);
+    throw UnknownDialect(name.span, name.value);
   }
 
-  const Keywords &keywords = *dialect->second;
+  return {header[0], name, *dialect->second};
+}
+
+void checkDialectKeyword(const DialectLine &line) {
+  const Keywords &keywords = line.keywords;
   auto expected =
       std::find_if(keywords.begin(), keywords.end(), [](const auto &keyword) {
         return keyword.second == TokenType::DIALECT;
       });
-  if (word.value != expected->first) {
-    throw ParserException("wrong keyword for the " + name.value + " dialect",
-                          word.span, "",
-                          "write " + expected->first + ":" + name.value + ";");
+  if (line.word.value != expected->first) {
+    throw WrongDialectKeyword(line.word.span, line.name.value, expected->first);
   }
-
-  return keywords;
 }
 
-ParsedFile parseFile(const std::string &source, size_t base) {
-  Lexer lexer(source, detectDialect(source, base));
+ParsedFile parseFile(const std::string &source, size_t base,
+                     const DialectLine &dialect) {
+  checkDialectKeyword(dialect);
+  Lexer lexer(source, dialect.keywords);
   auto tokens = lexer.tokenize();
   for (auto &token : tokens) {
     token.span.start.offset += base;
@@ -104,9 +109,7 @@ void qualifyNames(ParsedFile &file, const std::string &module) {
   for (auto &stmt : file.program->Exprs) {
     if (auto function = dynamic_cast<FuncExpr *>(stmt.get())) {
       if (function->Proto->Name == "main") {
-        throw ParserException("a module cannot define start",
-                              function->Proto->span,
-                              "only the program's own file has start");
+        throw StartInModule(function->Proto->span);
       }
       functions.insert(function->Proto->Name);
       function->Proto->Name = module + "::" + function->Proto->Name;
@@ -150,7 +153,9 @@ std::string findStdDirectory() {
 
 LoadedProgram loadProgram(const std::string &source,
                           const std::string &sourceName, SourceManager &sm) {
-  auto main = parseFile(source, 0);
+  const auto dialect = readDialectLine(source, 0);
+  sm.setDialect(dialect.name.value);
+  auto main = parseFile(source, 0, dialect);
   std::vector<ModuleReference> pending;
   addReferences(pending, main, std::filesystem::path(sourceName).parent_path());
 
@@ -172,14 +177,11 @@ LoadedProgram loadProgram(const std::string &source,
 
     std::string contents;
     if (!readFile(path, contents)) {
-      throw ParserException("unknown module '" + module.name + "'", module.span,
-                            "no " + fileName +
-                                " next to this file or in the standard "
-                                "library");
+      throw UnknownModule(module.span, module.name, fileName);
     }
 
     size_t base = sm.addFile(contents, path.string());
-    auto file = parseFile(contents, base);
+    auto file = parseFile(contents, base, readDialectLine(contents, base));
     qualifyNames(file, module.name);
     addReferences(pending, file, path.parent_path());
 
