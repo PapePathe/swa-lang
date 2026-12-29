@@ -1,0 +1,19 @@
+dialect:english;
+
+start() int {
+  let fruits [4]string := ["mango", "banana", "orange", "papaya"];
+  let prices [4]int := [200, 50, 100, 500];
+  let sold [4]int := [12, 40, 25, 3];
+
+  let money [4]int := prices * sold;
+
+  let total int := 0;
+  let i int := 0;
+  while i < 4 {
+    print_f("%s: %d\n", fruits[i], money[i]);
+    total := total + money[i];
+    i := i + 1;
+  }
+  print_f("total: %d\n", total);
+  return 0;
+}

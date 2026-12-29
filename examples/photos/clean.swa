@@ -1,0 +1,154 @@
+dialect:english;
+
+dep "c" {
+  func fdopen(number int, mode string) *byte;
+  func fgets(line *byte, size int, file *byte) *byte;
+  func strtok(line *byte, separator string) *byte;
+  func strdup(text string) *byte;
+  func fopen(name *byte, mode string) *byte;
+  func fclose(file *byte) int;
+  func getc(file *byte) int;
+  func putc(value int, file *byte) int;
+  func fputs(text string, file *byte) int;
+}
+
+let photos [64]*byte;
+
+func read_number(file *byte) int {
+  let c int := getc(file);
+  while c = 32 || c = 10 || c = 13 || c = 9 || c = 35 {
+    if c = 35 {
+      while c != 10 && c != -1 {
+        c := getc(file);
+      }
+    }
+    c := getc(file);
+  }
+
+  if c < 48 || c > 57 {
+    return -1;
+  }
+  let number int := 0;
+  while c >= 48 && c <= 57 {
+    number := number * 10 + c - 48;
+    c := getc(file);
+  }
+  return number;
+}
+
+func write_number(number int, file *byte) int {
+  if number > 9 {
+    write_number(number / 10, file);
+  }
+  putc(48 + number - number / 10 * 10, file);
+  return 0;
+}
+
+func open_photo(name *byte) *byte {
+  let file *byte := fopen(name, "rb");
+  if file = zero {
+    print("cannot open this photo: ");
+    return zero;
+  }
+  if getc(file) != 80 || getc(file) != 54 {
+    print("not a binary PPM photo: ");
+    fclose(file);
+    return zero;
+  }
+  return file;
+}
+
+start() int {
+  let names *byte := fdopen(0, "r");
+  let line [1000]byte;
+  let count int := 0;
+  let width int := 0;
+  let height int := 0;
+
+  while count < 64 {
+    let name *byte := fgets(line, 1000, names);
+    if name = zero {
+      break;
+    }
+    strtok(name, "\n");
+    let photo *byte := open_photo(name);
+    if photo = zero {
+      print_f("%s\n", name);
+      return 1;
+    }
+
+    let w int := read_number(photo);
+    let h int := read_number(photo);
+    let brightest int := read_number(photo);
+    if w < 1 || h < 1 || brightest != 255 {
+      print_f("only 8 bit photos work: %s\n", name);
+      return 1;
+    }
+    if count > 0 && (w != width || h != height) {
+      print_f("this photo has a different size: %s\n", name);
+      return 1;
+    }
+
+    width := w;
+    height := h;
+    photos[count] := photo;
+    count := count + 1;
+  }
+
+  if count < 2 {
+    print("give me the names of at least two photos, one per line\n");
+    return 1;
+  }
+
+  let clean *byte := fopen(strdup("clean.ppm"), "wb");
+  if clean = zero {
+    print("cannot write clean.ppm\n");
+    return 1;
+  }
+  fputs("P6\n", clean);
+  write_number(width, clean);
+  putc(32, clean);
+  write_number(height, clean);
+  fputs("\n255\n", clean);
+
+  let left int := width * height * 3;
+  while left > 0 {
+    let size int := 4096;
+    if left < size {
+      size := left;
+    }
+
+    let total [4096]int;
+    let p int := 0;
+    while p < count {
+      let piece [4096]int;
+      let i int := 0;
+      while i < size {
+        piece[i] := getc(photos[p]);
+        if piece[i] = -1 {
+          print_f("photo number %d is cut short\n", p + 1);
+          return 1;
+        }
+        i := i + 1;
+      }
+      total := total + piece;
+      p := p + 1;
+    }
+
+    let average [4096]int := (total + count / 2) / count;
+
+    let i int := 0;
+    while i < size {
+      putc(average[i], clean);
+      i := i + 1;
+    }
+    left := left - size;
+  }
+
+  if fclose(clean) != 0 {
+    print("cannot write clean.ppm\n");
+    return 1;
+  }
+  print_f("mixed %d photos of %d x %d into clean.ppm\n", count, width, height);
+  return 0;
+}

@@ -1,0 +1,26 @@
+dialect:english;
+
+start() int {
+  let planets [8]string := [
+    "Mercury", "Venus", "Earth", "Mars",
+    "Jupiter", "Saturn", "Uranus", "Neptune"
+  ];
+  let gravity [8]float := [3.7, 8.9, 9.8, 3.7, 23.1, 9.0, 8.7, 11.0];
+  let million_km [8]float := [
+    57.9, 108.2, 149.6, 228.0,
+    778.5, 1432.0, 2867.0, 4515.0
+  ];
+
+  let my_weight float := 30.0;
+  let light_speed float := 17.987547;
+
+  let weight [8]float := gravity / 9.8 * my_weight;
+  let light_minutes [8]float := million_km / light_speed;
+
+  let i int := 0;
+  while i < 8 {
+    print_f("%-8s a scale shows %.1f kg, sunlight takes %.1f minutes\n", planets[i], weight[i], light_minutes[i]);
+    i := i + 1;
+  }
+  return 0;
+}

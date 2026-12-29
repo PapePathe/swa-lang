@@ -1,0 +1,14 @@
+làkk:wolof;
+
+tàmbali() lëmm {
+  dencukaay njaay [4]mbind := ["ceeb", "jën", "mburu", "soow"];
+  dencukaay njëg [4]lëmm := [400, 1000, 150, 300];
+  dencukaay lim [4]lëmm := [5, 2, 10, 4];
+
+  dencukaay xaalis [4]lëmm := njëg * lim;
+
+  wone(njaay);
+  wone("\n");
+  wone(xaalis);
+  delloo 0;
+}

@@ -1,0 +1,13 @@
+dialect:english;
+
+start() int {
+  let days [7]string := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  let celsius [7]float := [31.0, 32.5, 30.0, 29.0, 33.0, 35.0, 34.5];
+
+  let fahrenheit [7]float := celsius * 1.8 + 32.0;
+
+  print(days);
+  print("\n");
+  print(fahrenheit);
+  return 0;
+}
