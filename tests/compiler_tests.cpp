@@ -340,102 +340,129 @@ TEST_F(JITOutputTest, Yoruba_Program) {
 }
 
 TEST_F(JITOutputTest, Error_Empty_Source) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run(""), 1);
-  });
+  std::string program = "";
 
-  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("start the file with a line such as "
-                        "dialect:english;"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | \n"
+      "   | \x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+      "dialect:english;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Missing_Dialect_Line) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("start() int { return 0; }"), 1);
-  });
+  std::string program = "start() int { return 0; }";
 
-  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("start the file with a line such as "
-                        "dialect:english;"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | start() int { return 0; }\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+      "dialect:english;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Line_Only_Without_Semicolon) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect:english"), 1);
-  });
+  std::string program = "dialect:english";
 
-  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("start the file with a line such as "
-                        "dialect:english;"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | dialect:english\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+      "dialect:english;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Line_Without_Colon) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect english; start() int { return 0; }"), 1);
-  });
+  std::string program = "dialect english; start() int { return 0; }";
 
-  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("start the file with a line such as "
-                        "dialect:english;"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | dialect english; start() int { return 0; }\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+      "dialect:english;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Line_Without_Semicolon) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect:english\nstart() int { return 0; }"), 1);
-  });
+  std::string program = "dialect:english\nstart() int { return 0; }";
 
-  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("start the file with a line such as "
-                        "dialect:english;"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | dialect:english\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+      "dialect:english;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Unknown_Dialect) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect:klingon; start() int { return 0; }"), 1);
-  });
+  std::string program = "dialect:klingon; start() int { return 0; }";
 
-  EXPECT_NE(output.find("unknown dialect 'klingon'\n  --> swa_source:1:9\n"),
-            std::string::npos)
-      << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unknown dialect 'klingon'\n"
+      "  --> swa_source:1:9\n"
+      "   |\n"
+      " 1 | dialect:klingon; start() int { return 0; }\n"
+      "   |         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Keyword_Of_Another_Dialect) {
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect:wolof; tàmbali() lëmm { delloo 0; }"), 1);
-  });
+  std::string program = "dialect:wolof; tàmbali() lëmm { delloo 0; }";
 
-  EXPECT_NE(output.find("wrong keyword for the wolof dialect\n"
-                        "  --> swa_source:1:1\n"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("write làkk:wolof;"), std::string::npos) << output;
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: wrong keyword for the wolof dialect\n"
+      "  --> swa_source:1:1\n"
+      "   |\n"
+      " 1 | dialect:wolof; tàmbali() lëmm { delloo 0; }\n"
+      "   | "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write làkk:wolof;\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, Print) {
