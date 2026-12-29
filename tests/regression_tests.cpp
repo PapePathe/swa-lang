@@ -893,7 +893,7 @@ TEST_F(RegressionTest, AssertEqualOnArrayElementInTest) {
 }
 
 TEST_F(RegressionTest, EmptySourceReportsMissingMain) {
-  expectOutputContains("", "main");
+  expectOutputContains("dialect:english;", "main");
 }
 
 TEST_F(RegressionTest, LargeArrayVariableCopy) {

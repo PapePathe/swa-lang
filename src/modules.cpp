@@ -5,6 +5,7 @@
 
 #include <llvm/Support/FileSystem.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -27,8 +28,46 @@ struct ModuleReference {
   std::filesystem::path directory;
 };
 
+const Keywords &detectDialect(const std::string &source, size_t base) {
+  const size_t end = source.find(';');
+  auto header = Lexer(source.substr(0, end), {}).tokenize();
+  for (auto &token : header) {
+    token.span.start.offset += base;
+    token.span.end.offset += base;
+  }
+
+  if (end == std::string::npos || header.size() != 4 ||
+      header[0].type != TokenType::IDENTIFIER ||
+      header[1].type != TokenType::COLON ||
+      header[2].type != TokenType::IDENTIFIER) {
+    throw ParserException("missing dialect line", header[0].span, "",
+                          "start the file with a line such as "
+                          "dialect:english;");
+  }
+
+  const Token &word = header[0];
+  const Token &name = header[2];
+  auto dialect = DIALECTS.find(name.value);
+  if (dialect == DIALECTS.end()) {
+    throw ParserException("unknown dialect '" + name.value + "'", name.span);
+  }
+
+  const Keywords &keywords = *dialect->second;
+  auto expected =
+      std::find_if(keywords.begin(), keywords.end(), [](const auto &keyword) {
+        return keyword.second == TokenType::DIALECT;
+      });
+  if (word.value != expected->first) {
+    throw ParserException("wrong keyword for the " + name.value + " dialect",
+                          word.span, "",
+                          "write " + expected->first + ":" + name.value + ";");
+  }
+
+  return keywords;
+}
+
 ParsedFile parseFile(const std::string &source, size_t base) {
-  Lexer lexer(source, KEYWORDS_ENGLISH);
+  Lexer lexer(source, detectDialect(source, base));
   auto tokens = lexer.tokenize();
   for (auto &token : tokens) {
     token.span.start.offset += base;

@@ -265,17 +265,24 @@ TEST_F(LexerTest, Module_Path) {
 
 TEST_F(LexerTest, AllDialectKeywordsAreEqual) {
   ASSERT_EQ(KEYWORDS_ENGLISH.size(), 36);
-  ASSERT_EQ(KEYWORDS_FRENCH.size(), 24);
+  ASSERT_EQ(KEYWORDS_FRENCH.size(), 35);
+  ASSERT_EQ(KEYWORDS_MALINKE.size(), 35);
+  ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 35);
+  ASSERT_EQ(KEYWORDS_WOLOF.size(), 35);
+  ASSERT_EQ(KEYWORDS_IGBO.size(), 35);
+  ASSERT_EQ(KEYWORDS_SWAHILI.size(), 35);
+  ASSERT_EQ(KEYWORDS_YORUBA.size(), 35);
 }
 
 TEST_F(LexerTest, FrencDialect) {
   auto tokens =
       getTokens("dialecte constante fonction sinon si tantque demarrer "
                 "afficher retourner structure variable entier entier64 octet "
-                "erreur decimal chaine booleen et ou vrai faux variadique zero",
+                "erreur decimal chaine booleen et ou vrai faux variadique zero "
+                "afficher_f",
                 KEYWORDS_FRENCH);
 
-  ASSERT_EQ(tokens.size(), 25);
+  ASSERT_EQ(tokens.size(), 26);
   AssertTokenSpan(tokens[0], TokenType::DIALECT, "dialecte", 0, 8);
   AssertTokenSpan(tokens[1], TokenType::CONST, "constante", 9, 18);
   AssertTokenSpan(tokens[3], TokenType::ELSE, "sinon", 28, 33);
@@ -299,7 +306,227 @@ TEST_F(LexerTest, FrencDialect) {
   AssertTokenSpan(tokens[21], TokenType::FALSE, "faux", 155, 159);
   AssertTokenSpan(tokens[22], TokenType::VARIADIC, "variadique", 160, 170);
   AssertTokenSpan(tokens[23], TokenType::ZERO, "zero", 171, 175);
-  AssertTokenSpan(tokens[24], TokenType::END_OF_FILE, "", 175, 175);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "afficher_f", 176, 186);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 186, 186);
+}
+
+TEST_F(LexerTest, MalinkeDialect) {
+  auto tokens = getTokens(
+      "tintin kan baara wala ni tuma atö daminen yira segin "
+      "joyoro jatelen jate jate64 seben fili caaman foy tinye wouya tinyejate "
+      "ani walima octet yira_f",
+      KEYWORDS_MALINKE);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::CONST, "tintin", 0, 6);
+  AssertTokenSpan(tokens[1], TokenType::DIALECT, "kan", 7, 10);
+  AssertTokenSpan(tokens[2], TokenType::FUNCTION, "baara", 11, 16);
+  AssertTokenSpan(tokens[3], TokenType::ELSE, "wala", 17, 21);
+  AssertTokenSpan(tokens[4], TokenType::IF, "ni", 22, 24);
+  AssertTokenSpan(tokens[5], TokenType::WHILE, "tuma", 25, 29);
+  AssertTokenSpan(tokens[6], TokenType::LET, "atö", 30, 34);
+  AssertTokenSpan(tokens[7], TokenType::MAIN, "daminen", 35, 42);
+  AssertTokenSpan(tokens[8], TokenType::PRINT, "yira", 43, 47);
+  AssertTokenSpan(tokens[9], TokenType::RETURN, "segin", 48, 53);
+  AssertTokenSpan(tokens[10], TokenType::STRUCT, "joyoro", 54, 60);
+  AssertTokenSpan(tokens[11], TokenType::FLOAT, "jatelen", 61, 68);
+  AssertTokenSpan(tokens[12], TokenType::INT, "jate", 69, 73);
+  AssertTokenSpan(tokens[13], TokenType::INT, "jate64", 74, 80);
+  AssertTokenSpan(tokens[14], TokenType::STRING, "seben", 81, 86);
+  AssertTokenSpan(tokens[15], TokenType::ERROR, "fili", 87, 91);
+  AssertTokenSpan(tokens[16], TokenType::VARIADIC, "caaman", 92, 98);
+  AssertTokenSpan(tokens[17], TokenType::ZERO, "foy", 99, 102);
+  AssertTokenSpan(tokens[18], TokenType::TRUE, "tinye", 103, 108);
+  AssertTokenSpan(tokens[19], TokenType::FALSE, "wouya", 109, 114);
+  AssertTokenSpan(tokens[20], TokenType::BOOL, "tinyejate", 115, 124);
+  AssertTokenSpan(tokens[21], TokenType::AND, "ani", 125, 128);
+  AssertTokenSpan(tokens[22], TokenType::OR, "walima", 129, 135);
+  AssertTokenSpan(tokens[23], TokenType::BYTE, "octet", 136, 141);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "yira_f", 142, 148);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 148, 148);
+}
+
+TEST_F(LexerTest, SoussouDialect) {
+  auto tokens =
+      getTokens("danyi khuien wali xamuara xa be kouicé sodé masen gbilen "
+                "fokhi desimali konti konti64 sèbèli foutoura gbegbe maba true "
+                "false bool "
+                "nun hanma octet masen_f",
+                KEYWORDS_SOUSSOU);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::CONST, "danyi", 0, 5);
+  AssertTokenSpan(tokens[1], TokenType::DIALECT, "khuien", 6, 12);
+  AssertTokenSpan(tokens[2], TokenType::FUNCTION, "wali", 13, 17);
+  AssertTokenSpan(tokens[3], TokenType::ELSE, "xamuara", 18, 25);
+  AssertTokenSpan(tokens[4], TokenType::IF, "xa", 26, 28);
+  AssertTokenSpan(tokens[5], TokenType::WHILE, "be", 29, 31);
+  AssertTokenSpan(tokens[6], TokenType::LET, "kouicé", 32, 39);
+  AssertTokenSpan(tokens[7], TokenType::MAIN, "sodé", 40, 45);
+  AssertTokenSpan(tokens[8], TokenType::PRINT, "masen", 46, 51);
+  AssertTokenSpan(tokens[9], TokenType::RETURN, "gbilen", 52, 58);
+  AssertTokenSpan(tokens[10], TokenType::STRUCT, "fokhi", 59, 64);
+  AssertTokenSpan(tokens[11], TokenType::FLOAT, "desimali", 65, 73);
+  AssertTokenSpan(tokens[12], TokenType::INT, "konti", 74, 79);
+  AssertTokenSpan(tokens[13], TokenType::INT, "konti64", 80, 87);
+  AssertTokenSpan(tokens[14], TokenType::STRING, "sèbèli", 88, 96);
+  AssertTokenSpan(tokens[15], TokenType::ERROR, "foutoura", 97, 105);
+  AssertTokenSpan(tokens[16], TokenType::VARIADIC, "gbegbe", 106, 112);
+  AssertTokenSpan(tokens[17], TokenType::ZERO, "maba", 113, 117);
+  AssertTokenSpan(tokens[18], TokenType::TRUE, "true", 118, 122);
+  AssertTokenSpan(tokens[19], TokenType::FALSE, "false", 123, 128);
+  AssertTokenSpan(tokens[20], TokenType::BOOL, "bool", 129, 133);
+  AssertTokenSpan(tokens[21], TokenType::AND, "nun", 134, 137);
+  AssertTokenSpan(tokens[22], TokenType::OR, "hanma", 138, 143);
+  AssertTokenSpan(tokens[23], TokenType::BYTE, "octet", 144, 149);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "masen_f", 150, 157);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 157, 157);
+}
+
+TEST_F(LexerTest, WolofDialect) {
+  auto tokens = getTokens(
+      "constante laak fonction sude wala while dencukaay tambali wanel "
+      "deloko structure decimal lëmm lëmm64 ay_araf njumte variadique zero "
+      "true false bool "
+      "ak mbaa octet wanel_f",
+      KEYWORDS_WOLOF);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::CONST, "constante", 0, 9);
+  AssertTokenSpan(tokens[1], TokenType::DIALECT, "laak", 10, 14);
+  AssertTokenSpan(tokens[2], TokenType::FUNCTION, "fonction", 15, 23);
+  AssertTokenSpan(tokens[3], TokenType::IF, "sude", 24, 28);
+  AssertTokenSpan(tokens[4], TokenType::ELSE, "wala", 29, 33);
+  AssertTokenSpan(tokens[5], TokenType::WHILE, "while", 34, 39);
+  AssertTokenSpan(tokens[6], TokenType::LET, "dencukaay", 40, 49);
+  AssertTokenSpan(tokens[7], TokenType::MAIN, "tambali", 50, 57);
+  AssertTokenSpan(tokens[8], TokenType::PRINT, "wanel", 58, 63);
+  AssertTokenSpan(tokens[9], TokenType::RETURN, "deloko", 64, 70);
+  AssertTokenSpan(tokens[10], TokenType::STRUCT, "structure", 71, 80);
+  AssertTokenSpan(tokens[11], TokenType::FLOAT, "decimal", 81, 88);
+  AssertTokenSpan(tokens[12], TokenType::INT, "lëmm", 89, 94);
+  AssertTokenSpan(tokens[13], TokenType::INT, "lëmm64", 95, 102);
+  AssertTokenSpan(tokens[14], TokenType::STRING, "ay_araf", 103, 110);
+  AssertTokenSpan(tokens[15], TokenType::ERROR, "njumte", 111, 117);
+  AssertTokenSpan(tokens[16], TokenType::VARIADIC, "variadique", 118, 128);
+  AssertTokenSpan(tokens[17], TokenType::ZERO, "zero", 129, 133);
+  AssertTokenSpan(tokens[18], TokenType::TRUE, "true", 134, 138);
+  AssertTokenSpan(tokens[19], TokenType::FALSE, "false", 139, 144);
+  AssertTokenSpan(tokens[20], TokenType::BOOL, "bool", 145, 149);
+  AssertTokenSpan(tokens[21], TokenType::AND, "ak", 150, 152);
+  AssertTokenSpan(tokens[22], TokenType::OR, "mbaa", 153, 157);
+  AssertTokenSpan(tokens[23], TokenType::BYTE, "octet", 158, 163);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "wanel_f", 164, 171);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 171, 171);
+}
+
+TEST_F(LexerTest, IgboDialect) {
+  auto tokens =
+      getTokens("oluasusu ka ogidi maobu oburu dika oru weghachi mbido "
+                "deputa nhazi ezigbo ụgha ezigha mkpụrụ ofe onuogugu "
+                "onuogugu64 ederede njehie ogologo efu "
+                "na mobu deputa_f",
+                KEYWORDS_IGBO);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::DIALECT, "oluasusu", 0, 8);
+  AssertTokenSpan(tokens[1], TokenType::LET, "ka", 9, 11);
+  AssertTokenSpan(tokens[2], TokenType::CONST, "ogidi", 12, 17);
+  AssertTokenSpan(tokens[3], TokenType::ELSE, "maobu", 18, 23);
+  AssertTokenSpan(tokens[4], TokenType::IF, "oburu", 24, 29);
+  AssertTokenSpan(tokens[5], TokenType::WHILE, "dika", 30, 34);
+  AssertTokenSpan(tokens[6], TokenType::FUNCTION, "oru", 35, 38);
+  AssertTokenSpan(tokens[7], TokenType::RETURN, "weghachi", 39, 47);
+  AssertTokenSpan(tokens[8], TokenType::MAIN, "mbido", 48, 53);
+  AssertTokenSpan(tokens[9], TokenType::PRINT, "deputa", 54, 60);
+  AssertTokenSpan(tokens[10], TokenType::STRUCT, "nhazi", 61, 66);
+  AssertTokenSpan(tokens[11], TokenType::TRUE, "ezigbo", 67, 73);
+  AssertTokenSpan(tokens[12], TokenType::FALSE, "ụgha", 74, 80);
+  AssertTokenSpan(tokens[13], TokenType::BOOL, "ezigha", 81, 87);
+  AssertTokenSpan(tokens[14], TokenType::BYTE, "mkpụrụ", 88, 98);
+  AssertTokenSpan(tokens[15], TokenType::FLOAT, "ofe", 99, 102);
+  AssertTokenSpan(tokens[16], TokenType::INT, "onuogugu", 103, 111);
+  AssertTokenSpan(tokens[17], TokenType::INT, "onuogugu64", 112, 122);
+  AssertTokenSpan(tokens[18], TokenType::STRING, "ederede", 123, 130);
+  AssertTokenSpan(tokens[19], TokenType::ERROR, "njehie", 131, 137);
+  AssertTokenSpan(tokens[20], TokenType::VARIADIC, "ogologo", 138, 145);
+  AssertTokenSpan(tokens[21], TokenType::ZERO, "efu", 146, 149);
+  AssertTokenSpan(tokens[22], TokenType::AND, "na", 150, 152);
+  AssertTokenSpan(tokens[23], TokenType::OR, "mobu", 153, 157);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "deputa_f", 158, 166);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 166, 166);
+}
+
+TEST_F(LexerTest, SwahiliDialect) {
+  auto tokens = getTokens(
+      "acha thabiti kama sivyo wakati kazi rudisha anza chapisha "
+      "muundo kweli uongo bool baiti desimali namba namba64 maneno kosa "
+      "lahaja na au anuwai sifuri chapisha_f",
+      KEYWORDS_SWAHILI);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::LET, "acha", 0, 4);
+  AssertTokenSpan(tokens[1], TokenType::CONST, "thabiti", 5, 12);
+  AssertTokenSpan(tokens[2], TokenType::IF, "kama", 13, 17);
+  AssertTokenSpan(tokens[3], TokenType::ELSE, "sivyo", 18, 23);
+  AssertTokenSpan(tokens[4], TokenType::WHILE, "wakati", 24, 30);
+  AssertTokenSpan(tokens[5], TokenType::FUNCTION, "kazi", 31, 35);
+  AssertTokenSpan(tokens[6], TokenType::RETURN, "rudisha", 36, 43);
+  AssertTokenSpan(tokens[7], TokenType::MAIN, "anza", 44, 48);
+  AssertTokenSpan(tokens[8], TokenType::PRINT, "chapisha", 49, 57);
+  AssertTokenSpan(tokens[9], TokenType::STRUCT, "muundo", 58, 64);
+  AssertTokenSpan(tokens[10], TokenType::TRUE, "kweli", 65, 70);
+  AssertTokenSpan(tokens[11], TokenType::FALSE, "uongo", 71, 76);
+  AssertTokenSpan(tokens[12], TokenType::BOOL, "bool", 77, 81);
+  AssertTokenSpan(tokens[13], TokenType::BYTE, "baiti", 82, 87);
+  AssertTokenSpan(tokens[14], TokenType::FLOAT, "desimali", 88, 96);
+  AssertTokenSpan(tokens[15], TokenType::INT, "namba", 97, 102);
+  AssertTokenSpan(tokens[16], TokenType::INT, "namba64", 103, 110);
+  AssertTokenSpan(tokens[17], TokenType::STRING, "maneno", 111, 117);
+  AssertTokenSpan(tokens[18], TokenType::ERROR, "kosa", 118, 122);
+  AssertTokenSpan(tokens[19], TokenType::DIALECT, "lahaja", 123, 129);
+  AssertTokenSpan(tokens[20], TokenType::AND, "na", 130, 132);
+  AssertTokenSpan(tokens[21], TokenType::OR, "au", 133, 135);
+  AssertTokenSpan(tokens[22], TokenType::VARIADIC, "anuwai", 136, 142);
+  AssertTokenSpan(tokens[23], TokenType::ZERO, "sifuri", 143, 149);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "chapisha_f", 150, 160);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 160, 160);
+}
+
+TEST_F(LexerTest, YorubaDialect) {
+  auto tokens =
+      getTokens("jẹ́ dandan bí míràn nígbàtí iṣẹ́ padà bẹ̀rẹ̀ tẹ̀jáde "
+                "ètò òtítọ́ irọ́ bool byte float nọ́mbà nọ́mbà64 ọ̀rọ̀ àṣìṣe "
+                "èdè àti tàbí oríṣiríṣi òdo tẹ̀jáde_f",
+                KEYWORDS_YORUBA);
+
+  ASSERT_EQ(tokens.size(), 26);
+  AssertTokenSpan(tokens[0], TokenType::LET, "jẹ́", 0, 6);
+  AssertTokenSpan(tokens[1], TokenType::CONST, "dandan", 7, 13);
+  AssertTokenSpan(tokens[2], TokenType::IF, "bí", 14, 17);
+  AssertTokenSpan(tokens[3], TokenType::ELSE, "míràn", 18, 25);
+  AssertTokenSpan(tokens[4], TokenType::WHILE, "nígbàtí", 26, 36);
+  AssertTokenSpan(tokens[5], TokenType::FUNCTION, "iṣẹ́", 37, 46);
+  AssertTokenSpan(tokens[6], TokenType::RETURN, "padà", 47, 52);
+  AssertTokenSpan(tokens[7], TokenType::MAIN, "bẹ̀rẹ̀", 53, 65);
+  AssertTokenSpan(tokens[8], TokenType::PRINT, "tẹ̀jáde", 66, 77);
+  AssertTokenSpan(tokens[9], TokenType::STRUCT, "ètò", 78, 83);
+  AssertTokenSpan(tokens[10], TokenType::TRUE, "òtítọ́", 84, 95);
+  AssertTokenSpan(tokens[11], TokenType::FALSE, "irọ́", 96, 103);
+  AssertTokenSpan(tokens[12], TokenType::BOOL, "bool", 104, 108);
+  AssertTokenSpan(tokens[13], TokenType::BYTE, "byte", 109, 113);
+  AssertTokenSpan(tokens[14], TokenType::FLOAT, "float", 114, 119);
+  AssertTokenSpan(tokens[15], TokenType::INT, "nọ́mbà", 120, 130);
+  AssertTokenSpan(tokens[16], TokenType::INT, "nọ́mbà64", 131, 143);
+  AssertTokenSpan(tokens[17], TokenType::STRING, "ọ̀rọ̀", 144, 155);
+  AssertTokenSpan(tokens[18], TokenType::ERROR, "àṣìṣe", 156, 167);
+  AssertTokenSpan(tokens[19], TokenType::DIALECT, "èdè", 168, 173);
+  AssertTokenSpan(tokens[20], TokenType::AND, "àti", 174, 178);
+  AssertTokenSpan(tokens[21], TokenType::OR, "tàbí", 179, 185);
+  AssertTokenSpan(tokens[22], TokenType::VARIADIC, "oríṣiríṣi", 186, 201);
+  AssertTokenSpan(tokens[23], TokenType::ZERO, "òdo", 202, 206);
+  AssertTokenSpan(tokens[24], TokenType::PRINT_F, "tẹ̀jáde_f", 207, 220);
+  AssertTokenSpan(tokens[25], TokenType::END_OF_FILE, "", 220, 220);
 }
 
 TEST(LexerSpanTest, MultilineOffsets) {
