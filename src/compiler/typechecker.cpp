@@ -426,8 +426,8 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
       errors.push_back(err);
     }
 
-    if (expr->Proto->ArgsTypes.size() > 3) {
-      auto err = CodeGenException("main should have at most 3 arguments",
+    if (expr->Proto->ArgsTypes.size() > 2) {
+      auto err = CodeGenException("main should have at most 2 arguments",
                                   expr->Proto->span);
       errors.push_back(err);
     }
@@ -450,17 +450,6 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
         auto err = CodeGenException(
             "second argument of main should be a slice of strings",
             expr->Proto->ArgsTypes[1]->span);
-        errors.push_back(err);
-      }
-    }
-
-    if (expr->Proto->ArgsTypes.size() >= 3) {
-      auto arg1 = dynamic_cast<TypeSlice *>(expr->Proto->ArgsTypes[2].get());
-
-      if (arg1 == nullptr) {
-        auto err = CodeGenException(
-            "third argument of main should be a slice of strings",
-            expr->Proto->ArgsTypes[2]->span);
         errors.push_back(err);
       }
     }

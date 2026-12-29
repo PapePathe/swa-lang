@@ -196,19 +196,6 @@ TEST_F(ParserTests, ParseMinimalProgramWithCommandArgs) {
   ASSERT_EQ(node->span.end.offset, 62);
 }
 
-TEST_F(ParserTests, ParseMinimalProgramWithCommandArgsAndEnv) {
-  std::string input = "main(arguments_count int, arguments []string, "
-                      "environment []string)int { return 0; }";
-  auto stmts = PARSE_PROGRAM(input, 1);
-
-  auto node = dynamic_cast<FuncExpr *>(stmts[0].get());
-  ASSERT_NE(node, nullptr);
-  ASSERT_EQ(node->Proto->Name, "main");
-  ASSERT_EQ(node->Proto->Args.size(), 3);
-  ASSERT_EQ(node->Proto->ArgsTypes.size(), 3);
-  ASSERT_EQ(node->Body.get()->Exprs.size(), 1);
-}
-
 TEST_F(ParserTests, ParseMinimalProgramWithDialect) {
   std::string input = R"(
     dialect:english;
