@@ -7650,6 +7650,133 @@ TEST_F(JITOutputTest, Ints_From_Wolof) {
   assertSwaOutput(program, "350");
 }
 
+TEST_F(JITOutputTest, Ints_Add) {
+  std::string program = R"(
+    dialect:english;
+    func add_twice(prices *[]int, price int) {
+      ints::add(prices, price);
+      ints::add(prices, price);
+    }
+    start() int {
+      let prices []int;
+      ints::add(&prices, 200);
+      add_twice(&prices, 50);
+      print(size(prices), prices[2], ints::sum(prices));
+      print("", ints::remove_last(&prices), size(prices));
+      ints::release(&prices);
+      print("", size(prices));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 50 300 50 2 0");
+}
+
+TEST_F(JITOutputTest, Ints_Add_In_A_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Shop { name string, prices []int }
+    func fill(shop *Shop) {
+      let i int := 0;
+      while i < 1000 {
+        ints::add(&shop.prices, i);
+        i := i + 1;
+      }
+    }
+    start() int {
+      let shop Shop := Shop{name: "Dakar"};
+      fill(&shop);
+      print(size(shop.prices), shop.prices[999], ints::sum(shop.prices), shop.name);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1000 999 499500 Dakar");
+}
+
+TEST_F(JITOutputTest, Ints_Resize_Adds_Zeros) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      ints::resize(&numbers, 100);
+      numbers[50] := 7;
+      ints::resize(&numbers, 10);
+      ints::resize(&numbers, 100);
+      print(size(numbers), ints::sum(numbers));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "100 0");
+}
+
+TEST_F(JITOutputTest, Ints_Copy_Can_Grow) {
+  std::string program = R"(
+    dialect:english;
+    func with_bonus(prices []int) []int {
+      let result []int := ints::copy(prices);
+      ints::add(&result, 500);
+      return result;
+    }
+    start() int {
+      let fixed [3]int := [200, 50, 100];
+      let prices []int := with_bonus(fixed);
+      prices[0] := 1;
+      print(size(prices), ints::sum(prices), fixed);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 651 [200, 50, 100]");
+}
+
+TEST_F(JITOutputTest, Floats_Add) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let prices []float;
+      floats::add(&prices, 1.5);
+      floats::add(&prices, 2.0);
+      print(size(prices), floats::sum(prices), floats::remove_last(&prices));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 3.5 2.0");
+}
+
+TEST_F(JITOutputTest, String_Lists_Add) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let names []string;
+      string_lists::add(&names, "Awa");
+      string_lists::add(&names, "Moussa");
+      string_lists::resize(&names, 3);
+      print(size(names), names[0], names[1], strings::length(names[2]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 Awa Moussa 0");
+}
+
+TEST_F(JITOutputTest, Ints_Add_From_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable prix []entier;
+      ints::add(&prix, 200);
+      ints::add(&prix, 50);
+      afficher(taille(prix), ints::sum(prix));
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 250");
+}
+
 TEST_F(JITOutputTest, Strings_Length_And_Equal) {
   std::string program = R"(
     dialect:english;
@@ -9450,6 +9577,66 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
   EXPECT_EQ(
       readFile("err.txt"),
       "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Ints_Remove_Last_From_Empty_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      print("before");
+      ints::remove_last(&numbers);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::remove_last: the list is empty\n");
+}
+
+TEST_F(CliTest, Ints_Negative_Size_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      print("before");
+      ints::resize(&numbers, -1);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::resize: the size cannot be negative\n");
+}
+
+TEST_F(CliTest, Ints_Size_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      print("before");
+      ints::resize(&numbers, 536870912);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::resize: the size is too big\n");
 }
 
 TEST_F(CliTest, Strings_Letter_After_The_End_Stops) {

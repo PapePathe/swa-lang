@@ -1,5 +1,21 @@
 dialect:english;
 
+dep "c" {
+  func memmove(numbers *[]int, same *[]int, bytes int) *IntParts;
+  func memcpy(numbers *[]int, same *[]int, bytes int) *IntBox;
+  func realloc(data *int, bytes int) *int;
+  func free(data *int);
+}
+
+struct IntParts {
+  data *int,
+  count int,
+}
+
+struct IntBox {
+  all []int,
+}
+
 func sum(numbers []int) int {
   if size(numbers) = 0 {
     return 0;
@@ -91,6 +107,69 @@ func limit(numbers []int, low int, high int) {
   }
 }
 
+func resize(numbers *[]int, count int) {
+  if count < 0 {
+    io::die("ints::resize: the size cannot be negative");
+  }
+  if count = 0 {
+    release(numbers);
+    return;
+  }
+  if count > 536870911 {
+    io::die("ints::resize: the size is too big");
+  }
+
+  let parts *IntParts := memmove(numbers, numbers, 0);
+  let i int := parts.count;
+  parts.data := realloc(parts.data, count * 4);
+  if parts.data = zero {
+    io::die("ints::resize: there is no memory left");
+  }
+  parts.count := count;
+
+  let box *IntBox := memcpy(numbers, numbers, 0);
+  while i < count {
+    box.all[i] := 0;
+    i := i + 1;
+  }
+}
+
+func add(numbers *[]int, number int) {
+  let box *IntBox := memcpy(numbers, numbers, 0);
+  let count int := size(box.all);
+  resize(numbers, count + 1);
+  box.all[count] := number;
+}
+
+func remove_last(numbers *[]int) int {
+  let parts *IntParts := memmove(numbers, numbers, 0);
+  if parts.count = 0 {
+    io::die("ints::remove_last: the list is empty");
+  }
+  let box *IntBox := memcpy(numbers, numbers, 0);
+  let last int := box.all[parts.count - 1];
+  parts.count := parts.count - 1;
+  return last;
+}
+
+func copy(numbers []int) []int {
+  let result []int;
+  resize(&result, size(numbers));
+  let i int := 0;
+  while i < size(numbers) {
+    result[i] := numbers[i];
+    i := i + 1;
+  }
+  return result;
+}
+
+func release(numbers *[]int) {
+  let parts *IntParts := memmove(numbers, numbers, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
 test "sum" {
   assert_equal sum([1, 2, 3, 4]), 10;
   assert_equal sum([-5, 5]), 0;
@@ -122,4 +201,42 @@ test "limit" {
   assert_equal colors[2], 100;
   assert_equal colors[3], 255;
   assert_equal colors[4], 255;
+}
+
+test "add and remove_last" {
+  let numbers []int;
+  add(&numbers, 10);
+  add(&numbers, 20);
+  assert_equal size(numbers), 2;
+  assert_equal remove_last(&numbers), 20;
+  assert_equal remove_last(&numbers), 10;
+  assert_equal size(numbers), 0;
+  add(&numbers, 30);
+  assert_equal numbers[0], 30;
+  release(&numbers);
+  assert_equal size(numbers), 0;
+}
+
+test "resize" {
+  let numbers []int;
+  add(&numbers, 10);
+  resize(&numbers, 3);
+  assert_equal numbers[0], 10;
+  assert_equal numbers[1], 0;
+  assert_equal numbers[2], 0;
+  resize(&numbers, 1);
+  assert_equal size(numbers), 1;
+  resize(&numbers, 0);
+  assert_equal size(numbers), 0;
+}
+
+test "copy" {
+  let fixed [2]int := [10, 20];
+  let numbers []int := copy(fixed);
+  numbers[0] := 30;
+  add(&numbers, 30);
+  assert_equal size(numbers), 3;
+  assert_equal numbers[1], 20;
+  assert_equal fixed[0], 10;
+  release(&numbers);
 }
