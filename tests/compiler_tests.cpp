@@ -1328,6 +1328,213 @@ TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
   assertSwaOutput(program, "non-positive");
 }
 
+TEST_F(JITOutputTest, Error_Missing_Return_After_If) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      func f(x int) int {
+        if x > 0 {
+          return 1;
+        }
+      }
+      start() int {
+        print(f(0));
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:7:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Else) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      func f(x int) string {
+        if x > 0 {
+          return "positive";
+        } else {
+          print("other");
+        }
+      }
+      start() int {
+        print(f(0));
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:9:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return String"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Empty_Function) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      func f(x int) int {
+      }
+      start() int {
+        print(f(0));
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:4:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_After_While) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      func f(x int) int {
+        while x < 3 {
+          return x;
+        }
+      }
+      start() int {
+        print(f(0));
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:7:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_After_Break) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      func f(x int) int {
+        while true {
+          if x > 3 {
+            break;
+          }
+          x := x + 1;
+        }
+      }
+      start() int {
+        print(f(0));
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:10:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Start) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      start() int {
+        print("hello");
+      }
+    )";
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(program), 1);
+  });
+
+  EXPECT_NE(output.find("Missing return\n  --> swa_source:5:7\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("Every path must return Int"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Return_In_If_And_Else) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      if x > 0 {
+        return 1;
+      } else {
+        if x < 0 {
+          return 2;
+        } else {
+          return 3;
+        }
+      }
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Return_Inside_Endless_Loop) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      while true {
+        x := x + 1;
+        while true {
+          break;
+        }
+        if x > 4 {
+          return x;
+        }
+      }
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5");
+}
+
+TEST_F(JITOutputTest, Return_Not_Needed_In_Void_Function) {
+  std::string program = R"(
+    dialect:english;
+    func greet() {
+      print("hello");
+    }
+    start() int {
+      greet();
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "hello");
+}
+
 TEST_F(JITOutputTest, Return_Without_Value_In_Function_With_Return_Type) {
   std::string program = R"(
     dialect:english;
