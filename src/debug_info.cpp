@@ -84,7 +84,20 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
   }
   case TypeKind::Slice: {
     const Type *element = static_cast<const TypeSlice *>(swaType)->T.get();
-    created = builder.createPointerType(type(element), pointerBits);
+    TypeInt size(swaType->span);
+    auto member = [&](const char *name, llvm::DIType *memberType,
+                      uint64_t offset) {
+      return builder.createMemberType(compileUnit, name, nullptr, 0,
+                                      memberType->getSizeInBits(), 0, offset,
+                                      llvm::DINode::FlagZero, memberType);
+    };
+    created = builder.createStructType(
+        compileUnit, key, nullptr, 0, 2 * pointerBits, 0,
+        llvm::DINode::FlagZero, nullptr,
+        builder.getOrCreateArray(
+            {member("data",
+                    builder.createPointerType(type(element), pointerBits), 0),
+             member("size", type(&size), pointerBits)}));
     break;
   }
   case TypeKind::Array: {

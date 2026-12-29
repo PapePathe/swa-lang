@@ -72,6 +72,9 @@ private:
   void storeNonConstantElements(Array_Init_Expr *literal, llvm::Value *storage,
                                 llvm::ArrayType *type);
   llvm::Value *evaluateOperand(Expr *expr);
+  llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
+  llvm::Value *evaluateSize(Expr *expr);
+  llvm::Function *countStringsFunction();
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
   using ArrayOperands = std::unordered_map<const Expr *, llvm::Value *>;
