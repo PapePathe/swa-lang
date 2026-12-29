@@ -32,71 +32,128 @@ void codegenvisittrace(std::string s) {
 #endif // SWA_CODEGEN_TRACE
 }
 
-struct PrintTypeConfig {
-  std::string specifier;
-  bool isBoolean = false;
-};
+void CodeGenVisitor::emitPrintf(const std::string &format,
+                                std::vector<llvm::Value *> args) {
+  auto &builder = driver->Builder;
+  auto printfn = driver->Module->getOrInsertFunction(
+      "printf",
+      llvm::FunctionType::get(builder.getInt32Ty(), builder.getPtrTy(), true));
+  args.insert(args.begin(), builder.CreateGlobalString(format, "print_fmt"));
+  builder.CreateCall(printfn, args);
+}
 
-PrintTypeConfig getBaseSwaTypeConfig(Type *type) {
+llvm::Function *CodeGenVisitor::printFloatFunction() {
+  const std::string name = "swa.print_float";
+  if (auto *existing = driver->Module->getFunction(name)) {
+    return existing;
+  }
+
+  const uint64_t bufferSize = 128;
+  const double tolerance = 5e-7;
+
+  auto &context = driver->Context;
+  auto *module = driver->Module.get();
+  llvm::IRBuilder<> builder(context);
+  auto *int32 = builder.getInt32Ty();
+  auto *int64 = builder.getInt64Ty();
+  auto *number = builder.getDoubleTy();
+  auto *pointer = builder.getPtrTy();
+
+  auto *function = llvm::Function::Create(
+      llvm::FunctionType::get(builder.getVoidTy(), {number}, false),
+      llvm::Function::InternalLinkage, name, module);
+  auto *entry = llvm::BasicBlock::Create(context, "entry", function);
+  auto *tryDecimals =
+      llvm::BasicBlock::Create(context, "try_decimals", function);
+  auto *print = llvm::BasicBlock::Create(context, "print", function);
+
+  auto snprintfn = module->getOrInsertFunction(
+      "snprintf",
+      llvm::FunctionType::get(int32, {pointer, int64, pointer}, true));
+  auto strtodfn = module->getOrInsertFunction(
+      "strtod", llvm::FunctionType::get(number, {pointer, pointer}, false));
+  auto printfn = module->getOrInsertFunction(
+      "printf", llvm::FunctionType::get(int32, pointer, true));
+
+  auto *value = function->getArg(0);
+  auto absolute = [&](llvm::Value *operand) {
+    return builder.CreateUnaryIntrinsic(llvm::Intrinsic::fabs, operand);
+  };
+
+  builder.SetInsertPoint(entry);
+  auto *buffer =
+      builder.CreateAlloca(builder.getInt8Ty(), builder.getInt64(bufferSize));
+  auto *format = builder.CreateGlobalString("%.*f", "float_fmt");
+  auto *allowed = builder.CreateFMul(absolute(value),
+                                     llvm::ConstantFP::get(number, tolerance));
+  builder.CreateBr(tryDecimals);
+
+  builder.SetInsertPoint(tryDecimals);
+  auto *decimals = builder.CreatePHI(int32, 2, "decimals");
+  decimals->addIncoming(builder.getInt32(1), entry);
+  builder.CreateCall(snprintfn, {buffer, builder.getInt64(bufferSize), format,
+                                 decimals, value});
+  auto *shown = builder.CreateCall(
+      strtodfn, {buffer, llvm::ConstantPointerNull::get(pointer)});
+  auto *error = absolute(builder.CreateFSub(shown, value));
+  decimals->addIncoming(builder.CreateAdd(decimals, builder.getInt32(1)),
+                        tryDecimals);
+  builder.CreateCondBr(builder.CreateFCmpOGT(error, allowed), tryDecimals,
+                       print);
+
+  builder.SetInsertPoint(print);
+  builder.CreateCall(printfn,
+                     {builder.CreateGlobalString("%s", "print_fmt"), buffer});
+  builder.CreateRetVoid();
+  return function;
+}
+
+void CodeGenVisitor::emitPrintValue(llvm::Value *value, Type *type,
+                                    bool insideArray) {
+  auto &builder = driver->Builder;
+
   switch (type->GetKind()) {
   case TypeKind::Bool:
-    return {"%s", true};
+    emitPrintf("%s", {builder.CreateSelect(
+                         value, builder.CreateGlobalString("true", "str_true"),
+                         builder.CreateGlobalString("false", "str_false"))});
+    return;
   case TypeKind::Int:
-    return {"%d", false};
+    emitPrintf("%d", {value});
+    return;
   case TypeKind::Float:
-    return {"%f", false};
+    builder.CreateCall(printFloatFunction(),
+                       {builder.CreateFPExt(value, builder.getDoubleTy())});
+    return;
   case TypeKind::String:
-    return {"%s", false};
+    emitPrintf(insideArray ? "\"%s\"" : "%s", {value});
+    return;
   case TypeKind::Array:
-    return {"%p", false};
+    emitPrintArray(value, static_cast<TypeArray *>(type));
+    return;
   default:
     throw std::runtime_error("Unsupported base type " + type->GetName());
   }
 }
 
-std::pair<std::string, std::vector<llvm::Value *>>
-CodeGenVisitor::buildFormatStringAndArgs(
-    const std::vector<std::unique_ptr<Expr>> &expressions) {
-  log("buildFormatStringAndArgs");
-  std::string formatStr = "";
-  std::vector<llvm::Value *> printfArgs;
-  auto size = expressions.size();
-  printfArgs.reserve(size);
+void CodeGenVisitor::emitPrintArray(llvm::Value *address, TypeArray *type) {
+  auto &builder = driver->Builder;
+  auto *element = evaluate(type->T.get());
+  auto *first = builder.CreateGlobalString("", "print_first");
+  auto *next = builder.CreateGlobalString(", ", "print_next");
 
-  for (size_t i = 0; i < size; ++i) {
-    log("buildFormatStringAndArgs arg n: " + std::to_string(i));
-    auto expr = expressions[i].get();
-    auto *val = evaluate(expr);
+  emitPrintf("[", {});
+  emitLoop(type->Size, 1, [&](llvm::Value *index) {
+    auto *isFirst = builder.CreateICmpEQ(index, builder.getInt64(0));
+    emitPrintf("%s", {builder.CreateSelect(isFirst, first, next)});
 
-    if (!val) {
-      throw std::runtime_error(
-          "CodeGen failed inside print string evaluation pass.");
+    llvm::Value *value = builder.CreateGEP(element, address, index);
+    if (type->T->GetKind() != TypeKind::Array) {
+      value = builder.CreateLoad(element, value);
     }
-
-    val = loadIfAddress(val);
-
-    auto [specifier, isBoolean] = getBaseSwaTypeConfig(expr->datatype.get());
-    formatStr += specifier;
-
-    if (isBoolean) {
-      log("buildFormatStringAndArgs processing boolean");
-      auto *trueStr = driver->Builder.CreateGlobalString("true", "str_true");
-      auto *falseStr = driver->Builder.CreateGlobalString("false", "str_false");
-      val = driver->Builder.CreateSelect(val, trueStr, falseStr, "bool_to_str");
-    }
-
-    if (val->getType()->isFloatTy()) {
-      val = driver->Builder.CreateFPExt(val, driver->Builder.getDoubleTy());
-    }
-
-    if (i < size - 1) {
-      formatStr += " ";
-    }
-    printfArgs.push_back(val);
-  }
-  log("buildFormatStringAndArgs (" + formatStr + ")");
-
-  return {formatStr, printfArgs};
+    emitPrintValue(value, type->T.get(), true);
+  });
+  emitPrintf("]", {});
 }
 
 void CodeGenVisitor::setLastFunc(llvm::Function *v) { lastFunc = v; }
@@ -155,6 +212,46 @@ CodeGenVisitor::evaluate_bin_expr(Expr *left, Expr *right) {
   auto r = loadIfAddress(evaluate(right));
 
   return {l, r};
+}
+
+llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
+  auto *value = evaluate(expr);
+  if (expr->datatype->GetKind() != TypeKind::Array) {
+    return loadIfAddress(value);
+  }
+  if (value->getType()->isPointerTy()) {
+    return value;
+  }
+
+  auto *storage = createEntryAlloca(value->getType(), "array_operand");
+  driver->Builder.CreateStore(value, storage);
+  return storage;
+}
+
+void CodeGenVisitor::emitLoop(
+    uint64_t end, uint64_t step,
+    const std::function<void(llvm::Value *)> &emitBody) {
+  if (end == 0) {
+    return;
+  }
+
+  auto &builder = driver->Builder;
+  auto *before = builder.GetInsertBlock();
+  auto *function = before->getParent();
+  auto *body = llvm::BasicBlock::Create(driver->Context, "loop_body", function);
+  auto *after =
+      llvm::BasicBlock::Create(driver->Context, "loop_after", function);
+
+  builder.CreateBr(body);
+  builder.SetInsertPoint(body);
+  auto *index = builder.CreatePHI(builder.getInt64Ty(), 2, "loop_index");
+  index->addIncoming(builder.getInt64(0), before);
+  emitBody(index);
+  auto *next = builder.CreateAdd(index, builder.getInt64(step));
+  index->addIncoming(next, builder.GetInsertBlock());
+  builder.CreateCondBr(builder.CreateICmpULT(next, builder.getInt64(end)), body,
+                       after);
+  builder.SetInsertPoint(after);
 }
 
 void CodeGenVisitor::Visit(AddExpr *expr) {
@@ -789,20 +886,17 @@ void CodeGenVisitor::Visit(NumberExpr *expr) {
 
 void CodeGenVisitor::Visit(PrintExpr *expr) {
   log("Visit PrintExpr");
-  auto printfTy = llvm::FunctionType::get(driver->Builder.getInt32Ty(),
-                                          driver->Builder.getPtrTy(), true);
-  auto printfn = driver->Module->getOrInsertFunction("printf", printfTy);
+  std::vector<llvm::Value *> values;
+  for (auto &value : expr->Values) {
+    values.push_back(evaluateOperand(value.get()));
+  }
 
-  log("Visit PrintExpr buildFormatStringAndArgs");
-  auto [formatStr, printfArgs] = buildFormatStringAndArgs(expr->Values);
-  log("Visit PrintExpr finished");
-
-  llvm::Value *formatStrValue =
-      driver->Builder.CreateGlobalString(formatStr, "print_fmt");
-  printfArgs.insert(printfArgs.begin(), formatStrValue);
-
-  auto val = driver->Builder.CreateCall(printfn, printfArgs);
-  setLastValue(val);
+  for (size_t i = 0; i < values.size(); ++i) {
+    if (i > 0) {
+      emitPrintf(" ", {});
+    }
+    emitPrintValue(values[i], expr->Values[i]->datatype.get(), false);
+  }
 }
 
 void CodeGenVisitor::Visit(Formatted_Print_Expr *expr) {

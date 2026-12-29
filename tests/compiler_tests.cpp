@@ -983,7 +983,7 @@ TEST_F(JITOutputTest, Global_Initialized_With_Arithmetic_On_Literals) {
     }
   )";
 
-  assertSwaOutput(program, "119 0.500000 swa true 5 -4");
+  assertSwaOutput(program, "119 0.5 swa true 5 -4");
 }
 
 TEST_F(JITOutputTest, Global_Initialized_With_Function_Call) {
@@ -1334,6 +1334,196 @@ TEST_F(JITOutputTest, FunctionCallsVoid) {
   )";
 
   assertSwaOutput(program, "Hello 7");
+}
+
+TEST_F(JITOutputTest, Print_Array_Of_Ints) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [4]int := [11, 22, 33, 44];
+      print(a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[11, 22, 33, 44]");
+}
+
+TEST_F(JITOutputTest, Print_Array_Of_Strings) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let fruits [2]string := ["mango", "100%"];
+      print(fruits);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[\"mango\", \"100%\"]");
+}
+
+TEST_F(JITOutputTest, Print_Array_Of_Floats) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]float := [30.5, 0.25];
+      print(a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[30.5, 0.25]");
+}
+
+TEST_F(JITOutputTest, Print_Float_Without_Extra_Decimals) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(87.8, 0.5, -2.5, 0.001);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "87.8 0.5 -2.5 0.001");
+}
+
+TEST_F(JITOutputTest, Print_Whole_Float_Keeps_One_Decimal) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(4.0, 0.0, 1000000.0);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4.0 0.0 1000000.0");
+}
+
+TEST_F(JITOutputTest, Print_Float_Hides_Rounding_Noise) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(31.0 * 1.8 + 32.0, 34.5 * 1.8 + 32.0, 0.1 + 0.2);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "87.8 94.1 0.3");
+}
+
+TEST_F(JITOutputTest, Print_Float_That_Never_Ends) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(1.0 / 3.0);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0.3333333");
+}
+
+TEST_F(JITOutputTest, Print_Float_Infinity) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let nothing float := 0.0;
+      print(1.0 / nothing, -1.0 / nothing);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "inf -inf");
+}
+
+TEST_F(JITOutputTest, Print_Array_Of_Bools) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]bool := [true, false];
+      print(a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[true, false]");
+}
+
+TEST_F(JITOutputTest, Print_Matrix) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let grid [2][3]int := [[1, 2, 3], [4, 5, 6]];
+      print(grid, grid[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[[1, 2, 3], [4, 5, 6]] [4, 5, 6]");
+}
+
+TEST_F(JITOutputTest, Print_Array_Between_Other_Values) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      print("list", a, 5, true);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "list [1, 2] 5 true");
+}
+
+TEST_F(JITOutputTest, Print_Array_Of_One_Or_Zero_Elements) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let one [1]int := [7];
+      let none [0]int;
+      print(one, none);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[7] []");
+}
+
+TEST_F(JITOutputTest, Print_Array_From_Function) {
+  std::string program = R"(
+    dialect:english;
+    func evens() [3]int {
+      return [2, 4, 6];
+    }
+    start() int {
+      print(evens(), [9, 8]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[2, 4, 6] [9, 8]");
+}
+
+TEST_F(JITOutputTest, Error_Print_Array_Of_Bytes) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]byte;
+      print(a);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported print argument\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(a);\n"
+      "   |             \x1B[1;31m^\x1B[0m Cannot print a value of type "
+      "Array[2 * Byte]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }
 
 TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
@@ -3159,7 +3349,7 @@ TEST_F(JITOutputTest, Global_Array_First_Element) {
     }
   )";
 
-  assertSwaOutput(input, "5 1.500000 5 9");
+  assertSwaOutput(input, "5 1.5 5 9");
 }
 
 TEST_F(JITOutputTest, Global_Nested_Array_First_Element) {
@@ -3186,7 +3376,7 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation) {
       }
   )";
 
-  std::string expected_diagnostic = "0 0 0.000000 0.000000";
+  std::string expected_diagnostic = "0 0 0.0 0.0";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -3207,8 +3397,7 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
       }
   )";
 
-  std::string expected_diagnostic =
-      "0 0 0.000000 0.0000000 0 0.000000 0.000000";
+  std::string expected_diagnostic = "0 0 0.0 0.00 0 0.0 0.0";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -3587,7 +3776,7 @@ TEST_F(JITOutputTest, Assign_Global_And_Float) {
     }
   )";
 
-  assertSwaOutput(program, "42 3.000000");
+  assertSwaOutput(program, "42 3.0");
 }
 
 TEST_F(JITOutputTest, Assign_Array_From_Itself) {
@@ -3707,7 +3896,7 @@ TEST_F(JITOutputTest, Assign_Array_Element_Of_Each_Type) {
     }
   )";
 
-  assertSwaOutput(program, "2.500000 2.000000 a changed false true");
+  assertSwaOutput(program, "2.5 2.0 a changed false true");
 }
 
 TEST_F(JITOutputTest, Assign_Nested_Array_Element) {
@@ -3896,7 +4085,7 @@ TEST_F(JITOutputTest, Address_Of_Out_Parameters) {
     }
   )";
 
-  assertSwaOutput(program, "0.500000 4 42 abc");
+  assertSwaOutput(program, "0.5 4 42 abc");
 }
 
 TEST_F(JITOutputTest, Zero_Is_A_Null_Pointer) {
@@ -4389,7 +4578,7 @@ TEST_F(CliTest, Local_Module_Is_Found_Before_Std) {
 
   std::string out, err;
   EXPECT_EQ(run({"run", path}, out, err), 0) << out;
-  EXPECT_EQ(out, "42.000000");
+  EXPECT_EQ(out, "42.0");
 }
 
 TEST_F(CliTest, Build_With_Std_Module) {
@@ -4777,7 +4966,7 @@ TEST_F(CliTest, Modules_In_Different_Dialects) {
 
   std::string out, err;
   EXPECT_EQ(run({"run", path}, out, err), 0) << out;
-  EXPECT_EQ(out, "12 2.000000");
+  EXPECT_EQ(out, "12 2.0");
 }
 
 TEST_F(CliTest, Unknown_Dialect_In_Module_Shows_Module_Path) {

@@ -38,6 +38,12 @@ void TypeCheckVisitor::checkErrors() {
   throw TypeCheckVisitorException(std::move(errors));
 }
 
+static const Type *elementType(const Type *type) {
+  return type->GetKind() == TypeKind::Array
+             ? static_cast<const TypeArray *>(type)->T.get()
+             : type;
+}
+
 void TypeCheckVisitor::Visit(AddExpr *expr) {
   log("Visit AddExpr");
   ValidateArithmetic(expr->Left, expr->Right, expr->span, "+");
@@ -450,12 +456,16 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
   for (auto &e : expr->Values) {
     e->Accept(*this);
 
-    switch (e->datatype->GetKind()) {
+    const Type *printed = e->datatype.get();
+    while (printed->GetKind() == TypeKind::Array) {
+      printed = elementType(printed);
+    }
+
+    switch (printed->GetKind()) {
     case TypeKind::Bool:
     case TypeKind::Int:
     case TypeKind::Float:
     case TypeKind::String:
-    case TypeKind::Array:
     case TypeKind::DirtyType:
       break;
     default:
