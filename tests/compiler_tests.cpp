@@ -106,8 +106,8 @@ TEST_F(JITOutputTest, Program_In_Every_Dialect) {
        "yira", "wala", "lo", "taanye"},
       {"khuien:soussou", "wali", "konti", "kouicé", "be", "gbilen", "sodé",
        "xa", "masen", "xamuara", "ti", "siga"},
-      {"laak:wolof", "fonction", "lëmm", "dencukaay", "while", "deloko",
-       "tambali", "sude", "wanel", "wala", "taxaw", "wéy"},
+      {"làkk:wolof", "doxalin", "lëmm", "dencukaay", "feek", "delloo",
+       "tàmbali", "sudee", "wone", "sudul", "taxaw", "wéy"},
       {"oluasusu:igbo", "oru", "onuogugu", "ka", "dika", "weghachi", "mbido",
        "oburu", "deputa", "maobu", "kwụsị", "gaba"},
       {"lahaja:swahili", "kazi", "namba", "acha", "wakati", "rudisha", "anza",
@@ -167,14 +167,14 @@ TEST_F(JITOutputTest, Error_Unknown_Dialect) {
 TEST_F(JITOutputTest, Error_Dialect_Keyword_Of_Another_Dialect) {
   std::string output = runAndCapture([&]() {
     SwaCompiler swa;
-    EXPECT_EQ(swa.Run("dialect:wolof; tambali() lëmm { deloko 0; }"), 1);
+    EXPECT_EQ(swa.Run("dialect:wolof; tàmbali() lëmm { delloo 0; }"), 1);
   });
 
   EXPECT_NE(output.find("wrong keyword for the wolof dialect\n"
                         "  --> swa_source:1:1\n"),
             std::string::npos)
       << output;
-  EXPECT_NE(output.find("write laak:wolof;"), std::string::npos) << output;
+  EXPECT_NE(output.find("write làkk:wolof;"), std::string::npos) << output;
 }
 
 TEST_F(JITOutputTest, Print) {
@@ -4034,10 +4034,10 @@ TEST_F(CliTest, Modules_In_Different_Dialects) {
     }
   )");
   auto path = writeSource("main.swa", R"(
-    laak:wolof;
-    tambali() lëmm {
-      wanel(geometry::area(3, 4), math::sqrt(4.0));
-      deloko 0;
+    làkk:wolof;
+    tàmbali() lëmm {
+      wone(geometry::area(3, 4), math::sqrt(4.0));
+      delloo 0;
     }
   )");
 

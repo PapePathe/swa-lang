@@ -178,39 +178,33 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SOUSSOU = {
     {"assert_less_than_or_equals", TokenType::TEST_ASSERT_LESS_THAN_OR_EQUALS}};
 
 const std::unordered_map<std::string, TokenType> KEYWORDS_WOLOF = {
-    {"constante", TokenType::CONST},
-    {"laak", TokenType::DIALECT},
-    // TODO: find translation for function
-    {"fonction", TokenType::FUNCTION},
-    {"sude", TokenType::IF},
-    {"wala", TokenType::ELSE},
-    // TODO: find translation for while
-    {"while", TokenType::WHILE},
+    {"sax", TokenType::CONST},
+    {"làkk", TokenType::DIALECT},
+    {"doxalin", TokenType::FUNCTION},
+    {"sudee", TokenType::IF},
+    {"sudul", TokenType::ELSE},
+    {"feek", TokenType::WHILE},
     {"dencukaay", TokenType::LET},
-    {"tambali", TokenType::MAIN},
-    {"wanel", TokenType::PRINT},
-    {"deloko", TokenType::RETURN},
-    // TODO: find translation for struct
-    {"structure", TokenType::STRUCT},
-    // TODO: find translation for float
-    {"decimal", TokenType::FLOAT},
+    {"tàmbali", TokenType::MAIN},
+    {"wone", TokenType::PRINT},
+    {"delloo", TokenType::RETURN},
+    // TODO: confirm translation for struct
+    {"mbooloo", TokenType::STRUCT},
+    {"fukkeel", TokenType::FLOAT},
     {"lëmm", TokenType::INT},
     {"lëmm64", TokenType::INT},
-    // TODO: find better translation for string
-    {"ay_araf", TokenType::STRING},
+    {"mbind", TokenType::STRING},
     {"njumte", TokenType::ERROR},
-    // TODO: find translation for variadic
-    {"variadique", TokenType::VARIADIC},
-    // TODO: find translation for zero
-    {"zero", TokenType::ZERO},
-    {"true", TokenType::TRUE},
-    {"false", TokenType::FALSE},
+    // TODO: confirm translation for variadic
+    {"bari", TokenType::VARIADIC},
+    {"tus", TokenType::ZERO},
+    {"dëgg", TokenType::TRUE},
+    {"safaan", TokenType::FALSE},
     {"bool", TokenType::BOOL},
     {"ak", TokenType::AND},
     {"mbaa", TokenType::OR},
-    // TODO: find translation for byte
     {"octet", TokenType::BYTE},
-    {"wanel_f", TokenType::PRINT_F},
+    {"wone_f", TokenType::PRINT_F},
     {"taxaw", TokenType::BREAK},
     {"wéy", TokenType::CONTINUE},
     {"test", TokenType::TEST},
