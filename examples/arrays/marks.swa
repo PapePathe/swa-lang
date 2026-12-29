@@ -1,0 +1,17 @@
+dialect:english;
+
+start() int {
+  let pupils [4]string := ["Awa", "Moussa", "Fatou", "Ibrahima"];
+  let maths [4]float := [12.0, 15.5, 9.0, 18.0];
+  let reading [4]float := [14.0, 17.5, 16.0, 15.0];
+  let science [4]float := [13.0, 12.0, 14.0, 18.0];
+
+  let average [4]float := (maths + reading + science) / 3.0;
+
+  let i int := 0;
+  while i < 4 {
+    print_f("%s: %.1f\n", pupils[i], average[i]);
+    i := i + 1;
+  }
+  return 0;
+}

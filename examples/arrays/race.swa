@@ -1,0 +1,18 @@
+dialect:english;
+
+start() int {
+  let animals [4]string := ["lion", "horse", "rabbit", "turtle"];
+  let position [4]int := [0, 0, 5, 40];
+  let speed [4]int := [8, 7, 6, 1];
+
+  let second int := 0;
+  while second < 5 {
+    position := position + speed;
+    second := second + 1;
+  }
+
+  print(animals);
+  print("\n");
+  print(position);
+  return 0;
+}

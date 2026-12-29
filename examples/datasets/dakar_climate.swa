@@ -1,0 +1,33 @@
+dialect:english;
+
+start() int {
+  let months [12]string := [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  ];
+  let celsius [12]float := [
+    21.88, 20.53, 20.46, 20.62, 22.24, 24.87,
+    26.64, 27.33, 27.79, 28.24, 26.89, 24.31
+  ];
+  let rain_per_day [12]float := [
+    0.34, 0.3, 0.1, 0.2, 0.08, 0.45,
+    2.55, 6.17, 5.68, 1.59, 0.31, 0.41
+  ];
+  let days [12]float := [
+    31.0, 28.25, 31.0, 30.0, 31.0, 30.0,
+    31.0, 31.0, 30.0, 31.0, 30.0, 31.0
+  ];
+
+  let difference [12]float := celsius - 24.34;
+  let rain [12]float := rain_per_day * days;
+
+  let total float := 0.0;
+  let i int := 0;
+  while i < 12 {
+    print_f("%s: %+.2f C from the average, %.0f mm of rain\n", months[i], difference[i], rain[i]);
+    total := total + rain[i];
+    i := i + 1;
+  }
+  print_f("rain in a year: %.0f mm\n", total);
+  return 0;
+}

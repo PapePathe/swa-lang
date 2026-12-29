@@ -1,0 +1,31 @@
+dialect:english;
+
+start() int {
+  let countries [8]string := [
+    "Senegal", "Mali", "Guinea", "Gambia",
+    "Mauritania", "Ivory Coast", "Nigeria", "Kenya"
+  ];
+  let people_2013 [8]int := [
+    13710849, 17459615, 11191873, 2103820,
+    3734318, 23939775, 181049443, 44986791
+  ];
+  let people_2023 [8]int := [
+    18077573, 23769127, 14405468, 2697845,
+    5022441, 31165654, 227882945, 55339003
+  ];
+  let land_km2 [8]int := [
+    192530, 1220190, 245720, 10120,
+    1030700, 318000, 910770, 580876
+  ];
+
+  let more_people [8]int := people_2023 - people_2013;
+  let percent [8]int := more_people / (people_2013 / 100);
+  let per_km2 [8]int := people_2023 / land_km2;
+
+  let i int := 0;
+  while i < 8 {
+    print_f("%-11s +%d people (+%d%%), %d people per km2\n", countries[i], more_people[i], percent[i], per_km2[i]);
+    i := i + 1;
+  }
+  return 0;
+}
