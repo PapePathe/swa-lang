@@ -1,0 +1,118 @@
+dialect:english;
+
+dep "c" {
+  func memmove(texts *[]string, same *[]string, bytes int) *StringParts;
+  func memcpy(texts *[]string, same *[]string, bytes int) *StringBox;
+  func realloc(data *string, bytes int) *string;
+  func free(data *string);
+}
+
+struct StringParts {
+  data *string,
+  count int,
+}
+
+struct StringBox {
+  all []string,
+}
+
+func resize(texts *[]string, count int) {
+  if count < 0 {
+    io::die("string_lists::resize: the size cannot be negative");
+  }
+  if count = 0 {
+    release(texts);
+    return;
+  }
+  if count > 268435455 {
+    io::die("string_lists::resize: the size is too big");
+  }
+
+  let parts *StringParts := memmove(texts, texts, 0);
+  let i int := parts.count;
+  parts.data := realloc(parts.data, count * 8);
+  if parts.data = zero {
+    io::die("string_lists::resize: there is no memory left");
+  }
+  parts.count := count;
+
+  let box *StringBox := memcpy(texts, texts, 0);
+  while i < count {
+    box.all[i] := "";
+    i := i + 1;
+  }
+}
+
+func add(texts *[]string, text string) {
+  let box *StringBox := memcpy(texts, texts, 0);
+  let count int := size(box.all);
+  resize(texts, count + 1);
+  box.all[count] := text;
+}
+
+func remove_last(texts *[]string) string {
+  let parts *StringParts := memmove(texts, texts, 0);
+  if parts.count = 0 {
+    io::die("string_lists::remove_last: the list is empty");
+  }
+  let box *StringBox := memcpy(texts, texts, 0);
+  let last string := box.all[parts.count - 1];
+  parts.count := parts.count - 1;
+  return last;
+}
+
+func copy(texts []string) []string {
+  let result []string;
+  resize(&result, size(texts));
+  let i int := 0;
+  while i < size(texts) {
+    result[i] := texts[i];
+    i := i + 1;
+  }
+  return result;
+}
+
+func release(texts *[]string) {
+  let parts *StringParts := memmove(texts, texts, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
+test "add and remove_last" {
+  let texts []string;
+  add(&texts, "Awa");
+  add(&texts, "Moussa");
+  assert_equal size(texts), 2;
+  assert_equal remove_last(&texts), "Moussa";
+  assert_equal remove_last(&texts), "Awa";
+  assert_equal size(texts), 0;
+  add(&texts, "Fatou");
+  assert_equal texts[0], "Fatou";
+  release(&texts);
+  assert_equal size(texts), 0;
+}
+
+test "resize" {
+  let texts []string;
+  add(&texts, "Awa");
+  resize(&texts, 3);
+  assert_equal texts[0], "Awa";
+  assert_equal texts[1], "";
+  assert_equal texts[2], "";
+  resize(&texts, 1);
+  assert_equal size(texts), 1;
+  resize(&texts, 0);
+  assert_equal size(texts), 0;
+}
+
+test "copy" {
+  let fixed [2]string := ["Awa", "Moussa"];
+  let texts []string := copy(fixed);
+  texts[0] := "Fatou";
+  add(&texts, "Fatou");
+  assert_equal size(texts), 3;
+  assert_equal texts[1], "Moussa";
+  assert_equal fixed[0], "Awa";
+  release(&texts);
+}
