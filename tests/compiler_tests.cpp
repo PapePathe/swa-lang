@@ -1504,6 +1504,82 @@ TEST_F(JITOutputTest, Print_Array_From_Function) {
   assertSwaOutput(program, "[2, 4, 6] [9, 8]");
 }
 
+TEST_F(JITOutputTest, Print_F_Byte_Array) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strcpy(to *byte, from string) *byte;
+    }
+    start() int {
+      let name [20]byte;
+      strcpy(name, "Awa");
+      print_f("hello %s, %d", name, 7);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "hello Awa, 7");
+}
+
+TEST_F(JITOutputTest, Print_F_Global_Byte_Array) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strcpy(to *byte, from string) *byte;
+    }
+    let name [20]byte;
+    start() int {
+      strcpy(name, "Awa");
+      print_f("hello %s", name);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "hello Awa");
+}
+
+TEST_F(JITOutputTest, Print_F_Row_Of_Byte_Matrix) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strcpy(to *byte, from string) *byte;
+    }
+    start() int {
+      let names [2][20]byte;
+      strcpy(names[0], "Awa");
+      strcpy(names[1], "Moussa");
+      print_f("%s and %s", names[0], names[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Awa and Moussa");
+}
+
+TEST_F(JITOutputTest, Error_Print_F_Array_Of_Ints) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [7, 8, 9];
+      print_f("%d", a);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported print_f argument\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print_f(\"%d\", a);\n"
+      "   |                     \x1B[1;31m^\x1B[0m Cannot format a value of "
+      "type Array[3 * Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Use print to show an array, or print_f with "
+      "one element.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Error_Print_Array_Of_Bytes) {
   std::string program = R"(
     dialect:english;

@@ -479,6 +479,15 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
   log("Visit Formatted_Print_Expr");
   for (auto &value : expr->Values) {
     value->Accept(*this);
+
+    const Type *type = value->datatype.get();
+    if (type->GetKind() == TypeKind::Array &&
+        elementType(type)->GetKind() != TypeKind::Byte) {
+      errors.push_back(CodeGenException(
+          "Unsupported print_f argument", value->span,
+          "Cannot format a value of type " + type->GetName(),
+          "Use print to show an array, or print_f with one element."));
+    }
   }
 }
 void TypeCheckVisitor::Visit(ProtoExpr *expr) {}
