@@ -266,6 +266,55 @@ llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
   return storage;
 }
 
+llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
+  auto &builder = driver->Builder;
+  auto *type = llvm::StructType::get(data->getType(), size->getType());
+  auto *slice =
+      builder.CreateInsertValue(llvm::PoisonValue::get(type), data, 0);
+  return builder.CreateInsertValue(slice, size, 1);
+}
+
+llvm::Value *CodeGenVisitor::evaluateSize(Expr *expr) {
+  auto *value = evaluateOperand(expr);
+  if (expr->datatype->GetKind() == TypeKind::Array) {
+    auto *array = static_cast<const TypeArray *>(expr->datatype.get());
+    return driver->Builder.getInt32(array->Size);
+  }
+  return driver->Builder.CreateExtractValue(value, 1);
+}
+
+llvm::Function *CodeGenVisitor::countStringsFunction() {
+  const std::string name = "swa.count_strings";
+  if (auto *existing = driver->Module->getFunction(name)) {
+    return existing;
+  }
+
+  auto &context = driver->Context;
+  llvm::IRBuilder<> builder(context);
+  auto *function = llvm::Function::Create(
+      llvm::FunctionType::get(builder.getInt32Ty(), builder.getPtrTy(), false),
+      llvm::Function::InternalLinkage, name, driver->Module.get());
+  auto *entry = llvm::BasicBlock::Create(context, "entry", function);
+  auto *next = llvm::BasicBlock::Create(context, "next", function);
+  auto *done = llvm::BasicBlock::Create(context, "done", function);
+
+  builder.SetInsertPoint(entry);
+  builder.CreateBr(next);
+
+  builder.SetInsertPoint(next);
+  auto *count = builder.CreatePHI(builder.getInt32Ty(), 2, "count");
+  count->addIncoming(builder.getInt32(0), entry);
+  count->addIncoming(builder.CreateAdd(count, builder.getInt32(1)), next);
+  auto *text = builder.CreateLoad(
+      builder.getPtrTy(),
+      builder.CreateGEP(builder.getPtrTy(), function->getArg(0), count));
+  builder.CreateCondBr(builder.CreateIsNull(text), done, next);
+
+  builder.SetInsertPoint(done);
+  builder.CreateRet(count);
+  return function;
+}
+
 void CodeGenVisitor::emitLoop(
     uint64_t end, uint64_t step,
     const std::function<void(llvm::Value *)> &emitBody) {
@@ -944,11 +993,21 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   unsigned Idx = 0;
   for (auto &Arg : TheFunction->args()) {
     std::string ArgName = expr->Proto->Args[Idx++];
-    llvm::AllocaInst *Alloca =
-        driver->Builder.CreateAlloca(Arg.getType(), nullptr, ArgName);
+    llvm::Value *value = &Arg;
+    if (value->getType()->isPointerTy() &&
+        expr->Proto->ArgsTypes[Idx - 1]->GetKind() == TypeKind::Slice) {
+      auto *count =
+          Idx == 2
+              ? static_cast<llvm::Value *>(TheFunction->getArg(0))
+              : driver->Builder.CreateCall(countStringsFunction(), {value});
+      value = makeSlice(value, count);
+    }
 
-    driver->Builder.CreateStore(&Arg, Alloca);
-    driver->currentSymbols->define(ArgName, Alloca, Arg.getType());
+    llvm::AllocaInst *Alloca =
+        driver->Builder.CreateAlloca(value->getType(), nullptr, ArgName);
+
+    driver->Builder.CreateStore(value, Alloca);
+    driver->currentSymbols->define(ArgName, Alloca, value->getType());
     if (debug) {
       debug->declareParameter(Alloca, ArgName, Idx,
                               expr->Proto->ArgsTypes[Idx - 1].get(),
@@ -1178,6 +1237,11 @@ void CodeGenVisitor::Visit(UnaryNotExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(CallExpr *expr) {
+  if (expr->IsSizeCall()) {
+    setLastValue(evaluateSize(expr->Args[0].get()));
+    return;
+  }
+
   if (auto s = dynamic_cast<IdExpr *>(expr->Callee.get()); s != nullptr) {
     auto ft = driver->Module->getFunction(s->Name);
 
@@ -1190,7 +1254,16 @@ void CodeGenVisitor::Visit(CallExpr *expr) {
     std::vector<llvm::Value *> args;
 
     for (size_t i = 0; i < expr->Args.size(); ++i) {
-      auto *value = evaluate(expr->Args[i].get());
+      auto *argument = expr->Args[i].get();
+      if (argument->datatype->GetKind() == TypeKind::Array &&
+          i < ft->arg_size() && ft->getArg(i)->getType()->isStructTy()) {
+        auto *data = evaluateOperand(argument);
+        auto *array = static_cast<const TypeArray *>(argument->datatype.get());
+        args.push_back(makeSlice(data, driver->Builder.getInt32(array->Size)));
+        continue;
+      }
+
+      auto *value = evaluate(argument);
       bool toPointer = i < ft->arg_size() &&
                        ft->getArg(i)->getType()->isPointerTy() &&
                        expr->Args[i]->datatype->GetKind() == TypeKind::Array;
@@ -1475,6 +1548,15 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
   llvm::Value *seqPtr = evaluate(expr->Array.get());
   llvm::Value *idxVal = loadIfAddress(evaluate(expr->Index.get()));
 
+  if (expr->Array->datatype->GetKind() == TypeKind::Slice) {
+    auto *data = driver->Builder.CreateExtractValue(loadIfAddress(seqPtr), 0);
+    setLastValue(driver->Builder.Insert(
+        llvm::GetElementPtrInst::Create(evaluate(expr->datatype.get()), data,
+                                        {idxVal}),
+        "access_ptr"));
+    return;
+  }
+
   expr->Array->datatype->Accept(*this);
   auto t = setLastType();
 
@@ -1523,10 +1605,9 @@ void CodeGenVisitor::Visit(FloatExpr *expr) {
 // Types
 
 void CodeGenVisitor::Visit(TypeSlice *expr) {
-  auto inner = evaluate(expr->T.get());
-
-  auto t = llvm::PointerType::get(inner, 0);
-  setLastType(t);
+  setLastType(
+      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
+                                              driver->Builder.getInt32Ty()}));
 }
 void CodeGenVisitor::Visit(TypeArray *expr) {
   auto inner = evaluate(expr->T.get());

@@ -1111,6 +1111,378 @@ TEST_F(JITOutputTest, Slice_Variable_Copy) {
   assertSwaOutput(program, "ok");
 }
 
+TEST_F(JITOutputTest, Slice_Accepts_Arrays_Of_Any_Size) {
+  std::string program = R"(
+    dialect:english;
+    func sum(a []int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < size(a) {
+        total := total + a[i];
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let few [2]int := [1, 2];
+      let many [5]int := [1, 2, 3, 4, 5];
+      print(sum(few), sum(many));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 15");
+}
+
+TEST_F(JITOutputTest, Slice_Accepts_Array_Values) {
+  std::string program = R"(
+    dialect:english;
+    func made() [2]int {
+      return [50, 60];
+    }
+    func sum(a []int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < size(a) {
+        total := total + a[i];
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let a [3]int := [1, 2, 3];
+      print(sum([7, 8]), sum(a * a), sum(made()));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "15 14 110");
+}
+
+TEST_F(JITOutputTest, Slice_Accepts_Matrix_Row) {
+  std::string program = R"(
+    dialect:english;
+    func sum(a []int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < size(a) {
+        total := total + a[i];
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let m [2][2]int := [[1, 2], [3, 4]];
+      print(sum(m[1]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7");
+}
+
+TEST_F(JITOutputTest, Slice_Of_Empty_Array) {
+  std::string program = R"(
+    dialect:english;
+    func sum(a []int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < size(a) {
+        total := total + a[i];
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let a [0]int;
+      print(sum(a));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Slice_Changes_The_Callers_Array) {
+  std::string program = R"(
+    dialect:english;
+    func double(a []int) {
+      let i int := 0;
+      while i < size(a) {
+        a[i] := a[i] * 2;
+        i := i + 1;
+      }
+    }
+    start() int {
+      let a [3]int := [1, 2, 3];
+      double(a);
+      print(a);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[2, 4, 6]");
+}
+
+TEST_F(JITOutputTest, Slice_Passed_To_Another_Function) {
+  std::string program = R"(
+    dialect:english;
+    func sum(a []int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < size(a) {
+        total := total + a[i];
+        i := i + 1;
+      }
+      return total;
+    }
+    func average(a []int) int {
+      return sum(a) / size(a);
+    }
+    start() int {
+      print(average([10, 20, 30]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "20");
+}
+
+TEST_F(JITOutputTest, Slice_Of_Rows) {
+  std::string program = R"(
+    dialect:english;
+    func corner(a [][2]int) int {
+      return a[size(a) - 1][1];
+    }
+    start() int {
+      print(corner([[1, 2], [3, 4], [5, 6]]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6");
+}
+
+TEST_F(JITOutputTest, Slice_Of_Floats_And_Strings) {
+  std::string program = R"(
+    dialect:english;
+    func last(a []float) float {
+      return a[size(a) - 1];
+    }
+    func first(a []string) string {
+      return a[0];
+    }
+    start() int {
+      print(last([1.5, 2.5]), first(["Awa", "Moussa"]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2.5 Awa");
+}
+
+TEST_F(JITOutputTest, Size_Of_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [5]int;
+      let m [2][3]int;
+      print(size(a), size(m), size(m[0]), size([1, 2]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5 2 3 2");
+}
+
+TEST_F(JITOutputTest, Size_As_Variable_Name) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [5]int;
+      let size int := size(a);
+      print(size);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5");
+}
+
+TEST_F(JITOutputTest, Error_Slice_Of_Another_Type) {
+  std::string program = R"(
+    dialect:english;
+    func first(a []int) int {
+      return a[0];
+    }
+    start() int {
+      return first([1.5]);
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:7:20\n"
+      "   |\n"
+      " 7 |       return first([1.5]);\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Argument 1 of 'first' expects Slice[Int] but got Array[1 * Float]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Slice_As_Global_Variable) {
+  std::string program = R"(
+    dialect:english;
+    let a []int;
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported global variable\n"
+      "  --> swa_source:3:5\n"
+      "   |\n"
+      " 3 |     let a []int;\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " a global variable cannot be of type Slice[Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give the array a size, for example [10]int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Maths_On_Slice) {
+  std::string program = R"(
+    dialect:english;
+    func f(a []int) int {
+      print(size(a + 1));
+      return 0;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |       print(size(a + 1));\n"
+      "   |                  "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Operator '+' is not supported for type 'Slice[Int]'\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Array maths works on arrays of Int, Float "
+      "or Byte.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Size_Of_Number) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      return size(3);
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:4:19\n"
+      "   |\n"
+      " 4 |       return size(3);\n"
+      "   |                   "
+      "\x1B[1;31m^\x1B[0m"
+      " size works on arrays but got Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Size_Without_Argument) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      return size();
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Wrong number of arguments\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       return size();\n"
+      "   |              "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Function 'size' expects 1 argument(s) but got 0\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Function_Named_Size) {
+  std::string program = R"(
+    dialect:english;
+    func size() {
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Function name already used\n"
+      "  --> swa_source:3:5\n"
+      "   |\n"
+      " 3 |     func size() {\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " size is built into swa\n"
+      "   | \x1B[1;36mhelp\x1B[0m: choose another name\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Slices_Of_Different_Types_Are_Incompatible) {
   std::string program = R"(
     dialect:english;
@@ -5359,6 +5731,25 @@ TEST_F(CliTest, Build_Emits_Debug_Info) {
   }
   EXPECT_NE(ir.find("call i32 @helper"), std::string::npos);
   EXPECT_NE(ir.find("\"frame-pointer\"=\"all\""), std::string::npos);
+}
+
+TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
+  auto path = writeSource("arguments.swa", R"swa(
+    dialect:english;
+    start(argc int, argv []string, environment []string) int {
+      print(size(argv), argv[1], size(environment), environment[1]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "arguments"}, out, err), 0) << out;
+  ASSERT_EQ(std::system("env -i A=1 B=2 ./arguments hello > output.txt"), 0);
+  std::ifstream file("output.txt");
+  std::string line;
+  std::getline(file, line);
+  EXPECT_EQ(line, "2 hello 2 B=2");
 }
 
 TEST_F(CliTest, Release_Build_Has_No_Debug_Info) {

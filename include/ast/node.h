@@ -212,8 +212,7 @@ class AssignExpr : public Expr {
 public:
   std::unique_ptr<Expr> Target;
   std::unique_ptr<Expr> Value;
-  AssignExpr(std::unique_ptr<Expr> target, std::unique_ptr<Expr> value,
-             Span s)
+  AssignExpr(std::unique_ptr<Expr> target, std::unique_ptr<Expr> value, Span s)
       : Target(std::move(target)), Value(std::move(value)), Expr(s) {}
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
@@ -331,6 +330,11 @@ public:
   CallExpr(std::unique_ptr<Expr> callee,
            std::vector<std::unique_ptr<Expr>> args, Span s)
       : Callee(std::move(callee)), Args(std::move(args)), Expr(s) {}
+
+  bool IsSizeCall() const {
+    auto *name = dynamic_cast<const IdExpr *>(Callee.get());
+    return name && name->Name == "size";
+  }
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };

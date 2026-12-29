@@ -39,9 +39,14 @@ void TypeCheckVisitor::checkErrors() {
 }
 
 static const Type *elementType(const Type *type) {
-  return type->GetKind() == TypeKind::Array
-             ? static_cast<const TypeArray *>(type)->T.get()
-             : type;
+  switch (type->GetKind()) {
+  case TypeKind::Array:
+    return static_cast<const TypeArray *>(type)->T.get();
+  case TypeKind::Slice:
+    return static_cast<const TypeSlice *>(type)->T.get();
+  default:
+    return type;
+  }
 }
 
 static bool canCombine(const Type *left, const Type *right) {
@@ -55,13 +60,17 @@ static bool canCombine(const Type *left, const Type *right) {
 
 static std::unique_ptr<Type> arithmeticType(const Expr *left,
                                             const Expr *right) {
-  return right->datatype->GetKind() == TypeKind::Array
+  const auto kind = right->datatype->GetKind();
+  return kind == TypeKind::Array || kind == TypeKind::Slice
              ? right->datatype->Clone()
              : left->datatype->Clone();
 }
 
 static bool supportsArrayMaths(const Type *type) {
   const auto element = elementType(type)->GetKind();
+  if (type->GetKind() == TypeKind::Slice) {
+    return false;
+  }
   return type->GetKind() != TypeKind::Array || element == TypeKind::Int ||
          element == TypeKind::Float || element == TypeKind::Byte;
 }
@@ -133,6 +142,13 @@ void TypeCheckVisitor::visitProgram(
 
 void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   log("Visit DeclarationExpr");
+  if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Slice) {
+    errors.push_back(CodeGenException(
+        "Unsupported global variable", expr->span,
+        "a global variable cannot be of type " + expr->T->GetName(),
+        "give the array a size, for example [10]int"));
+  }
+
   auto sym =
       std::make_unique<SwaSymbol>(std::move(expr->T.get()->Clone()),
                                   SwaSymbolKind::Variable, expr->Value.get());
@@ -385,6 +401,12 @@ static bool alwaysReturns(const BlockExpr *block) {
 }
 
 void TypeCheckVisitor::Visit(FuncExpr *expr) {
+  if (expr->Proto->Name == "size") {
+    errors.push_back(
+        CodeGenException("Function name already used", expr->Proto->span,
+                         "size is built into swa", "choose another name"));
+  }
+
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
     if (retval == nullptr) {
@@ -512,12 +534,15 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
     value->Accept(*this);
 
     const Type *type = value->datatype.get();
-    if (type->GetKind() == TypeKind::Array &&
-        elementType(type)->GetKind() != TypeKind::Byte) {
+    if (type->GetKind() == TypeKind::Slice ||
+        (type->GetKind() == TypeKind::Array &&
+         elementType(type)->GetKind() != TypeKind::Byte)) {
       errors.push_back(CodeGenException(
           "Unsupported print_f argument", value->span,
           "Cannot format a value of type " + type->GetName(),
-          "Use print to show an array, or print_f with one element."));
+          type->GetKind() == TypeKind::Slice
+              ? "Use print_f with one element."
+              : "Use print to show an array, or print_f with one element."));
     }
   }
 }
@@ -656,8 +681,45 @@ static bool arrayDecaysTo(const Type *expected, const Type *actual) {
   return pointee->GetKind() == TypeKind::Void || pointee->IsEqual(element);
 }
 
+static bool arrayToSlice(const Type *expected, const Type *actual) {
+  return expected->GetKind() == TypeKind::Slice &&
+         actual->GetKind() == TypeKind::Array &&
+         elementType(expected)->IsEqual(elementType(actual));
+}
+
+void TypeCheckVisitor::CheckSizeCall(CallExpr *expr) {
+  expr->datatype = std::make_unique<TypeInt>(expr->span);
+  if (expr->Args.size() != 1) {
+    errors.push_back(
+        CodeGenException("Wrong number of arguments", expr->span,
+                         "Function 'size' expects 1 argument(s) but got " +
+                             std::to_string(expr->Args.size()),
+                         ""));
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  Expr *argument = expr->Args[0].get();
+  argument->Accept(*this);
+  const auto kind = argument->datatype->GetKind();
+  if (kind == TypeKind::Array || kind == TypeKind::Slice) {
+    return;
+  }
+  if (kind != TypeKind::DirtyType) {
+    errors.push_back(CodeGenException(
+        "Incompatible argument type", argument->span,
+        "size works on arrays but got " + argument->datatype->GetName(), ""));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+}
+
 void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
+  if (expr->IsSizeCall()) {
+    CheckSizeCall(expr);
+    return;
+  }
+
   expr->Callee->Accept(*this);
 
   for (auto &arg : expr->Args) {
@@ -688,7 +750,8 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
           if (!actual || actual->GetKind() == TypeKind::DirtyType) {
             continue;
           }
-          if (!expected->IsEqual(actual) && !arrayDecaysTo(expected, actual)) {
+          if (!expected->IsEqual(actual) && !arrayDecaysTo(expected, actual) &&
+              !arrayToSlice(expected, actual)) {
             errors.push_back(CodeGenException(
                 "Incompatible argument type", expr->Args[i]->span,
                 "Argument " + std::to_string(i + 1) + " of '" + id->Name +
@@ -987,7 +1050,8 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
 
   log("Visit Array_Access_Expr datatype " + expr->Array->datatype->GetName());
 
-  if (expr->Array->datatype->GetKind() != TypeKind::Array) {
+  if (expr->Array->datatype->GetKind() != TypeKind::Array &&
+      expr->Array->datatype->GetKind() != TypeKind::Slice) {
     log("Array_Access_Expr Valuee is not an array");
     errors.push_back(CodeGenException(
         "Cannot index a non-array value", expr->Array->span,
@@ -1027,7 +1091,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
 
     auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 
-    if (num->Value >= arr->Size) {
+    if (arr && num->Value >= arr->Size) {
       errors.push_back(CodeGenException(
           "Out of bounds array access", expr->Index->span,
           "Index " + std::to_string(num->Value) + " is out of bounds",
@@ -1044,7 +1108,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
       if (auto num = dynamic_cast<NumberExpr *>(sym->initExpr)) {
         auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 
-        if (num->Value >= arr->Size) {
+        if (arr && num->Value >= arr->Size) {
           errors.push_back(CodeGenException(
               "Out of bounds array access", expr->Index->span,
               "Index " + std::to_string(num->Value) + " is out of bounds",
@@ -1057,8 +1121,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     }
   }
 
-  auto t = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
-  expr->datatype = t->T->Clone();
+  expr->datatype = elementType(expr->Array->datatype.get())->Clone();
 }
 
 void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {

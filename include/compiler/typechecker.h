@@ -38,6 +38,7 @@ private:
   void ValidateInsideLoop(const Span &span, const std::string &keyword);
   std::ofstream debugLog;
 
+  void CheckSizeCall(CallExpr *expr);
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);

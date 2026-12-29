@@ -18,8 +18,9 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
   std::vector<llvm::Type *> Ints;
 
   for (auto &typ : expr->ArgsTypes) {
-    auto lltyp = evaluate(typ.get());
-    Ints.push_back(lltyp);
+    const bool fromC =
+        expr->Name == "main" && typ->GetKind() == TypeKind::Slice;
+    Ints.push_back(fromC ? driver->Builder.getPtrTy() : evaluate(typ.get()));
   }
 
   auto ret = evaluate(expr->Ret.get());
@@ -96,10 +97,9 @@ llvm::Type *DeclarationVisitor::evaluate(Type *expr) {
 // Types
 
 void DeclarationVisitor::Visit(TypeSlice *expr) {
-  auto inner = evaluate(expr->T.get());
-
-  auto t = llvm::PointerType::get(inner, 0);
-  setLastType(t);
+  setLastType(
+      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
+                                              driver->Builder.getInt32Ty()}));
 }
 
 void DeclarationVisitor::Visit(TypeArray *expr) {
