@@ -265,7 +265,7 @@ TEST_F(ParserTests, Zero_And_Address_Of) {
   ASSERT_NE(call, nullptr);
   auto address = dynamic_cast<AddressOfExpr *>(call->Args[0].get());
   ASSERT_NE(address, nullptr);
-  ASSERT_EQ(address->Target->Name, "x");
+  ASSERT_EXPR_ID(address->Target.get(), "x");
   ASSERT_EQ(address->span.start.offset, 2);
   ASSERT_EQ(address->span.end.offset, 4);
   ASSERT_NE(dynamic_cast<ZeroExpr *>(call->Args[1].get()), nullptr);
@@ -273,6 +273,44 @@ TEST_F(ParserTests, Zero_And_Address_Of) {
 
 TEST_F(ParserTests, Address_Of_Needs_A_Name) {
   ASSERT_THROW(PARSE_PROGRAM("f(&1);", 1), SwaError);
+}
+
+TEST_F(ParserTests, Field_Access) {
+  auto stmts = PARSE_PROGRAM("a.b[1].c := 2;", 1);
+
+  auto assign = dynamic_cast<AssignExpr *>(stmts[0].get());
+  ASSERT_NE(assign, nullptr);
+  auto last = dynamic_cast<FieldAccessExpr *>(assign->Target.get());
+  ASSERT_NE(last, nullptr);
+  ASSERT_EQ(last->Field, "c");
+  auto element = dynamic_cast<Array_Access_Expr *>(last->Object.get());
+  ASSERT_NE(element, nullptr);
+  auto first = dynamic_cast<FieldAccessExpr *>(element->Array.get());
+  ASSERT_NE(first, nullptr);
+  ASSERT_EQ(first->Field, "b");
+  ASSERT_EXPR_ID(first->Object.get(), "a");
+}
+
+TEST_F(ParserTests, Struct_Literal) {
+  auto stmts = PARSE_PROGRAM("let p Point := Point{x: 1, y: 2};", 1);
+
+  auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+  auto literal = dynamic_cast<StructLiteralExpr *>(decl->Value.get());
+  ASSERT_NE(literal, nullptr);
+  ASSERT_EQ(literal->Name, "Point");
+  ASSERT_EQ(literal->Fields.size(), 2);
+  ASSERT_EQ(literal->Fields[1].Name, "y");
+  ASSERT_EXPR_NUMBER(literal->Fields[1].Value.get(), 2);
+}
+
+TEST_F(ParserTests, Condition_Is_Not_A_Struct_Literal) {
+  auto stmts = PARSE_PROGRAM("while x { y := 1; }", 1);
+
+  auto loop = dynamic_cast<WhileExpr *>(stmts[0].get());
+  ASSERT_NE(loop, nullptr);
+  ASSERT_EXPR_ID(loop->Cond.get(), "x");
+  ASSERT_EQ(loop->Body->Exprs.size(), 1);
 }
 
 TEST_F(ParserTests, Pointer_To_Pointer_Type) {

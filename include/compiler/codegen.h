@@ -77,6 +77,8 @@ private:
   void storeNonConstantElements(Array_Init_Expr *literal, llvm::Value *storage,
                                 llvm::ArrayType *type);
   llvm::Value *evaluateOperand(Expr *expr);
+  void emitStructLiteralInto(StructLiteralExpr *literal, llvm::Value *storage,
+                             llvm::Type *type);
   llvm::Value *errorText(llvm::Value *error);
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
   void emitLoop(uint64_t end, uint64_t step,
@@ -162,6 +164,8 @@ public:
   void Visit(MultiDeclarationExpr *expr);
   void Visit(MultiAssignExpr *expr);
   void Visit(AddressOfExpr *expr);
+  void Visit(FieldAccessExpr *expr);
+  void Visit(StructLiteralExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
   void Visit(GTEExpr *expr);

@@ -277,3 +277,28 @@ public:
       : SwaError(ErrorId::DepReturnType, span,
                  {{"type", typeFact(type)}, {"dep", TokenType::DEP}}) {}
 };
+
+class StructDefinedTwice : public SwaError {
+public:
+  StructDefinedTwice(Span span, const std::string &name) : SwaError(ErrorId::StructDefinedTwice, span, {{"name", name}}) {}
+};
+
+class FieldDefinedTwice : public SwaError {
+public:
+  FieldDefinedTwice(Span span, const std::string &name) : SwaError(ErrorId::FieldDefinedTwice, span, {{"name", name}}) {}
+};
+
+class UnknownField : public SwaError {
+public:
+  UnknownField(Span span, const std::string &field, const std::string &name) : SwaError(ErrorId::UnknownField, span, {{"field", field}, {"name", name}}) {}
+};
+
+class FieldOfNonStruct : public SwaError {
+public:
+  FieldOfNonStruct(Span span, const Type *type) : SwaError(ErrorId::FieldOfNonStruct, span, {{"type", typeFact(type)}}) {}
+};
+
+class NotAddressable : public SwaError {
+public:
+  explicit NotAddressable(Span span) : SwaError(ErrorId::NotAddressable, span) {}
+};

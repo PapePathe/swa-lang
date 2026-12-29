@@ -21,7 +21,8 @@ bool passedByAddress(const Type *type) {
       return passedByAddress(element.get());
     });
   }
-  return type->GetKind() == TypeKind::Array;
+  return type->GetKind() == TypeKind::Array ||
+         type->GetKind() == TypeKind::Struct;
 }
 
 llvm::Function *createFunction(SwaCompilerDriver &driver,
@@ -105,7 +106,12 @@ void DeclarationVisitor::Visit(BlockExpr *expr) {
   driver->currentSymbols = localTable;
 
   for (auto &e : expr->Exprs) {
-    if (!e) {
+    if (dynamic_cast<StructDefExpr *>(e.get())) {
+      e->Accept(*this);
+    }
+  }
+  for (auto &e : expr->Exprs) {
+    if (!e || dynamic_cast<StructDefExpr *>(e.get())) {
       continue;
     }
 

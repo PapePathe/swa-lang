@@ -88,6 +88,11 @@ enum class ErrorId {
   NotCallable,
   UndefinedStruct,
   RecursiveStruct,
+  StructDefinedTwice,
+  FieldDefinedTwice,
+  UnknownField,
+  FieldOfNonStruct,
+  NotAddressable,
 };
 
 struct Message {

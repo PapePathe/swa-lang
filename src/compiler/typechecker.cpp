@@ -5,6 +5,7 @@
 #include <compiler/compiler.h>
 #include <compiler/typechecker.h>
 #include <errors/operator_errors.h>
+#include <errors/codegen_errors.h>
 #include <errors/type_errors.h>
 #include <exception>
 
@@ -132,6 +133,11 @@ void TypeCheckVisitor::visitProgram(
   auto oldTable = driver->currentSymbols;
   driver->currentSymbols = oldTable->CreateChild();
 
+  for (auto &e : program->Exprs) {
+    if (auto *definition = dynamic_cast<StructDefExpr *>(e.get())) {
+      declareStruct(definition);
+    }
+  }
   for (auto &e : program->Exprs) {
     if (dynamic_cast<DeclarationExpr *>(e.get())) {
       e->Accept(*this);
@@ -266,6 +272,21 @@ void TypeCheckVisitor::Visit(ZeroExpr *expr) {
       std::make_unique<TypeVoid>(expr->span), expr->span);
 }
 
+static const Expr *storageRoot(const Expr *target) {
+  while (true) {
+    if (auto *access = dynamic_cast<const Array_Access_Expr *>(target)) {
+      target = access->Array.get();
+    } else if (auto *access = dynamic_cast<const FieldAccessExpr *>(target)) {
+      if (access->Object->datatype->GetKind() == TypeKind::Pointer) {
+        return nullptr;
+      }
+      target = access->Object.get();
+    } else {
+      return target;
+    }
+  }
+}
+
 void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
   expr->Target->Accept(*this);
   if (expr->Target->datatype->GetKind() == TypeKind::DirtyType) {
@@ -273,11 +294,21 @@ void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
     return;
   }
 
-  if (driver->currentSymbols->lookupSwaSymbol(expr->Target->Name)->kind !=
-      SwaSymbolKind::Variable) {
-    errors.push_back(AddressOfNonVariable(expr->span, expr->Target->Name));
-    expr->datatype = std::make_unique<TypeDirty>(expr->span);
-    return;
+  if (const Expr *root = storageRoot(expr->Target.get())) {
+    auto *variable = dynamic_cast<const IdExpr *>(root);
+    if (!variable) {
+      errors.push_back(NotAddressable(expr->span));
+      expr->datatype = std::make_unique<TypeDirty>(expr->span);
+      return;
+    }
+
+    auto *symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
+    if (symbol->kind != SwaSymbolKind::Variable) {
+      errors.push_back(AddressOfNonVariable(expr->span, variable->Name));
+      expr->datatype = std::make_unique<TypeDirty>(expr->span);
+      return;
+    }
+    symbol->initExpr = nullptr;
   }
 
   expr->datatype = std::make_unique<TypePointer>(
@@ -314,9 +345,9 @@ void TypeCheckVisitor::Visit(ContinueExpr *expr) {
 }
 
 bool TypeCheckVisitor::checkAssignable(const Expr *target) {
-  const Expr *root = target;
-  while (auto *access = dynamic_cast<const Array_Access_Expr *>(root)) {
-    root = access->Array.get();
+  const Expr *root = storageRoot(target);
+  if (!root) {
+    return true;
   }
 
   auto *variable = dynamic_cast<const IdExpr *>(root);
@@ -726,7 +757,97 @@ void TypeCheckVisitor::Visit(NumberExpr *expr) {
   log("Visit NumberExpr");
   expr->datatype = std::make_unique<TypeInt>(expr->span);
 }
-void TypeCheckVisitor::Visit(StructDefExpr *expr) {}
+void TypeCheckVisitor::Visit(StructDefExpr *expr) {
+  if (functionDepth > 0) {
+    declareStruct(expr);
+  }
+}
+
+void TypeCheckVisitor::declareStruct(StructDefExpr *definition) {
+  if (!driver->Structs.emplace(definition->Name, definition).second) {
+    errors.push_back(StructDefinedTwice(definition->span, definition->Name));
+  }
+
+  std::set<std::string> names;
+  for (size_t i = 0; i < definition->FieldNames.size(); ++i) {
+    const std::string &name = definition->FieldNames[i];
+    if (!names.insert(name).second) {
+      errors.push_back(FieldDefinedTwice(definition->FieldTypes[i]->span, name));
+    }
+  }
+}
+
+const StructDefExpr *TypeCheckVisitor::findStruct(const std::string &name,
+                                                  Span span) {
+  auto found = driver->Structs.find(name);
+  if (found == driver->Structs.end()) {
+    errors.push_back(UndefinedStruct(span, name));
+    return nullptr;
+  }
+  return found->second;
+}
+
+void TypeCheckVisitor::Visit(FieldAccessExpr *expr) {
+  expr->Object->Accept(*this);
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+
+  const Type *type = expr->Object->datatype.get();
+  if (type->GetKind() == TypeKind::DirtyType) {
+    return;
+  }
+  if (type->GetKind() == TypeKind::Pointer) {
+    type = static_cast<const TypePointer *>(type)->T.get();
+  }
+  if (type->GetKind() != TypeKind::Struct) {
+    errors.push_back(
+        FieldOfNonStruct(expr->Object->span, expr->Object->datatype.get()));
+    return;
+  }
+
+  const std::string &name = static_cast<const TypeStruct *>(type)->Name;
+  auto *definition = findStruct(name, expr->Object->span);
+  if (!definition) {
+    return;
+  }
+  auto field = definition->FindField(expr->Field);
+  if (!field) {
+    errors.push_back(UnknownField(expr->FieldSpan, expr->Field, name));
+    return;
+  }
+  expr->datatype = definition->FieldTypes[*field]->Clone();
+}
+
+void TypeCheckVisitor::Visit(StructLiteralExpr *expr) {
+  expr->datatype = std::make_unique<TypeStruct>(expr->Name, expr->span);
+  for (auto &field : expr->Fields) {
+    field.Value->Accept(*this);
+  }
+
+  auto *definition = findStruct(expr->Name, expr->span);
+  if (!definition) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  std::set<std::string> names;
+  for (auto &value : expr->Fields) {
+    if (!names.insert(value.Name).second) {
+      errors.push_back(FieldDefinedTwice(value.NameSpan, value.Name));
+    }
+    auto field = definition->FindField(value.Name);
+    if (!field) {
+      errors.push_back(UnknownField(value.NameSpan, value.Name, expr->Name));
+      continue;
+    }
+
+    const Type *expected = definition->FieldTypes[*field].get();
+    const Type *actual = value.Value->datatype.get();
+    if (actual->GetKind() != TypeKind::DirtyType &&
+        !canAssign(expected, actual)) {
+      errors.push_back(incompatibleType(expected, actual, value.Value->span));
+    }
+  }
+}
 void TypeCheckVisitor::Visit(SubExpr *expr) {
   ValidateArithmetic(expr->Left, expr->Right, expr->span, "-");
 
