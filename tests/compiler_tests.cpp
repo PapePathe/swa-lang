@@ -858,7 +858,7 @@ TEST_F(JITOutputTest,
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+TEST_F(JITOutputTest, French_Error_Several_Errors_Keep_Their_Order) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
@@ -876,21 +876,150 @@ TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\n"
       "\n"
-      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n"
+      "\x1B[1;31merreur de type\x1B[0m: types incompatibles dans l'addition\n"
       "  --> swa_source:4:22\n"
       "   |\n"
       " 4 |       afficher(note, 1 + \"a\", age);\n"
       "   |                      "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int with a value of type "
-      "String\n"
+      "\x1B[1;31m^\x1B[0m impossible de faire entier + chaine\n"
       "\n"
       "\x1B[1;31merreur de type\x1B[0m: age n'existe pas\n"
       "  --> swa_source:4:31\n"
       "   |\n"
       " 4 |       afficher(note, 1 + \"a\", age);\n"
       "   |                               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Index_Out_Of_Bounds) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable notes [3]entier := [12, 15, 9];
+      afficher(notes[3]);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: indice en dehors du tableau\n"
+      "  --> swa_source:5:22\n"
+      "   |\n"
+      " 5 |       afficher(notes[3]);\n"
+      "   |                      "
+      "\x1B[1;31m^\x1B[0m l'indice 3 n'existe pas\n"
+      "   | \x1B[1;36maide\x1B[0m: La taille du tableau est 3, et ses indices "
+      "vont de 0 à 2\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Mismatched_Comparison) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      si 1 = 2.0 { }
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: comparaison impossible\n"
+      "  --> swa_source:4:10\n"
+      "   |\n"
+      " 4 |       si 1 = 2.0 { }\n"
+      "   |          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m impossible de comparer entier et decimal\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Not_Of_An_Int) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      si !1 { }
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: opération impossible\n"
+      "  --> swa_source:4:10\n"
+      "   |\n"
+      " 4 |       si !1 { }\n"
+      "   |          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m l'opérateur '!' ne marche pas avec "
+      "le type 'entier'\n"
+      "   | \x1B[1;36maide\x1B[0m: L'opérateur '!' marche seulement avec un "
+      "booleen.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Strings_In_Array_Maths) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable noms [2]chaine := ["Awa", "Moussa"];
+      noms := noms + noms;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: opération impossible\n"
+      "  --> swa_source:5:15\n"
+      "   |\n"
+      " 5 |       noms := noms + noms;\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m l'opérateur '+' ne marche pas avec "
+      "le type 'tableau[2 * chaine]'\n"
+      "   | \x1B[1;36maide\x1B[0m: Le calcul sur les tableaux marche avec "
+      "entier, decimal ou octet.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+  std::string program = R"(
+    dialecte:french;
+    structure Noeud { suivant Noeud }
+    demarrer() entier { retourner 0; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mcode generation error\x1B[0m: Compile Error: Invalid "
+      "recursive type. Struct 'Noeud' cannot directly contain itself without a "
+      "pointer.\n"
+      "  --> swa_source:3:5\n"
+      "   |\n"
+      " 3 |     structure Noeud { suivant Noeud }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
       "\n";
 

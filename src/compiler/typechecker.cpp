@@ -2,12 +2,11 @@
 #include <ast/type.h>
 #include <ast/visitor.h>
 #include <cmath>
-#include <compiler/codegen.h>
 #include <compiler/compiler.h>
 #include <compiler/typechecker.h>
+#include <errors/operator_errors.h>
 #include <errors/type_errors.h>
 #include <exception>
-#include <parser/exception.h>
 
 #include <llvm/IR/Constant.h>
 #include <llvm/IR/Constants.h>
@@ -25,15 +24,9 @@
 #include <string>
 #include <utility>
 
-void TypeCheckVisitorException::emitDiagnostic(
-    const SourceManager &sm, std::string error_category) const {
+void TypeCheckVisitorException::emitDiagnostic(const SourceManager &sm) const {
   for (auto &err : errors) {
-    if (auto *translated = std::get_if<SwaError>(&err)) {
-      translated->emitDiagnostic(sm,
-                                 messagesFor(sm.getDialect()).typeErrorWord);
-    } else {
-      std::get<ParserException>(err).emitDiagnostic(sm, error_category);
-    }
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).typeErrorWord);
   }
 }
 
@@ -98,15 +91,6 @@ static bool supportsArrayMaths(const Type *type) {
   }
   return type->GetKind() != TypeKind::Array || element == TypeKind::Int ||
          element == TypeKind::Float || element == TypeKind::Byte;
-}
-
-static CodeGenException unsupportedArrayMaths(const std::string &opName,
-                                              const Type *type, Span span) {
-  return CodeGenException("Invalid Operation", span,
-                          "Operator '" + opName +
-                              "' is not supported for type '" +
-                              type->GetName() + "'",
-                          "Array maths works on arrays of Int, Float or Byte.");
 }
 
 void TypeCheckVisitor::Visit(AddExpr *expr) {
@@ -754,7 +738,7 @@ void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
 
   if (!supportsArrayMaths(expr->Right->datatype.get())) {
     errors.push_back(
-        unsupportedArrayMaths("-", expr->Right->datatype.get(), expr->span));
+        UnsupportedArrayMaths(expr->span, "-", expr->Right->datatype.get()));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -762,11 +746,7 @@ void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
   const Type *operandType = expr->Right->datatype.get();
   if (operandType->GetKind() == TypeKind::Error ||
       operandType->GetKind() == TypeKind::Tuple) {
-    errors.push_back(
-        CodeGenException("Type Error", expr->span,
-                         "The '-' operator cannot be applied to type '" +
-                             operandType->GetName() + "'.",
-                         ""));
+    errors.push_back(UnsupportedMinus(expr->span, operandType));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -784,11 +764,7 @@ void TypeCheckVisitor::Visit(UnaryNotExpr *expr) {
   }
 
   if (operandType->GetKind() != TypeKind::Bool) {
-    errors.push_back(CodeGenException(
-        "Type Error", expr->span,
-        "The '!' operator cannot be applied to type '" +
-            operandType->GetName() + "'.",
-        "The '!' operator only works on Bool values."));
+    errors.push_back(NotOfNonBool(expr->span, operandType));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -874,11 +850,8 @@ void TypeCheckVisitor::ValidateLogicalOperand(const Expr *operand,
     return;
   }
 
-  errors.push_back(CodeGenException(
-      "Type Error", operand->span,
-      "The operands of '" + opName + "' must be of type 'Bool' but got '" +
-          operand->datatype->GetName() + "'.",
-      ""));
+  errors.push_back(
+      LogicalOperandNotBool(operand->span, opName, operand->datatype.get()));
 }
 
 void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
@@ -997,6 +970,19 @@ void TypeCheckVisitor::Visit(TypeByte *expr) {}
 void TypeCheckVisitor::Visit(TypeStruct *expr) {}
 void TypeCheckVisitor::Visit(TypePointer *expr) {}
 
+static TokenType arithmeticToken(const std::string &opName) {
+  if (opName == "+") {
+    return TokenType::PLUS;
+  }
+  if (opName == "-") {
+    return TokenType::MINUS;
+  }
+  if (opName == "*") {
+    return TokenType::MULTIPLY;
+  }
+  return TokenType::DIVIDE;
+}
+
 void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
                                           std::unique_ptr<Expr> &right,
                                           const Span &span,
@@ -1004,26 +990,10 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
   left->Accept(*this);
   right->Accept(*this);
 
-  std::string opTitle;
-
-  if (opName == "+") {
-    opTitle = "addition";
-  } else if (opName == "-") {
-    opTitle = "subtraction";
-  } else if (opName == "*") {
-    opTitle = "multiplication";
-  } else if (opName == "/") {
-    opTitle = "division";
-  }
-
   if (!canCombine(left->datatype.get(), right->datatype.get())) {
-    auto err = CodeGenException("Type mismatch in " + opTitle + " ", span,
-                                "Cannot '" + opName + "' variable of type " +
-                                    left->datatype->GetName() +
-                                    " with a value of type " +
-                                    right->datatype->GetName(),
-                                "");
-    errors.push_back(err);
+    errors.push_back(MismatchedArithmetic(span, arithmeticToken(opName), opName,
+                                          left->datatype.get(),
+                                          right->datatype.get()));
     left->datatype = std::make_unique<TypeDirty>(left->span);
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }
@@ -1032,33 +1002,22 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
   if ((kind == TypeKind::String || kind == TypeKind::Error ||
        kind == TypeKind::Tuple) &&
       right->datatype->GetKind() == kind) {
-    std::string msg = "Operator '" + opName + "' is not supported for types '" +
-                      left->datatype->GetName() + "' and '" +
-                      right->datatype->GetName() + "'.";
-
-    auto err = CodeGenException("Invalid Operation", span, msg,
-                                "Check your types or use the appropriate "
-                                "library function for this operation.");
-    errors.push_back(err);
+    errors.push_back(UnsupportedArithmetic(span, opName, left->datatype.get(),
+                                           right->datatype.get()));
     left->datatype = std::make_unique<TypeDirty>(left->span);
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }
 
   auto arrayType = arithmeticType(left.get(), right.get());
   if (!supportsArrayMaths(arrayType.get())) {
-    errors.push_back(unsupportedArrayMaths(opName, arrayType.get(), span));
+    errors.push_back(UnsupportedArrayMaths(span, opName, arrayType.get()));
     left->datatype = std::make_unique<TypeDirty>(left->span);
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }
 
   if (left->datatype->GetKind() == TypeKind::Bool &&
       right->datatype->GetKind() == TypeKind::Bool) {
-    auto err = CodeGenException(
-        "Type Error", span,
-        "The '" + opName + "'  operator cannot be applied to type 'Bool'.",
-        "Consider using logical operators like '&&' or '||' "
-        "if you intended to perform a logical operation.");
-    errors.push_back(err);
+    errors.push_back(ArithmeticOnBools(span, opName));
     left->datatype = std::make_unique<TypeDirty>(left->span);
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }
@@ -1099,29 +1058,20 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
         (isZero(leftType) || isZero(rightType))) {
       return true;
     }
-    errors.push_back(CodeGenException(
-        "Invalid Comparison", span,
-        "Cannot compare " + leftType->GetName() + " with " +
-            rightType->GetName() + " using '" + opName + "'",
-        "An error can only be equal (=) or not equal (!=) to zero."));
+    errors.push_back(ErrorComparison(span, opName, leftType, rightType));
     return false;
   }
 
   if (!left->datatype->IsEqual(right->datatype.get())) {
-    errors.push_back(CodeGenException("Type mismatch in comparison", span,
-                                      "Cannot compare " +
-                                          left->datatype->GetName() + " with " +
-                                          right->datatype->GetName()));
+    errors.push_back(MismatchedComparison(span, left->datatype.get(),
+                                          right->datatype.get()));
     return false;
   }
 
   const bool isString = left->datatype->GetKind() == TypeKind::String;
   if (!(allowStrings && isString) &&
       !supportsComparison(left->datatype->GetKind(), opName)) {
-    errors.push_back(CodeGenException(
-        "Invalid Comparison", span,
-        "The '" + opName + "' operator is not supported for type '" +
-            left->datatype->GetName() + "'"));
+    errors.push_back(UnsupportedComparison(span, opName, left->datatype.get()));
     return false;
   }
 
@@ -1137,12 +1087,11 @@ std::unique_ptr<Type> TypeCheckVisitor::ComparisonType(
   return std::make_unique<TypeDirty>(span);
 }
 
-static std::string validIndexesHint(size_t size) {
+static SwaError outOfBounds(Span span, size_t index, size_t size) {
   if (size == 0) {
-    return "Array is empty and has no valid indexes";
+    return IndexInEmptyArray(span, index);
   }
-  return "Array contains " + std::to_string(size) +
-         " values and valid indexes go from 0 to " + std::to_string(size - 1);
+  return IndexOutOfBounds(span, index, size);
 }
 
 void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
@@ -1164,28 +1113,22 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
   if (expr->Array->datatype->GetKind() != TypeKind::Array &&
       expr->Array->datatype->GetKind() != TypeKind::Slice) {
     log("Array_Access_Expr Valuee is not an array");
-    errors.push_back(CodeGenException(
-        "Cannot index a non-array value", expr->Array->span,
-        "the expression  has type '" + expr->Array->datatype->GetName() +
-            "', but an 'Array' is required",
-        "Ensure the expression is declared as an "
-        "array before attempting to index it"));
+    errors.push_back(
+        IndexOfNonArray(expr->Array->span, expr->Array->datatype.get()));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
 
   if (expr->Index->datatype->GetKind() != TypeKind::Int) {
     log("Array_Access_Expr Index is not a number");
-    errors.push_back(
-        CodeGenException("Array index must be of type int", expr->Index->span));
+    errors.push_back(IndexNotInt(expr->Index->span));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
 
   if (auto v = dynamic_cast<UnaryMinusExpr *>(expr->Index.get())) {
     log("Array_Access_Expr Index is a uminus expr");
-    errors.push_back(
-        CodeGenException("Array index must be positive", expr->Index->span));
+    errors.push_back(NegativeIndex(expr->Index->span));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
 
     return;
@@ -1194,8 +1137,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
   if (auto num = dynamic_cast<NumberExpr *>(expr->Index.get())) {
     if (num->Value < 0) {
       log("Array_Access_Expr Index is a negative number");
-      errors.push_back(
-          CodeGenException("Array index must be positive", expr->Index->span));
+      errors.push_back(NegativeIndex(expr->Index->span));
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -1203,10 +1145,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 
     if (arr && num->Value >= arr->Size) {
-      errors.push_back(CodeGenException(
-          "Out of bounds array access", expr->Index->span,
-          "Index " + std::to_string(num->Value) + " is out of bounds",
-          validIndexesHint(arr->Size)));
+      errors.push_back(outOfBounds(expr->Index->span, num->Value, arr->Size));
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -1220,10 +1159,8 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
         auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 
         if (arr && num->Value >= arr->Size) {
-          errors.push_back(CodeGenException(
-              "Out of bounds array access", expr->Index->span,
-              "Index " + std::to_string(num->Value) + " is out of bounds",
-              validIndexesHint(arr->Size)));
+          errors.push_back(
+              outOfBounds(expr->Index->span, num->Value, arr->Size));
           expr->datatype = std::make_unique<TypeDirty>(expr->span);
           return;
         }
@@ -1240,9 +1177,7 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
 
   if (expr->Elements.size() == 0) {
     log("Visit Array_Init_Expr array is empty");
-    auto err = CodeGenException("Array initialization must have values",
-                                expr->span, "", "Add values to the array");
-    errors.push_back(err);
+    errors.push_back(EmptyArrayLiteral(expr->span));
 
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
 
@@ -1257,9 +1192,7 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
     e->Accept(*this);
 
     if (!canAssign(datatype.get(), e->datatype.get())) {
-      auto err = CodeGenException("Mixed datatatypes in array initialization",
-                                  e->span, "", "Use only one datatype");
-      errors.push_back(err);
+      errors.push_back(MixedArrayLiteral(e->span));
 
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;

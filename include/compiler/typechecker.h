@@ -6,7 +6,6 @@
 #include <compiler/driver.h>
 #include <errors/error.h>
 #include <iostream>
-#include <parser/exception.h>
 
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/Function.h>
@@ -17,24 +16,20 @@
 #include <fstream>
 #include <stdexcept>
 #include <utility>
-#include <variant>
-
-using Diagnostic = std::variant<ParserException, SwaError>;
 
 class TypeCheckVisitorException : public std::exception {
-  std::vector<Diagnostic> errors;
+  std::vector<SwaError> errors;
 
 public:
-  explicit TypeCheckVisitorException(std::vector<Diagnostic> errors)
+  explicit TypeCheckVisitorException(std::vector<SwaError> errors)
       : errors(std::move(errors)) {}
-  void emitDiagnostic(const SourceManager &sm,
-                      std::string error_category) const;
+  void emitDiagnostic(const SourceManager &sm) const;
 };
 
 class TypeCheckVisitor : public ASTVisitor {
 private:
   std::unique_ptr<SwaCompilerDriver> driver;
-  std::vector<Diagnostic> errors;
+  std::vector<SwaError> errors;
   SwaSymbol *lastSymbol;
   const Type *currentReturnType = nullptr;
   int functionDepth = 0;
