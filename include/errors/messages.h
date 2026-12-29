@@ -67,6 +67,23 @@ enum class ErrorId {
   DepWithoutLibrary,
   DepArgumentType,
   DepReturnType,
+  MismatchedArithmetic,
+  UnsupportedArithmetic,
+  UnsupportedArrayMaths,
+  ArithmeticOnBools,
+  UnsupportedMinus,
+  NotOfNonBool,
+  LogicalOperandNotBool,
+  MismatchedComparison,
+  UnsupportedComparison,
+  ErrorComparison,
+  IndexOfNonArray,
+  IndexNotInt,
+  NegativeIndex,
+  IndexOutOfBounds,
+  IndexInEmptyArray,
+  EmptyArrayLiteral,
+  MixedArrayLiteral,
 };
 
 struct Message {

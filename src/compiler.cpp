@@ -110,7 +110,7 @@ int SwaCompiler::Run(const std::string &_source,
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
-    err.emitDiagnostic(sm, "type check error");
+    err.emitDiagnostic(sm);
   }
   return 1;
 }
@@ -174,7 +174,7 @@ int SwaCompiler::Build(const std::string &_source,
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
-    err.emitDiagnostic(sm, "type check error");
+    err.emitDiagnostic(sm);
   }
   return 1;
 }
@@ -215,7 +215,7 @@ int SwaCompiler::Test(const std::string &_source,
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
-    err.emitDiagnostic(sm, "type check error");
+    err.emitDiagnostic(sm);
   }
   return 1;
 }
