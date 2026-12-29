@@ -907,13 +907,12 @@ void CodeGenVisitor::Visit(Formatted_Print_Expr *expr) {
   std::vector<llvm::Value *> vals;
 
   for (auto &v : expr->Values) {
-    auto r = evaluate(v.get());
+    auto value = evaluateOperand(v.get());
 
-    if (!r) {
+    if (!value) {
       throw std::runtime_error("CodeGen failed\n");
     }
 
-    auto value = loadIfAddress(r);
     if (value->getType()->isFloatTy()) {
       value = driver->Builder.CreateFPExt(value, driver->Builder.getDoubleTy());
     }
