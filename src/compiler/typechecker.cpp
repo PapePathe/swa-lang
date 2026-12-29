@@ -299,6 +299,54 @@ void TypeCheckVisitor::Visit(LTExpr *expr) {
 void TypeCheckVisitor::Visit(LTEExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "<=");
 }
+
+static bool canBreak(const BlockExpr *block) {
+  for (const auto &statement : block->Exprs) {
+    if (dynamic_cast<const BreakExpr *>(statement.get())) {
+      return true;
+    }
+    if (auto *nested = dynamic_cast<const BlockExpr *>(statement.get());
+        nested && canBreak(nested)) {
+      return true;
+    }
+    if (auto *branch = dynamic_cast<const IfExpr *>(statement.get());
+        branch && (canBreak(branch->Success.get()) ||
+                   (branch->Failure && canBreak(branch->Failure.get())))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool alwaysReturns(const BlockExpr *block);
+
+static bool alwaysReturns(const Expr *statement) {
+  if (dynamic_cast<const ReturnExpr *>(statement)) {
+    return true;
+  }
+  if (auto *block = dynamic_cast<const BlockExpr *>(statement)) {
+    return alwaysReturns(block);
+  }
+  if (auto *branch = dynamic_cast<const IfExpr *>(statement)) {
+    return branch->Failure && alwaysReturns(branch->Success.get()) &&
+           alwaysReturns(branch->Failure.get());
+  }
+  if (auto *loop = dynamic_cast<const WhileExpr *>(statement)) {
+    auto *condition = dynamic_cast<const BoolExpr *>(loop->Cond.get());
+    return condition && condition->Value && !canBreak(loop->Body.get());
+  }
+  return false;
+}
+
+static bool alwaysReturns(const BlockExpr *block) {
+  for (const auto &statement : block->Exprs) {
+    if (alwaysReturns(statement.get())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void TypeCheckVisitor::Visit(FuncExpr *expr) {
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
@@ -369,6 +417,15 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   ++functionDepth;
   expr->Body->Accept(*this);
   --functionDepth;
+
+  if (proto.Ret->GetKind() != TypeKind::Void &&
+      !alwaysReturns(expr->Body.get())) {
+    Span closingBrace = expr->Body->span;
+    closingBrace.start.offset = closingBrace.end.offset - 1;
+    errors.push_back(
+        CodeGenException("Missing return", closingBrace,
+                         "Every path must return " + proto.Ret->GetName(), ""));
+  }
 
   currentReturnType = enclosingReturnType;
   driver->currentSymbols = enclosingSymbols;
