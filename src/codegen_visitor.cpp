@@ -335,7 +335,7 @@ llvm::Value *CodeGenVisitor::emitArrayGroup(Expr *expr,
       driver->Module->getDataLayout().getABITypeAlign(element));
 }
 
-const uint64_t VECTOR_BYTES = 16;
+const uint64_t VECTOR_BYTES = 32;
 
 void CodeGenVisitor::emitArrayMathsInto(Expr *expr, llvm::Value *storage,
                                         llvm::ArrayType *type) {
