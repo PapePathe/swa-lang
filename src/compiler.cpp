@@ -254,8 +254,10 @@ void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
   PB.registerLoopAnalyses(LAM);
   PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
 
-  llvm::ModulePassManager MPM =
-      PB.buildPerModuleDefaultPipeline(llvm::OptimizationLevel::O0);
+  const auto level = TargetMachine->getOptLevel() == llvm::CodeGenOptLevel::None
+                         ? llvm::OptimizationLevel::O0
+                         : llvm::OptimizationLevel::O2;
+  llvm::ModulePassManager MPM = PB.buildPerModuleDefaultPipeline(level);
 
   MPM.run(*TheModule, MAM);
 
