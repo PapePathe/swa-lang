@@ -10,6 +10,13 @@
 #include <llvm/IR/Type.h>
 #include <llvm/IR/Value.h>
 #include <utility>
+#include <vector>
+
+bool passedByAddress(const Type *type);
+llvm::Function *createFunction(SwaCompilerDriver &driver,
+                               const ProtoExpr &proto,
+                               std::vector<llvm::Type *> argTypes,
+                               llvm::Type *returnType);
 
 class DeclarationVisitor : public ASTVisitor {
 private:

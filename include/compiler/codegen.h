@@ -34,7 +34,7 @@ private:
   llvm::Type *lastType = nullptr;
   std::ofstream debugLog;
   llvm::BasicBlock *currentExitBlock = nullptr;
-  llvm::AllocaInst *currentReturnStorage = nullptr;
+  llvm::Value *currentReturnStorage = nullptr;
   llvm::Type *currentReturnType = nullptr;
   SymbolTable *currentFunctionSymbols = nullptr;
   struct LoopTargets {
@@ -59,10 +59,19 @@ private:
   BlockExpr *functionBody = nullptr;
   llvm::AllocaInst *createEntryAlloca(llvm::Type *type,
                                       const std::string &name);
+  llvm::Value *createTemporary(llvm::Type *type, const std::string &name);
+  void releaseTemporary(llvm::Value *storage, llvm::Type *type);
+  std::vector<llvm::AllocaInst *> expressionStorage;
+  llvm::Value *createExpressionStorage(llvm::Type *type,
+                                       const std::string &name);
+  void releaseExpressionStorage();
+  llvm::Value *copyParameter(llvm::Value *address, const std::string &name,
+                             llvm::Type *type);
+  llvm::Value *emitCall(CallExpr *expr, llvm::Value *result);
   void declareLocal(DeclarationExpr *expr, llvm::Type *type);
   void declareGlobal(DeclarationExpr *expr, llvm::Type *type);
-  void initializeStorage(llvm::Value *storage, llvm::Type *type,
-                         size_t sizeInBytes, Expr *value);
+  void initializeStorage(llvm::Value *storage, llvm::Type *type, Expr *value);
+  void copyInto(llvm::Value *storage, llvm::Value *source, llvm::Type *type);
   void emitArrayLiteralInto(Array_Init_Expr *literal, llvm::Value *storage,
                             llvm::ArrayType *type);
   llvm::Constant *constantElement(Expr *element, llvm::Type *elementType);
