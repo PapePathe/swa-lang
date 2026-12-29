@@ -339,25 +339,79 @@ TEST_F(JITOutputTest, Yoruba_Program) {
   assertSwaOutput(program, "8");
 }
 
-TEST_F(JITOutputTest, Error_Missing_Dialect_Line) {
-  for (const std::string program :
-       {"", "start() int { return 0; }", "dialect:english",
-        "dialect english; start() int { return 0; }",
-        "dialect:english\nstart() int { return 0; }"}) {
-    SCOPED_TRACE(program);
-    std::string output = runAndCapture([&]() {
-      SwaCompiler swa;
-      EXPECT_EQ(swa.Run(program), 1);
-    });
+TEST_F(JITOutputTest, Error_Empty_Source) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run(""), 1);
+  });
 
-    EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
-              std::string::npos)
-        << output;
-    EXPECT_NE(output.find("start the file with a line such as "
-                          "dialect:english;"),
-              std::string::npos)
-        << output;
-  }
+  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("start the file with a line such as "
+                        "dialect:english;"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Missing_Dialect_Line) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("start() int { return 0; }"), 1);
+  });
+
+  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("start the file with a line such as "
+                        "dialect:english;"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Dialect_Line_Only_Without_Semicolon) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("dialect:english"), 1);
+  });
+
+  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("start the file with a line such as "
+                        "dialect:english;"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Dialect_Line_Without_Colon) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("dialect english; start() int { return 0; }"), 1);
+  });
+
+  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("start the file with a line such as "
+                        "dialect:english;"),
+            std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Error_Dialect_Line_Without_Semicolon) {
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    EXPECT_EQ(swa.Run("dialect:english\nstart() int { return 0; }"), 1);
+  });
+
+  EXPECT_NE(output.find("missing dialect line\n  --> swa_source:1:1\n"),
+            std::string::npos)
+      << output;
+  EXPECT_NE(output.find("start the file with a line such as "
+                        "dialect:english;"),
+            std::string::npos)
+      << output;
 }
 
 TEST_F(JITOutputTest, Error_Unknown_Dialect) {
