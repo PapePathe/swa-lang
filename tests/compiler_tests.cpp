@@ -4522,7 +4522,7 @@ TEST_F(JITOutputTest, Error_Type_Print_Without_Error) {
     }
   )";
 
-  assertSwaOutput(program, "zero");
+  assertSwaOutput(program, "no error");
 }
 
 TEST_F(JITOutputTest, Error_Type_Starts_As_Zero) {
@@ -4536,7 +4536,7 @@ TEST_F(JITOutputTest, Error_Type_Starts_As_Zero) {
     }
   )";
 
-  assertSwaOutput(program, "zero zero");
+  assertSwaOutput(program, "no error no error");
 }
 
 TEST_F(JITOutputTest, Error_Type_Global) {
@@ -4551,7 +4551,7 @@ TEST_F(JITOutputTest, Error_Type_Global) {
     }
   )";
 
-  assertSwaOutput(program, "startzero");
+  assertSwaOutput(program, "startno error");
 }
 
 TEST_F(JITOutputTest, Error_Type_Empty_Message_Is_An_Error) {
@@ -4580,7 +4580,7 @@ TEST_F(JITOutputTest, Error_Type_Assignment) {
     }
   )";
 
-  assertSwaOutput(program, "no spacezero");
+  assertSwaOutput(program, "no spaceno error");
 }
 
 TEST_F(JITOutputTest, Error_Type_As_Argument) {
@@ -4596,7 +4596,7 @@ TEST_F(JITOutputTest, Error_Type_As_Argument) {
     }
   )";
 
-  assertSwaOutput(program, "< late >< zero >");
+  assertSwaOutput(program, "< late >< no error >");
 }
 
 TEST_F(JITOutputTest, Error_Type_To_String) {
@@ -4622,7 +4622,7 @@ TEST_F(JITOutputTest, Error_Type_In_Array) {
     }
   )";
 
-  assertSwaOutput(program, "[a, zero]");
+  assertSwaOutput(program, "[a, no error]");
 }
 
 TEST_F(JITOutputTest, Error_Type_Keeps_A_Copy_Of_The_Message) {
@@ -4988,7 +4988,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Result_And_Error) {
     }
   )";
 
-  assertSwaOutput(program, "5 zero");
+  assertSwaOutput(program, "5 no error");
 }
 
 TEST_F(JITOutputTest, Multiple_Returns_With_An_Error) {
@@ -5071,7 +5071,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Passed_On) {
     }
   )";
 
-  assertSwaOutput(program, "3 zero");
+  assertSwaOutput(program, "3 no error");
 }
 
 TEST_F(JITOutputTest, Multiple_Returns_Ignored) {
@@ -5707,7 +5707,7 @@ TEST_F(JITOutputTest, Big_Array_Returned_With_An_Error) {
     }
   )";
 
-  assertSwaOutput(program, "7 zero");
+  assertSwaOutput(program, "7 no error");
 }
 
 TEST_F(JITOutputTest, Big_Array_Assigned_From_Call) {
@@ -7778,7 +7778,7 @@ TEST_F(CliTest, Assert_Error_Shows_The_Message) {
 
   std::string out, err;
   EXPECT_NE(run({"test", path}, out, err), 0);
-  EXPECT_NE(out.find("Expected zero, but got no file"), std::string::npos)
+  EXPECT_NE(out.find("Expected no error, but got no file"), std::string::npos)
       << out;
 }
 
@@ -7805,7 +7805,7 @@ TEST_F(CliTest, Multiple_Returns_From_Module) {
 
   std::string out, err;
   EXPECT_EQ(run({"run", path}, out, err), 0) << out << err;
-  EXPECT_EQ(out, "4 zero0 nothing to share");
+  EXPECT_EQ(out, "4 no error0 nothing to share");
 }
 
 TEST_F(CliTest, Huge_Array_Result_In_A_Test) {
