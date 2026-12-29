@@ -93,6 +93,7 @@ enum class ErrorId {
   UnknownField,
   FieldOfNonStruct,
   NotAddressable,
+  BorrowedSlice,
 };
 
 struct Message {

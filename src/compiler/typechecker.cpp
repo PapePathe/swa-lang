@@ -172,7 +172,11 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   }
 
   expr->Value->Accept(*this);
+  const bool owned = checkNotBorrowed(expr->Value.get(), expr->Value->span);
   driver->currentSymbols->defineSwaSymbol(expr->Name, std::move(sym));
+  if (!owned) {
+    return;
+  }
 
   if (expr->Value->datatype->GetKind() == TypeKind::DirtyType) {
     log("Visit DeclarationExpr: Value is DirtyType. Aborting further checks.");
@@ -287,6 +291,16 @@ static const Expr *storageRoot(const Expr *target) {
   }
 }
 
+bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
+  auto *variable = dynamic_cast<const IdExpr *>(value);
+  if (!variable || variable->datatype->GetKind() != TypeKind::Slice ||
+      !driver->currentSymbols->lookupSwaSymbol(variable->Name)->borrowed) {
+    return true;
+  }
+  errors.push_back(BorrowedSlice(span, variable->Name));
+  return false;
+}
+
 void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
   expr->Target->Accept(*this);
   if (expr->Target->datatype->GetKind() == TypeKind::DirtyType) {
@@ -305,6 +319,10 @@ void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
     auto *symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
     if (symbol->kind != SwaSymbolKind::Variable) {
       errors.push_back(AddressOfNonVariable(expr->span, variable->Name));
+      expr->datatype = std::make_unique<TypeDirty>(expr->span);
+      return;
+    }
+    if (!checkNotBorrowed(expr->Target.get(), expr->span)) {
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -375,6 +393,7 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
   const Type *actual = expr->Value->datatype.get();
   if (expected->GetKind() == TypeKind::DirtyType ||
       actual->GetKind() == TypeKind::DirtyType ||
+      !checkNotBorrowed(expr->Value.get(), expr->Value->span) ||
       !checkAssignable(expr->Target.get())) {
     return;
   }
@@ -459,7 +478,8 @@ void TypeCheckVisitor::Visit(TupleExpr *expr) {
   bool dirty = false;
   for (auto &value : expr->Values) {
     value->Accept(*this);
-    dirty = dirty || value->datatype->GetKind() == TypeKind::DirtyType;
+    dirty = dirty || value->datatype->GetKind() == TypeKind::DirtyType ||
+            !checkNotBorrowed(value.get(), value->span);
     types.push_back(value->datatype->Clone());
   }
 
@@ -585,9 +605,10 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
 
   const auto &proto = *expr->Proto;
   for (size_t i = 0; i < proto.Args.size(); ++i) {
-    driver->currentSymbols->defineSwaSymbol(
-        proto.Args[i], std::make_unique<SwaSymbol>(proto.ArgsTypes[i]->Clone(),
-                                                   SwaSymbolKind::Variable));
+    auto symbol = std::make_unique<SwaSymbol>(proto.ArgsTypes[i]->Clone(),
+                                              SwaSymbolKind::Variable);
+    symbol->borrowed = proto.ArgsTypes[i]->GetKind() == TypeKind::Slice;
+    driver->currentSymbols->defineSwaSymbol(proto.Args[i], std::move(symbol));
   }
 
   const Type *enclosingReturnType = currentReturnType;
@@ -720,7 +741,8 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   expr->Value->Accept(*this);
   const Type *valueType = expr->Value->datatype.get();
 
-  if (!currentReturnType || valueType->GetKind() == TypeKind::DirtyType) {
+  if (!currentReturnType || valueType->GetKind() == TypeKind::DirtyType ||
+      !checkNotBorrowed(expr->Value.get(), expr->Value->span)) {
     return;
   }
 
@@ -843,6 +865,7 @@ void TypeCheckVisitor::Visit(StructLiteralExpr *expr) {
     const Type *expected = definition->FieldTypes[*field].get();
     const Type *actual = value.Value->datatype.get();
     if (actual->GetKind() != TypeKind::DirtyType &&
+        checkNotBorrowed(value.Value.get(), value.Value->span) &&
         !canAssign(expected, actual)) {
       errors.push_back(incompatibleType(expected, actual, value.Value->span));
     }
@@ -1317,6 +1340,11 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
 
   for (auto &e : expr->Elements) {
     e->Accept(*this);
+
+    if (!checkNotBorrowed(e.get(), e->span)) {
+      expr->datatype = std::make_unique<TypeDirty>(expr->span);
+      return;
+    }
 
     if (!canAssign(datatype.get(), e->datatype.get())) {
       errors.push_back(MixedArrayLiteral(e->span));
