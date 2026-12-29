@@ -2,6 +2,7 @@
 #include "compiler/codegen.h"
 #include "compiler/declaration.h"
 #include "parser/exception.h"
+#include <algorithm>
 #include <ast/visitor.h>
 #include <compiler/compiler.h>
 #include <compiler/declaration.h>
@@ -14,6 +15,53 @@
 #include <llvm/IR/Value.h>
 #include <llvm/Support/Casting.h>
 
+bool passedByAddress(const Type *type) {
+  if (type->GetKind() == TypeKind::Tuple) {
+    const auto &types = static_cast<const TypeTuple *>(type)->Types;
+    return std::any_of(types.begin(), types.end(), [](const auto &element) {
+      return passedByAddress(element.get());
+    });
+  }
+  return type->GetKind() == TypeKind::Array;
+}
+
+llvm::Function *createFunction(SwaCompilerDriver &driver,
+                               const ProtoExpr &proto,
+                               std::vector<llvm::Type *> argTypes,
+                               llvm::Type *returnType) {
+  auto *pointer = driver.Builder.getPtrTy();
+  for (size_t i = 0; i < argTypes.size(); ++i) {
+    if (passedByAddress(proto.ArgsTypes[i].get())) {
+      argTypes[i] = pointer;
+    }
+  }
+
+  const bool returnsByAddress = passedByAddress(proto.Ret.get());
+  if (returnsByAddress) {
+    argTypes.insert(argTypes.begin(), pointer);
+  }
+
+  auto *type = llvm::FunctionType::get(
+      returnsByAddress ? driver.Builder.getVoidTy() : returnType, argTypes,
+      false);
+  auto *function = llvm::Function::Create(type, llvm::Function::ExternalLinkage,
+                                          proto.Name, driver.Module.get());
+
+  auto *argument = function->arg_begin();
+  if (returnsByAddress) {
+    argument->setName("result");
+    argument->addAttr(
+        llvm::Attribute::getWithStructRetType(driver.Context, returnType));
+    argument->addAttr(llvm::Attribute::NoAlias);
+    ++argument;
+  }
+  for (const auto &name : proto.Args) {
+    argument->setName(name);
+    ++argument;
+  }
+  return function;
+}
+
 void DeclarationVisitor::Visit(ProtoExpr *expr) {
   std::vector<llvm::Type *> Ints;
 
@@ -23,18 +71,8 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
     Ints.push_back(fromC ? driver->Builder.getPtrTy() : evaluate(typ.get()));
   }
 
-  auto ret = evaluate(expr->Ret.get());
-  llvm::FunctionType *functionType = llvm::FunctionType::get(ret, Ints, false);
-
-  llvm::Function *F =
-      llvm::Function::Create(functionType, llvm::Function::ExternalLinkage,
-                             expr->Name, driver->Module.get());
-
-  unsigned Idx = 0;
-  for (auto &Arg : F->args()) {
-    Arg.setName(expr->Args[Idx++]);
-  }
-
+  auto *F = createFunction(*driver, *expr, std::move(Ints),
+                           evaluate(expr->Ret.get()));
   setLastFunc(F);
 
   driver->currentSymbols->defineSwaSymbol(

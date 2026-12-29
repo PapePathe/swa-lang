@@ -5653,6 +5653,321 @@ TEST_F(JITOutputTest, Error_One_Return_Type_In_Parentheses) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Big_Array_Returned) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [20000]int {
+      let numbers [20000]int;
+      numbers[19999] := value;
+      return numbers;
+    }
+    start() int {
+      let numbers [20000]int := made(9);
+      print(numbers[19999]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "9");
+}
+
+TEST_F(JITOutputTest, Big_Array_Returned_Through_Two_Functions) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [20000]int {
+      let numbers [20000]int;
+      numbers[19999] := value;
+      return numbers;
+    }
+    func again(value int) [20000]int {
+      return made(value);
+    }
+    start() int {
+      let numbers [20000]int := again(8);
+      print(numbers[19999]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Big_Array_Returned_With_An_Error) {
+  std::string program = R"(
+    dialect:english;
+    func made() ([20000]int, error) {
+      let numbers [20000]int;
+      numbers[19999] := 7;
+      return numbers, zero;
+    }
+    start() int {
+      let numbers [20000]int, err error := made();
+      print(numbers[19999], err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 zero");
+}
+
+TEST_F(JITOutputTest, Big_Array_Assigned_From_Call) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [20000]int {
+      let numbers [20000]int;
+      numbers[19999] := value;
+      return numbers;
+    }
+    start() int {
+      let numbers [20000]int;
+      numbers := made(5);
+      print(numbers[19999]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5");
+}
+
+TEST_F(JITOutputTest, Big_Array_As_Argument) {
+  std::string program = R"(
+    dialect:english;
+    func last(numbers [20000]int) int {
+      return numbers[19999];
+    }
+    start() int {
+      let numbers [20000]int;
+      numbers[19999] := 4;
+      print(last(numbers));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4");
+}
+
+TEST_F(JITOutputTest, Big_Array_Call_As_Argument) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [20000]int {
+      let numbers [20000]int;
+      numbers[19999] := value;
+      return numbers;
+    }
+    func last(numbers [20000]int) int {
+      return numbers[19999];
+    }
+    start() int {
+      print(last(made(6)));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6");
+}
+
+TEST_F(JITOutputTest, Big_Array_Argument_Is_A_Copy) {
+  std::string program = R"(
+    dialect:english;
+    func change(numbers [20000]int) {
+      numbers[0] := 5;
+    }
+    start() int {
+      let numbers [20000]int;
+      change(numbers);
+      print(numbers[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Array_Argument_Is_A_Copy) {
+  std::string program = R"(
+    dialect:english;
+    func change(numbers [2]int) {
+      numbers[0] := 5;
+    }
+    start() int {
+      let numbers [2]int := [1, 2];
+      change(numbers);
+      print(numbers);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[1, 2]");
+}
+
+TEST_F(JITOutputTest, Array_Assigned_From_A_Function_That_Reads_It) {
+  std::string program = R"(
+    dialect:english;
+    let numbers [3]int := [1, 2, 3];
+    func backwards() [3]int {
+      return [numbers[2], numbers[1], numbers[0]];
+    }
+    start() int {
+      numbers := backwards();
+      print(numbers);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[3, 2, 1]");
+}
+
+TEST_F(JITOutputTest, Array_Of_Arrays_Returned) {
+  std::string program = R"(
+    dialect:english;
+    func rows() [2][2]int {
+      let row [2]int := [1, 2];
+      return [row, row + 2];
+    }
+    start() int {
+      print(rows());
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[[1, 2], [3, 4]]");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Returned) {
+  std::string program = R"(
+    dialect:english;
+    func made() [3000000]int {
+      let numbers [3000000]int;
+      numbers[2999999] := 3;
+      return numbers;
+    }
+    start() int {
+      let numbers [3000000]int := made();
+      numbers := made();
+      print(numbers[2999999]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Result_Ignored) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    start() int {
+      made(3);
+      print("done");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "done");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Result_Indexed) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    start() int {
+      print(made(3)[5]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Result_In_A_Skipped_Condition) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    start() int {
+      let ready bool := false;
+      if ready && made(3)[5] = 3 {
+        print("yes");
+      } else {
+        print("no");
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "no");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Result_In_A_Loop) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    start() int {
+      let i int := 0;
+      while made(i)[5] < 3 {
+        i := i + 1;
+      }
+      print(i);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Maths_Indexed) {
+  std::string program = R"(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    start() int {
+      let numbers [3000000]int := made(3);
+      print((numbers + 1)[5]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4");
+}
+
+TEST_F(JITOutputTest, Huge_Array_Result_First_In_A_Function) {
+  std::string program = R"(
+    dialect:english;
+    func made() [3000000]int {
+      let numbers [3000000]int;
+      return numbers;
+    }
+    func skip() {
+      made();
+    }
+    start() int {
+      skip();
+      print("done");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "done");
+}
+
 TEST_F(JITOutputTest, Ints_Sum) {
   std::string program = R"(
     dialect:english;
@@ -7491,6 +7806,24 @@ TEST_F(CliTest, Multiple_Returns_From_Module) {
   std::string out, err;
   EXPECT_EQ(run({"run", path}, out, err), 0) << out << err;
   EXPECT_EQ(out, "4 zero0 nothing to share");
+}
+
+TEST_F(CliTest, Huge_Array_Result_In_A_Test) {
+  auto path = writeSource("huge.swa", R"swa(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    test "huge" {
+      assert_equal made(4)[5], 4;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 0) << out << err;
+  EXPECT_NE(out.find("[PASS]"), std::string::npos) << out;
 }
 
 TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
