@@ -6053,9 +6053,9 @@ TEST_F(JITOutputTest, Std_Sqlite) {
   std::string program = R"swa(
     dialect:english;
     start() int {
-      let db *byte := sqlite::open(":memory:");
+      let db *byte, err error := sqlite::open(":memory:");
       sqlite::exec(db, "create table notes(id integer primary key, body text)");
-      let insert *byte := sqlite::prepare(db, "insert into notes(body) values (?)");
+      let insert *byte, err error := sqlite::prepare(db, "insert into notes(body) values (?)");
       sqlite::bind_text(insert, 1, "first");
       sqlite::step(insert);
       sqlite::reset(insert);
@@ -6063,15 +6063,17 @@ TEST_F(JITOutputTest, Std_Sqlite) {
       sqlite::step(insert);
       sqlite::finalize(insert);
 
-      let query *byte := sqlite::prepare(db, "select id, body from notes order by id");
+      let query *byte, err error := sqlite::prepare(db, "select id, body from notes order by id");
       print_f("%d columns\n", sqlite::column_count(query));
-      while sqlite::step(query) {
+      let found bool, err error := sqlite::step(query);
+      while found {
         print_f("%d %s %d\n", sqlite::column_int(query, 0),
                 sqlite::column_name(query, 1), sqlite::is_null(query, 1));
+        found, err := sqlite::step(query);
       }
       sqlite::finalize(query);
 
-      let first *byte := sqlite::prepare(db, "select body from notes where id = 1");
+      let first *byte, err error := sqlite::prepare(db, "select body from notes where id = 1");
       sqlite::step(first);
       print_f("%s %d\n", sqlite::column_text(first, 0), sqlite::changes(db));
       sqlite::finalize(first);
@@ -6088,16 +6090,17 @@ TEST_F(JITOutputTest, Std_Sqlite_Errors) {
   std::string program = R"swa(
     dialect:english;
     start() int {
-      let db *byte := sqlite::open(":memory:");
-      print_f("%d %s\n", sqlite::exec(db, "insert into nope values (1)"),
-              sqlite::error_message(db));
-      print_f("%d", sqlite::prepare(db, "selec 1") = zero);
+      let db *byte, err error := sqlite::open(":memory:");
+      print(sqlite::exec(db, "insert into nope values (1)"));
+      let query *byte, err error := sqlite::prepare(db, "select nope");
+      print_f("\n%d ", query = zero);
+      print(err);
       sqlite::close(db);
       return 0;
     }
   )swa";
 
-  assertSwaOutput(program, "0 no such table: nope\n1");
+  assertSwaOutput(program, "no such table: nope\n1 no such column: nope");
 }
 
 TEST_F(JITOutputTest, Std_Math_In_Tests) {
@@ -7249,10 +7252,10 @@ TEST_F(CliTest, Build_With_Std_Sqlite) {
   auto path = writeSource("notes.swa", R"swa(
     dialect:english;
     start() int {
-      let db *byte := sqlite::open("notes.db");
+      let db *byte, err error := sqlite::open("notes.db");
       sqlite::exec(db, "create table if not exists notes(body text)");
       sqlite::exec(db, "insert into notes values ('hi')");
-      let query *byte := sqlite::prepare(db, "select count(*) from notes");
+      let query *byte, err error := sqlite::prepare(db, "select count(*) from notes");
       sqlite::step(query);
       print(sqlite::column_int(query, 0));
       sqlite::finalize(query);
@@ -7269,6 +7272,19 @@ TEST_F(CliTest, Build_With_Std_Sqlite) {
             0);
 }
 
+TEST_F(CliTest, Sqlite_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/sqlite/friends.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "create table: no error\n"
+                 "first Awa:    no error\n"
+                 "second Awa:   UNIQUE constraint failed: friends.name\n"
+                 "friends in the table: 1\n");
+}
+
 TEST_F(CliTest, Postgres_Example_Tests) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
@@ -7282,7 +7298,7 @@ TEST_F(CliTest, Postgres_Example_Is_Not_In_Std) {
   auto path = writeSource("pg.swa", R"swa(
     dialect:english;
     start() int {
-      postgres::close(postgres::connect(""));
+      postgres::connect("");
       return 0;
     }
   )swa");
@@ -7297,13 +7313,11 @@ TEST_F(CliTest, Postgres_Example_Connection_Failure) {
   auto path = writeSource("pg.swa", R"swa(
     dialect:english;
     start() int {
-      let conn *byte := postgres::connect("host=/nonexistent port=1");
-      print_f("%s", postgres::error_message(conn));
-      print_f("%d %d %d\n", postgres::connected(conn),
-              postgres::query(conn, "select 1") = zero,
-              postgres::exec(conn, "select 1"));
-      print_f("%s", postgres::error_message(conn));
-      postgres::close(conn);
+      let conn *byte, err error := postgres::connect("host=/nonexistent port=1");
+      print(err);
+      let result *byte, err error := postgres::query(conn, "select 1");
+      print_f("%d %d\n", conn = zero, result = zero);
+      print(postgres::exec(conn, "select 1"));
       return 0;
     }
   )swa");
@@ -7314,7 +7328,7 @@ TEST_F(CliTest, Postgres_Example_Connection_Failure) {
                      "\"/nonexistent/.s.PGSQL.1\" failed"),
             0)
       << out;
-  EXPECT_NE(out.find("0 1 0\nno connection to the server\n"), std::string::npos)
+  EXPECT_NE(out.find("1 1\nconnection pointer is NULL\n"), std::string::npos)
       << out;
 }
 
@@ -7328,7 +7342,7 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
   auto path = writeSource("pg.swa", R"swa(
     dialect:english;
     start() int {
-      let conn *byte := postgres::connect(")swa" +
+      let conn *byte, err error := postgres::connect(")swa" +
                                         std::string(conninfo) + R"swa(");
       postgres::exec(conn, "set client_min_messages = warning");
       postgres::exec(conn, "drop table if exists swa_test_people");
@@ -7338,7 +7352,7 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
       let bob [1]string := ["bob'); drop table swa_test_people; --"];
       postgres::exec_params(conn, "insert into swa_test_people(name) values ($1)", 1, bob);
 
-      let result *byte := postgres::query(conn, "select name, age from swa_test_people order by name");
+      let result *byte, err error := postgres::query(conn, "select name, age from swa_test_people order by name");
       print_f("%d %d %s\n", postgres::rows(result), postgres::columns(result),
               postgres::column_name(result, 1));
       let row int := 0;
@@ -7350,12 +7364,13 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
       postgres::clear(result);
 
       let minimum [1]string := ["30"];
-      let older *byte := postgres::query_params(conn, "select name from swa_test_people where age > $1", 1, minimum);
+      let older *byte, err error := postgres::query_params(conn, "select name from swa_test_people where age > $1", 1, minimum);
       print_f("%d %s\n", postgres::rows(older), postgres::value(older, 0, 0));
       postgres::clear(older);
 
-      print_f("%d\n", postgres::query(conn, "select nope") = zero);
-      print_f("%s", postgres::error_message(conn));
+      let nothing *byte, err error := postgres::query(conn, "select nope");
+      print_f("%d\n", nothing = zero);
+      print(err);
       postgres::exec(conn, "drop table swa_test_people");
       postgres::close(conn);
       return 0;

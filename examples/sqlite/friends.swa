@@ -1,0 +1,26 @@
+dialect:english;
+
+start() int {
+  let db *byte, err error := sqlite::open(":memory:");
+  if err != zero {
+    print(err);
+    return 1;
+  }
+
+  err := sqlite::exec(db, "create table friends(name text unique)");
+  print_f("create table: %s\n", string(err));
+
+  err := sqlite::exec(db, "insert into friends values ('Awa')");
+  print_f("first Awa:    %s\n", string(err));
+
+  err := sqlite::exec(db, "insert into friends values ('Awa')");
+  print_f("second Awa:   %s\n", string(err));
+
+  let query *byte, err error := sqlite::prepare(db, "select count(*) from friends");
+  sqlite::step(query);
+  print_f("friends in the table: %d\n", sqlite::column_int(query, 0));
+
+  sqlite::finalize(query);
+  sqlite::close(db);
+  return 0;
+}
