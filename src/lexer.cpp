@@ -73,7 +73,8 @@ std::vector<Token> Lexer::tokenize() {
         tokens.push_back(tok);
       } else {
         get(); // Consume closing quote
-        auto tok = Token(TokenType::STRING, literal, {startPosition}, {pos});
+        auto tok =
+            Token(TokenType::STRING_LITERAL, literal, {startPosition}, {pos});
         tokens.push_back(tok);
       }
       continue;

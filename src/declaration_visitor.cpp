@@ -118,6 +118,10 @@ void DeclarationVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);
   setLastType(t);
 }
+void DeclarationVisitor::Visit(TypeError *expr) {
+  setLastType(driver->Builder.getPtrTy());
+}
+
 void DeclarationVisitor::Visit(TypeString *expr) {
   auto t = llvm::PointerType::get(llvm::Type::getInt8Ty(driver->Context), 0);
   setLastType(t);

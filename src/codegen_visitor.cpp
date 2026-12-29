@@ -129,6 +129,9 @@ void CodeGenVisitor::emitPrintValue(llvm::Value *value, Type *type,
   case TypeKind::String:
     emitPrintf(insideArray ? "\"%s\"" : "%s", {value});
     return;
+  case TypeKind::Error:
+    emitPrintf("%s", {errorText(value)});
+    return;
   case TypeKind::Array:
     emitPrintArray(value, static_cast<TypeArray *>(type));
     return;
@@ -264,6 +267,13 @@ llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
   auto *storage = createEntryAlloca(value->getType(), "array_operand");
   driver->Builder.CreateStore(value, storage);
   return storage;
+}
+
+llvm::Value *CodeGenVisitor::errorText(llvm::Value *error) {
+  auto &builder = driver->Builder;
+  return builder.CreateSelect(builder.CreateIsNull(error),
+                              builder.CreateGlobalString("zero", "no_error"),
+                              error);
 }
 
 llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
@@ -778,6 +788,24 @@ void CodeGenVisitor::Visit(SizeExpr *expr) {
     return;
   }
   setLastValue(driver->Builder.CreateExtractValue(value, 1));
+}
+
+void CodeGenVisitor::Visit(ErrorExpr *expr) {
+  auto *message = evaluateOperand(expr->Message.get());
+  if (dynamic_cast<StrExpr *>(expr->Message.get())) {
+    setLastValue(message);
+    return;
+  }
+
+  auto &builder = driver->Builder;
+  auto copy = driver->Module->getOrInsertFunction(
+      "strdup",
+      llvm::FunctionType::get(builder.getPtrTy(), {builder.getPtrTy()}, false));
+  setLastValue(builder.CreateCall(copy, {message}));
+}
+
+void CodeGenVisitor::Visit(ToStringExpr *expr) {
+  setLastValue(errorText(evaluateOperand(expr->Value.get())));
 }
 
 void CodeGenVisitor::Visit(ZeroExpr *expr) {
@@ -1343,6 +1371,10 @@ CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
             b.CreateFPExt(l, b.getDoubleTy()),
             b.CreateFPExt(r, b.getDoubleTy()), "%f"};
   }
+  if (left->datatype->GetKind() == TypeKind::Error ||
+      right->datatype->GetKind() == TypeKind::Error) {
+    return {b.CreateICmp(intPredicate, l, r), errorText(l), errorText(r), "%s"};
+  }
   if (l->getType()->isPointerTy()) {
     return {b.CreateICmp(intPredicate, l, r), l, r, "%p"};
   }
@@ -1582,6 +1614,9 @@ void CodeGenVisitor::Visit(TypeInt *expr) {
 void CodeGenVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);
   setLastType(t);
+}
+void CodeGenVisitor::Visit(TypeError *expr) {
+  setLastType(driver->Builder.getPtrTy());
 }
 void CodeGenVisitor::Visit(TypeString *expr) {
   auto t = llvm::PointerType::get(llvm::Type::getInt8Ty(driver->Context), 0);

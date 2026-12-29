@@ -865,6 +865,31 @@ TEST_F(ParserTests, CallsAsArgumentsInMath) {
   ASSERT_EQ(lright->Value, true);
 }
 
+TEST_F(ParserTests, ErrorWithMessage) {
+  std::string input = "let err error := error(\"no file\");";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+  EXPECT_EQ(decl->T->GetKind(), TypeKind::Error);
+
+  auto error = dynamic_cast<ErrorExpr *>(decl->Value.get());
+  ASSERT_NE(error, nullptr);
+  ASSERT_EXPR_STRING(error->Message.get(), "no file");
+}
+
+TEST_F(ParserTests, ErrorToString) {
+  std::string input = "let text string := string(err);";
+  auto stmts = PARSE_PROGRAM(input, 1);
+
+  auto decl = dynamic_cast<DeclarationExpr *>(stmts[0].get());
+  ASSERT_NE(decl, nullptr);
+
+  auto text = dynamic_cast<ToStringExpr *>(decl->Value.get());
+  ASSERT_NE(text, nullptr);
+  EXPECT_NE(dynamic_cast<IdExpr *>(text->Value.get()), nullptr);
+}
+
 TEST_F(ParserTests, SizeOfArray) {
   std::string input = "let count int := size(values);";
   auto stmts = PARSE_PROGRAM(input, 1);

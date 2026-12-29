@@ -75,6 +75,12 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
                                         std::nullopt, "string");
     break;
   }
+  case TypeKind::Error: {
+    TypeByte byte(swaType->span);
+    created = builder.createPointerType(type(&byte), pointerBits, 0,
+                                        std::nullopt, "error");
+    break;
+  }
   case TypeKind::Pointer: {
     const Type *pointee = static_cast<const TypePointer *>(swaType)->T.get();
     llvm::DIType *pointeeType =

@@ -4471,6 +4471,507 @@ TEST_F(JITOutputTest, Floats_Limit_Changes_The_Array) {
   assertSwaOutput(program, "[0.0, 12.5, 20.0]");
 }
 
+TEST_F(JITOutputTest, Error_Type_Returned_From_Function) {
+  std::string program = R"(
+    dialect:english;
+    func check(age int) error {
+      if age < 0 {
+        return error("age cannot be negative");
+      }
+      return zero;
+    }
+    start() int {
+      let err error := check(-1);
+      if err != zero {
+        print(err);
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "age cannot be negative");
+}
+
+TEST_F(JITOutputTest, Error_Type_Zero_Means_No_Error) {
+  std::string program = R"(
+    dialect:english;
+    func check(age int) error {
+      if age < 0 {
+        return error("age cannot be negative");
+      }
+      return zero;
+    }
+    start() int {
+      if check(5) = zero {
+        print("fine");
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "fine");
+}
+
+TEST_F(JITOutputTest, Error_Type_Print_Without_Error) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := zero;
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "zero");
+}
+
+TEST_F(JITOutputTest, Error_Type_Starts_As_Zero) {
+  std::string program = R"(
+    dialect:english;
+    let last error;
+    start() int {
+      let err error;
+      print(last, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "zero zero");
+}
+
+TEST_F(JITOutputTest, Error_Type_Global) {
+  std::string program = R"(
+    dialect:english;
+    let last error := error("start");
+    start() int {
+      print(last);
+      last := zero;
+      print(last);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "startzero");
+}
+
+TEST_F(JITOutputTest, Error_Type_Empty_Message_Is_An_Error) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("");
+      print(err = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "false");
+}
+
+TEST_F(JITOutputTest, Error_Type_Assignment) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      err := error("no space");
+      print(err);
+      err := zero;
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "no spacezero");
+}
+
+TEST_F(JITOutputTest, Error_Type_As_Argument) {
+  std::string program = R"(
+    dialect:english;
+    func show(err error) {
+      print("<", err, ">");
+    }
+    start() int {
+      show(error("late"));
+      show(zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "< late >< zero >");
+}
+
+TEST_F(JITOutputTest, Error_Type_To_String) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print_f("%s!", string(err));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "no file!");
+}
+
+TEST_F(JITOutputTest, Error_Type_In_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let all [2]error := [error("a"), zero];
+      print(all);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[a, zero]");
+}
+
+TEST_F(JITOutputTest, Error_Type_Keeps_A_Copy_Of_The_Message) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strcpy(to *byte, from string) string;
+    }
+    start() int {
+      let buffer [20]byte;
+      let err error := error(strcpy(buffer, "first"));
+      strcpy(buffer, "second");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "first");
+}
+
+TEST_F(JITOutputTest, Error_Type_In_Wolof) {
+  std::string program = R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      dencukaay err njumte := njumte("xaalis bi doyul");
+      sudee err != tus {
+        wone(mbind(err));
+      }
+      delloo 0;
+    }
+  )";
+
+  assertSwaOutput(program, "xaalis bi doyul");
+}
+
+TEST_F(JITOutputTest, Error_Error_From_Text) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := "no file";
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
+      "  --> swa_source:4:24\n"
+      "   |\n"
+      " 4 |       let err error := \"no file\";\n"
+      "   |                        "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Expected Error but got String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Message_Is_Not_Text) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error(5);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:4:30\n"
+      "   |\n"
+      " 4 |       let err error := error(5);\n"
+      "   |                              "
+      "\x1B[1;31m^\x1B[0m"
+      " the message of an error must be a String but got Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Without_Message) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error();
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Expected expression but got )\n"
+      "  --> swa_source:4:30\n"
+      "   |\n"
+      " 4 |       let err error := error();\n"
+      "   |                              "
+      "\x1B[1;31m^\x1B[0m"
+      "\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Returned_As_Int) {
+  std::string program = R"(
+    dialect:english;
+    func f(err error) int {
+      return err;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible return type\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       return err;\n"
+      "   |              "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Expected Int but got Error\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_As_Condition) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      if err {
+        print(err);
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type Error\n"
+      "  --> swa_source:5:10\n"
+      "   |\n"
+      " 5 |       if err {\n"
+      "   |          "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " The condition of an 'if' must be of type 'Bool' but got 'Error'.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Compared_With_Error) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print(err = error("no file"));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Comparison\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(err = error(\"no file\"));\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Cannot compare Error with Error using '='\n"
+      "   | \x1B[1;36mhelp\x1B[0m: An error can only be equal (=) or not equal "
+      "(!=) to zero.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Less_Than_Zero) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print(err < zero);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Comparison\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(err < zero);\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Cannot compare Error with Pointer[Void] using '<'\n"
+      "   | \x1B[1;36mhelp\x1B[0m: An error can only be equal (=) or not equal "
+      "(!=) to zero.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Added) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print(err + err);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid Operation\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(err + err);\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Operator '+' is not supported for types 'Error' and 'Error'.\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Check your types or use the appropriate "
+      "library function for this operation.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_Negated) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print(-err);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type Error\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(-err);\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " The '-' operator cannot be applied to type 'Error'.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Error_In_Print_F) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let err error := error("no file");
+      print_f("%s", err);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported print_f argument\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print_f(\"%s\", err);\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " Cannot format a value of type Error\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Use string to get the message of an error.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_String_Of_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(string(5));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       print(string(5));\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m"
+      " string works on errors but got Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Ints_Sum) {
   std::string program = R"(
     dialect:english;
@@ -6269,6 +6770,20 @@ TEST_F(CliTest, Io_Die) {
   EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
   EXPECT_EQ(readFile("out.txt"), "before");
   EXPECT_EQ(readFile("err.txt"), "no more fruit\n");
+}
+
+TEST_F(CliTest, Assert_Error_Shows_The_Message) {
+  auto path = writeSource("checks.swa", R"swa(
+    dialect:english;
+    test "no error" {
+      assert_equal error("no file"), zero;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_NE(run({"test", path}, out, err), 0);
+  EXPECT_NE(out.find("Expected zero, but got no file"), std::string::npos)
+      << out;
 }
 
 TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
