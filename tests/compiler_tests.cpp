@@ -3837,6 +3837,47 @@ TEST_F(CliTest, Release_Build_Has_No_Debug_Info) {
   EXPECT_EQ(WEXITSTATUS(std::system("./released > /dev/null")), 0);
 }
 
+TEST_F(CliTest, Release_Build_Vectorizes_Loops) {
+#if !defined(__x86_64__)
+  GTEST_SKIP() << "checks for an x86-64 instruction";
+#endif
+  if (std::system("command -v objdump > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "objdump is not installed";
+  }
+
+  std::string values = "1";
+  for (int i = 1; i < 64; ++i) {
+    values += ", 1";
+  }
+  auto path = writeSource("loop.swa", R"swa(
+    dialect:english;
+    func total(values [64]int) int {
+      let sum int := 0;
+      let i int := 0;
+      while i < 64 {
+        sum := sum + values[i];
+        i := i + 1;
+      }
+      return sum;
+    }
+    start() int {
+      let values [64]int := [)swa" + values +
+                                          R"swa(];
+      return total(values);
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "debug"}, out, err), 0) << out;
+  ASSERT_EQ(run({"build", path, "-o", "release", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./debug")), 64);
+  EXPECT_EQ(WEXITSTATUS(std::system("./release")), 64);
+  EXPECT_NE(std::system("objdump -d debug | grep -q paddd"), 0);
+  EXPECT_EQ(std::system("objdump -d release | grep -q paddd"), 0);
+}
+
 TEST_F(CliTest, Debug_Build_Works_In_Gdb) {
   if (std::system("command -v gdb > /dev/null 2>&1") != 0) {
     GTEST_SKIP() << "gdb is not installed";
