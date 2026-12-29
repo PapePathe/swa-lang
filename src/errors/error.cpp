@@ -1,11 +1,45 @@
+#include <ast/type.h>
 #include <errors/error.h>
 
 #include <iostream>
 #include <utility>
 
+Fact typeFact(const Type *type) {
+  return std::shared_ptr<const Type>(type->Clone());
+}
+
+std::string typeName(const Type *type, const std::string &dialect) {
+  if (auto *tuple = dynamic_cast<const TypeTuple *>(type)) {
+    std::string names;
+    for (const auto &element : tuple->Types) {
+      names += (names.empty() ? "" : ", ") + typeName(element.get(), dialect);
+    }
+    return "(" + names + ")";
+  }
+
+  const std::string word = typeWord(type->GetKind(), dialect);
+  if (auto *structure = dynamic_cast<const TypeStruct *>(type)) {
+    return word + " " + structure->Name;
+  }
+  if (auto *pointer = dynamic_cast<const TypePointer *>(type)) {
+    return word + "[" + typeName(pointer->T.get(), dialect) + "]";
+  }
+  if (auto *slice = dynamic_cast<const TypeSlice *>(type)) {
+    return word + "[" + typeName(slice->T.get(), dialect) + "]";
+  }
+  if (auto *array = dynamic_cast<const TypeArray *>(type)) {
+    return word + "[" + std::to_string(array->Size) + " * " +
+           typeName(array->T.get(), dialect) + "]";
+  }
+  return word;
+}
+
 static std::string factText(const Fact &fact, const std::string &dialect) {
   if (auto *type = std::get_if<TokenType>(&fact)) {
     return tokenName(*type, dialect);
+  }
+  if (auto *type = std::get_if<std::shared_ptr<const Type>>(&fact)) {
+    return typeName(type->get(), dialect);
   }
   return std::get<std::string>(fact);
 }
@@ -74,8 +108,8 @@ Message SwaError::in(const std::string &dialect) const {
           fillPlaceholders(message.help, facts, dialect)};
 }
 
-void SwaError::emitDiagnostic(const SourceManager &sm) const {
-  const Messages &messages = messagesFor(sm.getDialect());
-  printDiagnostic(sm, messages.errorWord, messages.helpWord, span,
+void SwaError::emitDiagnostic(const SourceManager &sm,
+                              const std::string &category) const {
+  printDiagnostic(sm, category, messagesFor(sm.getDialect()).helpWord, span,
                   in(sm.getDialect()));
 }

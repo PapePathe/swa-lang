@@ -106,7 +106,7 @@ int SwaCompiler::Run(const std::string &_source,
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const SwaError &err) {
-    err.emitDiagnostic(sm);
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
@@ -170,7 +170,7 @@ int SwaCompiler::Build(const std::string &_source,
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const SwaError &err) {
-    err.emitDiagnostic(sm);
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
@@ -211,7 +211,7 @@ int SwaCompiler::Test(const std::string &_source,
   } catch (const CodeGenException &err) {
     err.emitDiagnostic(sm, "code generation error");
   } catch (const SwaError &err) {
-    err.emitDiagnostic(sm);
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
   } catch (const ParserException &err) {
     err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {

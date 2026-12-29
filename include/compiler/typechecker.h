@@ -4,6 +4,7 @@
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/driver.h>
+#include <errors/error.h>
 #include <iostream>
 #include <parser/exception.h>
 
@@ -16,12 +17,15 @@
 #include <fstream>
 #include <stdexcept>
 #include <utility>
+#include <variant>
+
+using Diagnostic = std::variant<ParserException, SwaError>;
 
 class TypeCheckVisitorException : public std::exception {
-  std::vector<ParserException> errors;
+  std::vector<Diagnostic> errors;
 
 public:
-  explicit TypeCheckVisitorException(std::vector<ParserException> errors)
+  explicit TypeCheckVisitorException(std::vector<Diagnostic> errors)
       : errors(std::move(errors)) {}
   void emitDiagnostic(const SourceManager &sm,
                       std::string error_category) const;
@@ -30,12 +34,12 @@ public:
 class TypeCheckVisitor : public ASTVisitor {
 private:
   std::unique_ptr<SwaCompilerDriver> driver;
-  std::vector<ParserException> errors;
+  std::vector<Diagnostic> errors;
   SwaSymbol *lastSymbol;
   const Type *currentReturnType = nullptr;
   int functionDepth = 0;
   int loopDepth = 0;
-  void ValidateInsideLoop(const Span &span, const std::string &keyword);
+  void ValidateInsideLoop(const Span &span, TokenType keyword);
   std::ofstream debugLog;
 
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
@@ -44,7 +48,7 @@ private:
   bool checkAssignable(const Expr *target);
   const TypeTuple *evaluateTuple(Expr *value, size_t count);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
-  void ValidateBoolAssertion(Expr *assertion, const std::string &assertName);
+  void ValidateBoolAssertion(Expr *assertion, TokenType assertName);
   bool IsConstantExpression(const Expr *expr) const;
   bool ValidateComparison(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,

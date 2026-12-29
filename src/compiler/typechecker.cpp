@@ -5,6 +5,7 @@
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
 #include <compiler/typechecker.h>
+#include <errors/type_errors.h>
 #include <exception>
 #include <parser/exception.h>
 
@@ -27,7 +28,12 @@
 void TypeCheckVisitorException::emitDiagnostic(
     const SourceManager &sm, std::string error_category) const {
   for (auto &err : errors) {
-    err.emitDiagnostic(sm, error_category);
+    if (auto *translated = std::get_if<SwaError>(&err)) {
+      translated->emitDiagnostic(sm,
+                                 messagesFor(sm.getDialect()).typeErrorWord);
+    } else {
+      std::get<ParserException>(err).emitDiagnostic(sm, error_category);
+    }
   }
 }
 
@@ -60,15 +66,12 @@ static bool canAssign(const Type *expected, const Type *actual) {
          (expected->GetKind() == TypeKind::Error && isZero(actual));
 }
 
-const char *const ONE_VARIABLE_PER_VALUE =
-    "Write one variable for each value, separated by commas.";
-
-static CodeGenException incompatibleType(const Type *expected,
-                                         const Type *actual, Span span) {
-  return CodeGenException(
-      "Incompatible type", span,
-      "Expected " + expected->GetName() + " but got " + actual->GetName(),
-      actual->GetKind() == TypeKind::Tuple ? ONE_VARIABLE_PER_VALUE : "");
+static SwaError incompatibleType(const Type *expected, const Type *actual,
+                                 Span span) {
+  if (actual->GetKind() == TypeKind::Tuple) {
+    return IncompatibleValues(span, expected, actual);
+  }
+  return IncompatibleType(span, expected, actual);
 }
 
 static bool canCombine(const Type *left, const Type *right) {
@@ -165,10 +168,7 @@ void TypeCheckVisitor::visitProgram(
 void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   log("Visit DeclarationExpr");
   if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Slice) {
-    errors.push_back(CodeGenException(
-        "Unsupported global variable", expr->span,
-        "a global variable cannot be of type " + expr->T->GetName(),
-        "give the array a size, for example [10]int"));
+    errors.push_back(UnsupportedGlobal(expr->span, expr->T.get()));
   }
 
   auto sym =
@@ -200,9 +200,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   }
 
   if (functionDepth == 0 && !IsConstantExpression(expr->Value.get())) {
-    errors.push_back(CodeGenException(
-        "Global variable initializers must be constant", expr->Value->span,
-        "use a literal or arithmetic on literals", ""));
+    errors.push_back(GlobalNotConstant(expr->Value->span));
   }
 }
 
@@ -231,9 +229,8 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     setLastSymbol(sym);
     log("Visit IdExpr type " + sym->type->GetName());
     expr->datatype = sym->type.get()->Clone();
-  } catch (std::runtime_error e) {
-    auto err = ParserException(e.what(), expr->span, "", "");
-    errors.push_back(err);
+  } catch (const std::runtime_error &) {
+    errors.push_back(UnknownName(expr->span, expr->Name));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
@@ -247,9 +244,7 @@ void TypeCheckVisitor::Visit(SizeExpr *expr) {
   }
 
   if (type->GetKind() != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException(
-        "Incompatible argument type", expr->Value->span,
-        "size works on arrays but got " + type->GetName(), ""));
+    errors.push_back(SizeOfNonArray(expr->Value->span, type));
   }
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
@@ -263,10 +258,7 @@ void TypeCheckVisitor::Visit(ErrorExpr *expr) {
   }
 
   if (type->GetKind() != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException(
-        "Incompatible argument type", expr->Message->span,
-        "the message of an error must be a String but got " + type->GetName(),
-        ""));
+    errors.push_back(ErrorMessageNotAString(expr->Message->span, type));
   }
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
@@ -280,9 +272,7 @@ void TypeCheckVisitor::Visit(ToStringExpr *expr) {
   }
 
   if (type->GetKind() != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException(
-        "Incompatible argument type", expr->Value->span,
-        "string works on errors but got " + type->GetName(), ""));
+    errors.push_back(StringOfNonError(expr->Value->span, type));
   }
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
@@ -301,9 +291,7 @@ void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
 
   if (driver->currentSymbols->lookupSwaSymbol(expr->Target->Name)->kind !=
       SwaSymbolKind::Variable) {
-    errors.push_back(
-        CodeGenException("Cannot take the address of " + expr->Target->Name,
-                         expr->span, "only variables have an address", ""));
+    errors.push_back(AddressOfNonVariable(expr->span, expr->Target->Name));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -319,11 +307,7 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
 
   if (condType->GetKind() != TypeKind::DirtyType &&
       condType->GetKind() != TypeKind::Bool) {
-    errors.push_back(CodeGenException(
-        "Type Error", expr->Cond->span,
-        "The condition of a 'while' must be of type 'Bool' but got '" +
-            condType->GetName() + "'.",
-        ""));
+    errors.push_back(WhileConditionNotBool(expr->Cond->span, condType));
   }
 
   ++loopDepth;
@@ -331,21 +315,18 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
   --loopDepth;
 }
 
-void TypeCheckVisitor::ValidateInsideLoop(const Span &span,
-                                          const std::string &keyword) {
+void TypeCheckVisitor::ValidateInsideLoop(const Span &span, TokenType keyword) {
   if (loopDepth == 0) {
-    errors.push_back(CodeGenException(
-        "Invalid " + keyword, span,
-        "'" + keyword + "' can only be used inside a 'while' loop", ""));
+    errors.push_back(JumpOutsideLoop(span, keyword));
   }
 }
 
 void TypeCheckVisitor::Visit(BreakExpr *expr) {
-  ValidateInsideLoop(expr->span, "break");
+  ValidateInsideLoop(expr->span, TokenType::BREAK);
 }
 
 void TypeCheckVisitor::Visit(ContinueExpr *expr) {
-  ValidateInsideLoop(expr->span, "continue");
+  ValidateInsideLoop(expr->span, TokenType::CONTINUE);
 }
 
 bool TypeCheckVisitor::checkAssignable(const Expr *target) {
@@ -356,17 +337,13 @@ bool TypeCheckVisitor::checkAssignable(const Expr *target) {
 
   auto *variable = dynamic_cast<const IdExpr *>(root);
   if (!variable) {
-    errors.push_back(CodeGenException(
-        "Cannot assign to this expression", root->span,
-        "only variables and array elements can be assigned", ""));
+    errors.push_back(NotAssignable(root->span));
     return false;
   }
 
   auto symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
   if (symbol->kind != SwaSymbolKind::Variable) {
-    errors.push_back(CodeGenException("Cannot assign to " + variable->Name,
-                                      variable->span,
-                                      "only variables can be assigned", ""));
+    errors.push_back(AssignmentToNonVariable(variable->span, variable->Name));
     return false;
   }
   symbol->initExpr = nullptr;
@@ -399,21 +376,15 @@ const TypeTuple *TypeCheckVisitor::evaluateTuple(Expr *value, size_t count) {
     return nullptr;
   }
 
-  const std::string expected =
-      "Expected " + std::to_string(count) + " values but got ";
   if (type->GetKind() != TypeKind::Tuple) {
-    errors.push_back(CodeGenException("Wrong number of values", value->span,
-                                      expected + type->GetName(), ""));
+    errors.push_back(OneValueForSeveralVariables(value->span, count, type));
     return nullptr;
   }
 
   auto *tuple = static_cast<const TypeTuple *>(type);
   if (tuple->Types.size() != count) {
-    errors.push_back(CodeGenException("Wrong number of values", value->span,
-                                      expected +
-                                          std::to_string(tuple->Types.size()) +
-                                          ": " + tuple->GetName(),
-                                      ONE_VARIABLE_PER_VALUE));
+    errors.push_back(
+        WrongValueCount(value->span, count, tuple->Types.size(), tuple));
     return nullptr;
   }
   return tuple;
@@ -445,9 +416,7 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
 void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
   log("Visit MultiDeclarationExpr");
   if (functionDepth == 0) {
-    errors.push_back(CodeGenException(
-        "Global variable initializers must be constant", expr->Value->span,
-        "use a literal or arithmetic on literals", ""));
+    errors.push_back(GlobalNotConstant(expr->Value->span));
   }
 
   auto *tuple = evaluateTuple(expr->Value.get(), expr->Variables.size());
@@ -456,9 +425,7 @@ void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
   for (size_t i = 0; i < expr->Variables.size(); ++i) {
     const auto &variable = *expr->Variables[i];
     if (!names.insert(variable.Name).second) {
-      errors.push_back(CodeGenException(
-          "Variable declared twice", variable.span,
-          "'" + variable.Name + "' is already in this declaration", ""));
+      errors.push_back(VariableDeclaredTwice(variable.span, variable.Name));
     }
 
     if (tuple && !canAssign(variable.T.get(), tuple->Types[i].get())) {
@@ -495,11 +462,7 @@ void TypeCheckVisitor::Visit(IfExpr *expr) {
 
   if (condType->GetKind() != TypeKind::DirtyType &&
       condType->GetKind() != TypeKind::Bool) {
-    errors.push_back(CodeGenException(
-        "Type Error", expr->Cond->span,
-        "The condition of an 'if' must be of type 'Bool' but got '" +
-            condType->GetName() + "'.",
-        ""));
+    errors.push_back(IfConditionNotBool(expr->Cond->span, condType));
   }
 
   expr->Success->Accept(*this);
@@ -571,25 +534,19 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
     if (retval == nullptr) {
-      auto err = CodeGenException("return value of main should be TypeInt",
-                                  expr->Proto->Ret->span);
-      errors.push_back(err);
+      errors.push_back(MainReturnNotInt(expr->Proto->Ret->span));
     }
 
     if (expr->Proto->ArgsTypes.size() > 2) {
-      auto err = CodeGenException("main should have at most 2 arguments",
-                                  expr->Proto->span);
-      errors.push_back(err);
+      errors.push_back(TooManyMainArguments(expr->Proto->span));
     }
 
     if (expr->Proto->ArgsTypes.size() >= 1) {
       auto arg0 = dynamic_cast<TypeInt *>(expr->Proto->ArgsTypes[0].get());
 
       if (arg0 == nullptr) {
-        auto err =
-            CodeGenException("first argument of main should be of TypeInt",
-                             expr->Proto->ArgsTypes[0]->span);
-        errors.push_back(err);
+        errors.push_back(
+            FirstMainArgumentNotInt(expr->Proto->ArgsTypes[0]->span));
       }
     }
 
@@ -597,10 +554,8 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
       auto arg1 = dynamic_cast<TypeSlice *>(expr->Proto->ArgsTypes[1].get());
 
       if (arg1 == nullptr) {
-        auto err = CodeGenException(
-            "second argument of main should be a slice of strings",
-            expr->Proto->ArgsTypes[1]->span);
-        errors.push_back(err);
+        errors.push_back(
+            SecondMainArgumentNotSlice(expr->Proto->ArgsTypes[1]->span));
       }
     }
   }
@@ -631,9 +586,7 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
       !alwaysReturns(expr->Body.get())) {
     Span closingBrace = expr->Body->span;
     closingBrace.start.offset = closingBrace.end.offset - 1;
-    errors.push_back(
-        CodeGenException("Missing return", closingBrace,
-                         "Every path must return " + proto.Ret->GetName(), ""));
+    errors.push_back(MissingReturn(closingBrace, proto.Ret.get()));
   }
 
   currentReturnType = enclosingReturnType;
@@ -673,9 +626,7 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     case TypeKind::DirtyType:
       break;
     default:
-      errors.push_back(CodeGenException(
-          "Unsupported print argument", e->span,
-          "Cannot print a value of type " + e->datatype->GetName(), ""));
+      errors.push_back(UnsupportedPrint(e->span, e->datatype.get()));
     }
   }
 }
@@ -686,26 +637,17 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
 
     const Type *type = value->datatype.get();
     if (type->GetKind() == TypeKind::Error) {
-      errors.push_back(
-          CodeGenException("Unsupported print_f argument", value->span,
-                           "Cannot format a value of type " + type->GetName(),
-                           "Use string to get the message of an error."));
+      errors.push_back(FormattedError(value->span, type));
     }
     if (type->GetKind() == TypeKind::Tuple) {
-      errors.push_back(
-          CodeGenException("Unsupported print_f argument", value->span,
-                           "Cannot format a value of type " + type->GetName(),
-                           ONE_VARIABLE_PER_VALUE));
+      errors.push_back(FormattedValues(value->span, type));
     }
-    if (type->GetKind() == TypeKind::Slice ||
-        (type->GetKind() == TypeKind::Array &&
-         elementType(type)->GetKind() != TypeKind::Byte)) {
-      errors.push_back(CodeGenException(
-          "Unsupported print_f argument", value->span,
-          "Cannot format a value of type " + type->GetName(),
-          type->GetKind() == TypeKind::Slice
-              ? "Use print_f with one element."
-              : "Use print to show an array, or print_f with one element."));
+    if (type->GetKind() == TypeKind::Slice) {
+      errors.push_back(FormattedSlice(value->span, type));
+    }
+    if (type->GetKind() == TypeKind::Array &&
+        elementType(type)->GetKind() != TypeKind::Byte) {
+      errors.push_back(FormattedArray(value->span, type));
     }
   }
 }
@@ -727,29 +669,22 @@ static bool isCType(const Type *type) {
 
 void TypeCheckVisitor::Visit(DepExpr *expr) {
   if (functionDepth > 0) {
-    errors.push_back(
-        CodeGenException("dep blocks must be at the top level", expr->span));
+    errors.push_back(DepInsideFunction(expr->span));
     return;
   }
   if (expr->Library.empty()) {
-    errors.push_back(
-        CodeGenException("dep needs a library name", expr->span,
-                         "for example dep \"m\" for the C math library"));
+    errors.push_back(DepWithoutLibrary(expr->span));
   }
 
   for (auto &function : expr->Functions) {
     for (auto &argType : function->ArgsTypes) {
       if (!isCType(argType.get())) {
-        errors.push_back(CodeGenException(
-            "Unsupported type in a dep function", argType->span,
-            "a C function cannot take a " + argType->GetName()));
+        errors.push_back(DepArgumentType(argType->span, argType.get()));
       }
     }
     if (function->Ret->GetKind() != TypeKind::Void &&
         !isCType(function->Ret.get())) {
-      errors.push_back(CodeGenException(
-          "Unsupported type in a dep function", function->Ret->span,
-          "a C function cannot return a " + function->Ret->GetName()));
+      errors.push_back(DepReturnType(function->Ret->span, function->Ret.get()));
     }
 
     driver->currentSymbols->defineSwaSymbol(
@@ -762,9 +697,7 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   log("Visit ReturnExpr");
   if (!expr->Value) {
     if (currentReturnType && currentReturnType->GetKind() != TypeKind::Void) {
-      errors.push_back(CodeGenException(
-          "Missing return value", expr->span,
-          "Expected " + currentReturnType->GetName(), ""));
+      errors.push_back(MissingReturnValue(expr->span, currentReturnType));
     }
     return;
   }
@@ -781,11 +714,8 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
                       ? static_cast<const TypeTuple *>(currentReturnType)
                       : nullptr;
     if (!tuple || tuple->Types.size() != values->Values.size()) {
-      errors.push_back(CodeGenException(
-          "Wrong number of return values", values->span,
-          "Expected " + currentReturnType->GetName() + " but got " +
-              std::to_string(values->Values.size()) + " values",
-          ""));
+      errors.push_back(WrongReturnCount(values->span, currentReturnType,
+                                        values->Values.size()));
       return;
     }
 
@@ -793,22 +723,16 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
     for (size_t i = 0; i < types.size(); ++i) {
       const Expr *value = values->Values[i].get();
       if (!canAssign(types[i].get(), value->datatype.get())) {
-        errors.push_back(
-            CodeGenException("Incompatible return type", value->span,
-                             "Expected " + types[i]->GetName() + " but got " +
-                                 value->datatype->GetName(),
-                             ""));
+        errors.push_back(IncompatibleReturnType(value->span, types[i].get(),
+                                                value->datatype.get()));
       }
     }
     return;
   }
 
   if (!canAssign(currentReturnType, valueType)) {
-    errors.push_back(CodeGenException(
-        "Incompatible return type", expr->Value->span,
-        "Expected " + currentReturnType->GetName() + " but got " +
-            valueType->GetName(),
-        ""));
+    errors.push_back(IncompatibleReturnType(expr->Value->span,
+                                            currentReturnType, valueType));
   }
 }
 void TypeCheckVisitor::Visit(StrExpr *expr) {
@@ -904,12 +828,8 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
       expr->datatype = sym->type->Clone();
 
       if (sym->proto && sym->proto->Args.size() != expr->Args.size()) {
-        errors.push_back(CodeGenException(
-            "Wrong number of arguments", expr->span,
-            "Function '" + id->Name + "' expects " +
-                std::to_string(sym->proto->Args.size()) +
-                " argument(s) but got " + std::to_string(expr->Args.size()),
-            ""));
+        errors.push_back(WrongArgumentCount(
+            expr->span, id->Name, sym->proto->Args.size(), expr->Args.size()));
         expr->datatype = std::make_unique<TypeDirty>(expr->span);
         return;
       }
@@ -924,12 +844,8 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
           if (!canAssign(expected, actual) &&
               !arrayDecaysTo(expected, actual) &&
               !arrayToSlice(expected, actual)) {
-            errors.push_back(CodeGenException(
-                "Incompatible argument type", expr->Args[i]->span,
-                "Argument " + std::to_string(i + 1) + " of '" + id->Name +
-                    "' expects " + expected->GetName() + " but got " +
-                    actual->GetName(),
-                ""));
+            errors.push_back(IncompatibleArgument(expr->Args[i]->span, i + 1,
+                                                  id->Name, expected, actual));
           }
         }
       }
@@ -1038,22 +954,20 @@ void TypeCheckVisitor::Visit(Assert_Not_Equal_Expr *expr) {
   ValidateComparison(expr->Left, expr->Right, expr->span, "!=", true);
 }
 void TypeCheckVisitor::ValidateBoolAssertion(Expr *assertion,
-                                             const std::string &assertName) {
+                                             TokenType assertName) {
   assertion->Accept(*this);
 
   const auto kind = assertion->datatype->GetKind();
   if (kind != TypeKind::Bool && kind != TypeKind::DirtyType) {
-    errors.push_back(CodeGenException("Incompatible type", assertion->span,
-                                      assertName + " expects Bool but got " +
-                                          assertion->datatype->GetName(),
-                                      ""));
+    errors.push_back(AssertionNotBool(assertion->span, assertName,
+                                      assertion->datatype.get()));
   }
 }
 void TypeCheckVisitor::Visit(Assert_True_Expr *expr) {
-  ValidateBoolAssertion(expr->Assertion.get(), "assert_true");
+  ValidateBoolAssertion(expr->Assertion.get(), TokenType::TEST_ASSERT_TRUE);
 }
 void TypeCheckVisitor::Visit(Assert_False_Expr *expr) {
-  ValidateBoolAssertion(expr->Assertion.get(), "assert_false");
+  ValidateBoolAssertion(expr->Assertion.get(), TokenType::TEST_ASSERT_FALSE);
 }
 void TypeCheckVisitor::Visit(Assert_Less_Than_Expr *expr) {
   ValidateComparison(expr->Left, expr->Right, expr->span, "<");
