@@ -1,0 +1,125 @@
+dialect:english;
+
+func sum(numbers []int) int {
+  if size(numbers) = 0 {
+    return 0;
+  }
+
+  let total int := 0;
+  let low int := 0;
+  let high int := 0;
+  let i int := 0;
+  while i < size(numbers) {
+    let number int := numbers[i];
+    total := total + number;
+    if number < low {
+      low := number;
+    }
+    if number > high {
+      high := number;
+    }
+    i := i + 1;
+  }
+
+  let safe int := 2147483647 / size(numbers);
+  if low < -safe || high > safe {
+    return careful_sum(numbers);
+  }
+  return total;
+}
+
+func careful_sum(numbers []int) int {
+  let total int := 0;
+  let i int := 0;
+  while i < size(numbers) {
+    let number int := numbers[i];
+    if number > 0 && total > 2147483647 - number {
+      io::die("ints::sum: the total is too big for an int");
+    }
+    if number < 0 && total < -2147483647 - 1 - number {
+      io::die("ints::sum: the total is too small for an int");
+    }
+    total := total + number;
+    i := i + 1;
+  }
+  return total;
+}
+
+func smallest(numbers []int) int {
+  if size(numbers) = 0 {
+    io::die("ints::smallest: the list is empty");
+  }
+  let found int := numbers[0];
+  let i int := 1;
+  while i < size(numbers) {
+    if numbers[i] < found {
+      found := numbers[i];
+    }
+    i := i + 1;
+  }
+  return found;
+}
+
+func biggest(numbers []int) int {
+  if size(numbers) = 0 {
+    io::die("ints::biggest: the list is empty");
+  }
+  let found int := numbers[0];
+  let i int := 1;
+  while i < size(numbers) {
+    if numbers[i] > found {
+      found := numbers[i];
+    }
+    i := i + 1;
+  }
+  return found;
+}
+
+func limit(numbers []int, low int, high int) {
+  if low > high {
+    io::die("ints::limit: the low number must come first");
+  }
+  let i int := 0;
+  while i < size(numbers) {
+    if numbers[i] < low {
+      numbers[i] := low;
+    }
+    if numbers[i] > high {
+      numbers[i] := high;
+    }
+    i := i + 1;
+  }
+}
+
+test "sum" {
+  assert_equal sum([1, 2, 3, 4]), 10;
+  assert_equal sum([-5, 5]), 0;
+}
+
+test "smallest and biggest" {
+  assert_equal smallest([4, -2, 9]), -2;
+  assert_equal biggest([4, -2, 9]), 9;
+  assert_equal smallest([7]), 7;
+  assert_equal biggest([-3, -8]), -3;
+}
+
+test "sum of an empty list" {
+  let nothing [0]int;
+  assert_equal sum(nothing), 0;
+}
+
+test "sum of very big numbers" {
+  assert_equal sum([2147483646, 1]), 2147483647;
+  assert_equal sum([-2147483647, -1]), -2147483647 - 1;
+  assert_equal sum([2000000000, -2000000000, 5]), 5;
+}
+
+test "limit" {
+  let colors [5]int := [-20, 0, 100, 255, 300];
+  limit(colors, 0, 255);
+  assert_equal colors[0], 0;
+  assert_equal colors[1], 0;
+  assert_equal colors[2], 100;
+  assert_equal colors[3], 255;
+  assert_equal colors[4], 255;
+}

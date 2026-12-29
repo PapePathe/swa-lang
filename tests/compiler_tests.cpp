@@ -4431,6 +4431,99 @@ TEST_F(JITOutputTest, Large_Array_Stack_Allocation_Nested_Blocks) {
   assertSwaOutput(input, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Floats_Sum) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let rain [3]float := [10.5, 0.5, 191.0];
+      print(floats::sum(rain), floats::sum(rain * 2.0));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "202.0 404.0");
+}
+
+TEST_F(JITOutputTest, Floats_Smallest_And_Biggest) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let rain [3]float := [10.5, 0.5, 191.0];
+      print(floats::smallest(rain), floats::biggest(rain));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0.5 191.0");
+}
+
+TEST_F(JITOutputTest, Floats_Limit_Changes_The_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let marks [3]float := [-1.5, 12.5, 21.0];
+      floats::limit(marks, 0.0, 20.0);
+      print(marks);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[0.0, 12.5, 20.0]");
+}
+
+TEST_F(JITOutputTest, Ints_Sum) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let prices [4]int := [200, 50, 100, 500];
+      print(ints::sum(prices), ints::sum(prices * 2));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "850 1700");
+}
+
+TEST_F(JITOutputTest, Ints_Smallest_And_Biggest) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let prices [4]int := [200, 50, 100, 500];
+      print(ints::smallest(prices), ints::biggest(prices));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "50 500");
+}
+
+TEST_F(JITOutputTest, Ints_Limit_Changes_The_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let colors [4]int := [-20, 100, 255, 300];
+      ints::limit(colors, 0, 255);
+      print(colors);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[0, 100, 255, 255]");
+}
+
+TEST_F(JITOutputTest, Ints_From_Wolof) {
+  std::string program = R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      dencukaay njëg [3]lëmm := [200, 50, 100];
+      wone(ints::sum(njëg));
+      delloo 0;
+    }
+  )";
+
+  assertSwaOutput(program, "350");
+}
+
 TEST_F(JITOutputTest, Std_Math) {
   std::string program = R"(
     dialect:english;
@@ -5405,6 +5498,12 @@ protected:
     std::filesystem::remove_all(dir);
   }
 
+  std::string readFile(const std::string &name) {
+    std::ifstream file(name);
+    return std::string(std::istreambuf_iterator<char>(file),
+                       std::istreambuf_iterator<char>());
+  }
+
   std::string writeSource(const std::string &name, const std::string &code) {
     auto path = dir / "examples" / name;
     std::ofstream(path) << code;
@@ -5836,6 +5935,340 @@ TEST_F(CliTest, Build_Emits_Debug_Info) {
   }
   EXPECT_NE(ir.find("call i32 @helper"), std::string::npos);
   EXPECT_NE(ir.find("\"frame-pointer\"=\"all\""), std::string::npos);
+}
+
+TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(ints::sum([2000000000, 2000000000]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::sum: the total is too big for an int\n");
+}
+
+TEST_F(CliTest, Ints_Sum_Too_Small_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(ints::sum([-2000000000, -2000000000]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::sum: the total is too small for an int\n");
+}
+
+TEST_F(CliTest, Ints_Smallest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]int;
+      print(ints::smallest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::smallest: the list is empty\n");
+}
+
+TEST_F(CliTest, Ints_Biggest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]int;
+      print(ints::biggest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::biggest: the list is empty\n");
+}
+
+TEST_F(CliTest, Ints_Limit_With_Swapped_Numbers_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let colors [2]int := [1, 2];
+      ints::limit(colors, 255, 0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::limit: the low number must come first\n");
+}
+
+TEST_F(CliTest, Floats_Sum_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let big float := 300000000000000000000000000000000000000.0;
+      print(floats::sum([big, big]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::sum: the total is too big or not a number\n");
+}
+
+TEST_F(CliTest, Floats_Sum_Of_Not_A_Number_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::sum([nothing / nothing, 1.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::sum: the total is too big or not a number\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]float;
+      print(floats::smallest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "floats::smallest: the list is empty\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]float;
+      print(floats::biggest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "floats::biggest: the list is empty\n");
+}
+
+TEST_F(CliTest, Floats_Limit_With_Swapped_Numbers_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let marks [2]float := [1.0, 2.0];
+      floats::limit(marks, 20.0, 0.0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::limit: the low number must come first\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_First_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::smallest([nothing / nothing, 5.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::smallest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_Last_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::smallest([5.0, nothing / nothing]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::smallest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_First_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::biggest([nothing / nothing, 5.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::biggest([5.0, nothing / nothing]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Limit_With_Not_A_Number_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      let marks [2]float := [5.0, nothing / nothing];
+      floats::limit(marks, 0.0, 20.0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::limit: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Io_Die) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      io::die("no more fruit");
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "no more fruit\n");
 }
 
 TEST_F(CliTest, Program_Arguments_Are_A_Slice) {

@@ -7,13 +7,11 @@ start() int {
 
   let money [4]int := prices * sold;
 
-  let total int := 0;
   let i int := 0;
   while i < 4 {
     print_f("%s: %d\n", fruits[i], money[i]);
-    total := total + money[i];
     i := i + 1;
   }
-  print_f("total: %d\n", total);
+  print_f("total: %d\n", ints::sum(money));
   return 0;
 }

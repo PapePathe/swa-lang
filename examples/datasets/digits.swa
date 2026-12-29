@@ -35,14 +35,7 @@ start() int {
     let digit int := 0;
     while digit < 10 {
       let gap [64]int := mystery[m] - known[digit];
-      let squares [64]int := gap * gap;
-
-      let distance int := 0;
-      let i int := 0;
-      while i < 64 {
-        distance := distance + squares[i];
-        i := i + 1;
-      }
+      let distance int := ints::sum(gap * gap);
       if distance < smallest {
         smallest := distance;
         guess := digit;

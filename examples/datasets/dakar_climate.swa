@@ -21,13 +21,11 @@ start() int {
   let difference [12]float := celsius - 24.34;
   let rain [12]float := rain_per_day * days;
 
-  let total float := 0.0;
   let i int := 0;
   while i < 12 {
     print_f("%s: %+.2f C from the average, %.0f mm of rain\n", months[i], difference[i], rain[i]);
-    total := total + rain[i];
     i := i + 1;
   }
-  print_f("rain in a year: %.0f mm\n", total);
+  print_f("rain in a year: %.0f mm\n", floats::sum(rain));
   return 0;
 }
