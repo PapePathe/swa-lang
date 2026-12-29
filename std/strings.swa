@@ -1,0 +1,86 @@
+dialect:english;
+
+dep "c" {
+  func strlen(text string) int;
+  func strcmp(left string, right string) int;
+  func memmove(text string, same string, bytes int) *StringLetters;
+  func memcpy(to *int, from *byte, bytes int) *int;
+  func strncpy(to *byte, from *int, bytes int) *byte;
+}
+
+struct StringLetters {
+  at [2147483647]byte,
+}
+
+func letters(text string) *StringLetters {
+  return memmove(text, text, 0);
+}
+
+func or_empty(text string) string {
+  if letters(text) = zero {
+    return "";
+  }
+  return text;
+}
+
+func length(text string) int {
+  return strlen(or_empty(text));
+}
+
+func equal(left string, right string) bool {
+  return strcmp(or_empty(left), or_empty(right)) = 0;
+}
+
+func letter(text string, index int) byte {
+  if index < 0 || index >= length(text) {
+    io::die("strings::letter: the index is outside the string");
+  }
+  let all *StringLetters := letters(text);
+  return all.at[index];
+}
+
+func code(letter byte) int {
+  let from byte := letter;
+  let number int := 0;
+  memcpy(&number, &from, 1);
+  return number;
+}
+
+func from_code(code int) byte {
+  if code < 0 || code > 255 {
+    io::die("strings::from_code: a byte goes from 0 to 255");
+  }
+  let from int := code;
+  let letter byte;
+  strncpy(&letter, &from, 1);
+  return letter;
+}
+
+test "length" {
+  let unset string;
+  assert_equal length("banana"), 6;
+  assert_equal length("é"), 2;
+  assert_equal length(""), 0;
+  assert_equal length(unset), 0;
+}
+
+test "equal" {
+  let unset string;
+  assert_true equal("banana", "banana");
+  assert_false equal("banana", "bananas");
+  assert_false equal("banana", "Banana");
+  assert_true equal(unset, "");
+}
+
+test "letter" {
+  assert_true letter("banana", 0) = letter("b", 0);
+  assert_true letter("banana", 5) = letter("a", 0);
+  assert_false letter("banana", 0) = letter("a", 0);
+}
+
+test "code" {
+  assert_equal code(letter("A", 0)), 65;
+  assert_equal code(letter("é", 0)), 195;
+  assert_equal code(from_code(0)), 0;
+  assert_equal code(from_code(255)), 255;
+}
