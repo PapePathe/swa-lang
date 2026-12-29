@@ -49,6 +49,16 @@ static const Type *elementType(const Type *type) {
   }
 }
 
+static bool isZero(const Type *type) {
+  return type->GetKind() == TypeKind::Pointer &&
+         static_cast<const TypePointer *>(type)->T->GetKind() == TypeKind::Void;
+}
+
+static bool canAssign(const Type *expected, const Type *actual) {
+  return expected->IsEqual(actual) ||
+         (expected->GetKind() == TypeKind::Error && isZero(actual));
+}
+
 static bool canCombine(const Type *left, const Type *right) {
   if (left->IsEqual(right)) {
     return true;
@@ -167,7 +177,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     return;
   }
 
-  if (!expr->T->IsEqual(expr->Value->datatype.get())) {
+  if (!canAssign(expr->T.get(), expr->Value->datatype.get())) {
     log("Visit DeclarationExpr types are not equal");
     log("Visit DeclarationExpr Value type = " +
         expr->Value->datatype->GetName());
@@ -231,6 +241,39 @@ void TypeCheckVisitor::Visit(SizeExpr *expr) {
     errors.push_back(CodeGenException(
         "Incompatible argument type", expr->Value->span,
         "size works on arrays but got " + type->GetName(), ""));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+}
+
+void TypeCheckVisitor::Visit(ErrorExpr *expr) {
+  expr->Message->Accept(*this);
+  const Type *type = expr->Message->datatype.get();
+  if (type->GetKind() == TypeKind::String) {
+    expr->datatype = std::make_unique<TypeError>(expr->span);
+    return;
+  }
+
+  if (type->GetKind() != TypeKind::DirtyType) {
+    errors.push_back(CodeGenException(
+        "Incompatible argument type", expr->Message->span,
+        "the message of an error must be a String but got " + type->GetName(),
+        ""));
+  }
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+}
+
+void TypeCheckVisitor::Visit(ToStringExpr *expr) {
+  expr->Value->Accept(*this);
+  const Type *type = expr->Value->datatype.get();
+  if (type->GetKind() == TypeKind::Error) {
+    expr->datatype = std::make_unique<TypeString>(expr->span);
+    return;
+  }
+
+  if (type->GetKind() != TypeKind::DirtyType) {
+    errors.push_back(CodeGenException(
+        "Incompatible argument type", expr->Value->span,
+        "string works on errors but got " + type->GetName(), ""));
   }
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
 }
@@ -329,7 +372,7 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
   }
   symbol->initExpr = nullptr;
 
-  if (!expr->Target->datatype->IsEqual(expr->Value->datatype.get())) {
+  if (!canAssign(expr->Target->datatype.get(), expr->Value->datatype.get())) {
     errors.push_back(
         CodeGenException("Incompatible type", expr->Value->span,
                          "Expected " + expr->Target->datatype->GetName() +
@@ -519,6 +562,7 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     case TypeKind::Int:
     case TypeKind::Float:
     case TypeKind::String:
+    case TypeKind::Error:
     case TypeKind::DirtyType:
       break;
     default:
@@ -534,6 +578,12 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
     value->Accept(*this);
 
     const Type *type = value->datatype.get();
+    if (type->GetKind() == TypeKind::Error) {
+      errors.push_back(
+          CodeGenException("Unsupported print_f argument", value->span,
+                           "Cannot format a value of type " + type->GetName(),
+                           "Use string to get the message of an error."));
+    }
     if (type->GetKind() == TypeKind::Slice ||
         (type->GetKind() == TypeKind::Array &&
          elementType(type)->GetKind() != TypeKind::Byte)) {
@@ -613,7 +663,7 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
     return;
   }
 
-  if (!currentReturnType->IsEqual(valueType)) {
+  if (!canAssign(currentReturnType, valueType)) {
     errors.push_back(CodeGenException(
         "Incompatible return type", expr->Value->span,
         "Expected " + currentReturnType->GetName() + " but got " +
@@ -641,6 +691,14 @@ void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
   if (!supportsArrayMaths(expr->Right->datatype.get())) {
     errors.push_back(
         unsupportedArrayMaths("-", expr->Right->datatype.get(), expr->span));
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
+  if (expr->Right->datatype->GetKind() == TypeKind::Error) {
+    errors.push_back(CodeGenException(
+        "Type Error", expr->span,
+        "The '-' operator cannot be applied to type 'Error'.", ""));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
@@ -719,7 +777,8 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
           if (!actual || actual->GetKind() == TypeKind::DirtyType) {
             continue;
           }
-          if (!expected->IsEqual(actual) && !arrayDecaysTo(expected, actual) &&
+          if (!canAssign(expected, actual) &&
+              !arrayDecaysTo(expected, actual) &&
               !arrayToSlice(expected, actual)) {
             errors.push_back(CodeGenException(
                 "Incompatible argument type", expr->Args[i]->span,
@@ -784,7 +843,12 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
     return false;
   }
 
+  if (auto *error = dynamic_cast<const ErrorExpr *>(expr)) {
+    return dynamic_cast<const StrExpr *>(error->Message.get());
+  }
+
   if (dynamic_cast<const NumberExpr *>(expr) ||
+      dynamic_cast<const ZeroExpr *>(expr) ||
       dynamic_cast<const FloatExpr *>(expr) ||
       dynamic_cast<const StrExpr *>(expr) ||
       dynamic_cast<const BoolExpr *>(expr)) {
@@ -867,6 +931,7 @@ void TypeCheckVisitor::Visit(TypeArray *expr) {}
 void TypeCheckVisitor::Visit(TypeInt *expr) {}
 void TypeCheckVisitor::Visit(TypeFloat *expr) {}
 void TypeCheckVisitor::Visit(TypeString *expr) {}
+void TypeCheckVisitor::Visit(TypeError *expr) {}
 void TypeCheckVisitor::Visit(TypeVoid *expr) {}
 void TypeCheckVisitor::Visit(TypeBool *expr) {}
 void TypeCheckVisitor::Visit(TypeByte *expr) {}
@@ -904,8 +969,9 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }
 
-  if (left->datatype->GetKind() == TypeKind::String &&
-      right->datatype->GetKind() == TypeKind::String) {
+  const auto kind = left->datatype->GetKind();
+  if ((kind == TypeKind::String || kind == TypeKind::Error) &&
+      right->datatype->GetKind() == kind) {
     std::string msg = "Operator '" + opName + "' is not supported for types '" +
                       left->datatype->GetName() + "' and '" +
                       right->datatype->GetName() + "'.";
@@ -962,6 +1028,22 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
 
   if (left->datatype->GetKind() == TypeKind::DirtyType ||
       right->datatype->GetKind() == TypeKind::DirtyType) {
+    return false;
+  }
+
+  const Type *leftType = left->datatype.get();
+  const Type *rightType = right->datatype.get();
+  if (leftType->GetKind() == TypeKind::Error ||
+      rightType->GetKind() == TypeKind::Error) {
+    if ((opName == "=" || opName == "!=") &&
+        (isZero(leftType) || isZero(rightType))) {
+      return true;
+    }
+    errors.push_back(CodeGenException(
+        "Invalid Comparison", span,
+        "Cannot compare " + leftType->GetName() + " with " +
+            rightType->GetName() + " using '" + opName + "'",
+        "An error can only be equal (=) or not equal (!=) to zero."));
     return false;
   }
 
@@ -1114,7 +1196,7 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
   for (auto &e : expr->Elements) {
     e->Accept(*this);
 
-    if (!datatype->IsEqual(e->datatype.get())) {
+    if (!canAssign(datatype.get(), e->datatype.get())) {
       auto err = CodeGenException("Mixed datatatypes in array initialization",
                                   e->span, "", "Use only one datatype");
       errors.push_back(err);

@@ -19,6 +19,7 @@ enum class TypeKind {
   Bool,
   Byte,
   String,
+  Error,
   Void,
   Struct,
   Pointer,
@@ -107,6 +108,21 @@ public:
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeByte>(span));
+  };
+};
+
+class TypeError : public Type {
+public:
+  explicit TypeError(Span s) : Type(s) {}
+  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  TypeKind GetKind() const override { return TypeKind::Error; }
+  std::string GetName() const override { return "Error"; };
+  bool IsEqual(const Type *other) const override {
+    return other->GetKind() == TypeKind::Error;
+  }
+
+  std::unique_ptr<Type> Clone() const override {
+    return std::make_unique<TypeError>(span);
   };
 };
 

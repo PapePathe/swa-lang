@@ -40,6 +40,8 @@ public:
   void Visit(ContinueExpr *expr) {}
   void Visit(ZeroExpr *expr) {}
   void Visit(SizeExpr *expr) {}
+  void Visit(ErrorExpr *expr) {}
+  void Visit(ToStringExpr *expr) {}
   void Visit(AddressOfExpr *expr) {}
   void Visit(AssignExpr *expr) {}
   void Visit(GTExpr *expr) {}
@@ -81,6 +83,7 @@ public:
   void Visit(TypeInt *expr);
   void Visit(TypeFloat *expr);
   void Visit(TypeString *expr);
+  void Visit(TypeError *expr);
   void Visit(TypeVoid *expr);
   void Visit(TypeBool *expr);
   void Visit(TypeByte *expr);

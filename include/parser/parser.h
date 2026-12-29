@@ -49,6 +49,8 @@ private:
                                         Location start);
   std::unique_ptr<Expr> parsePrintFormatted();
   std::unique_ptr<Expr> parseSize();
+  std::unique_ptr<Expr> parseError();
+  std::unique_ptr<Expr> parseToString();
   std::unique_ptr<Expr> parsePrint();
   std::unique_ptr<Expr> parseReturn();
   std::unique_ptr<Expr> parseStruct();

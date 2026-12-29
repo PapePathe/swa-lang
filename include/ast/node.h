@@ -187,6 +187,22 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class ErrorExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Message;
+  ErrorExpr(std::unique_ptr<Expr> message, Span s)
+      : Expr(s), Message(std::move(message)) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class ToStringExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Value;
+  ToStringExpr(std::unique_ptr<Expr> value, Span s)
+      : Expr(s), Value(std::move(value)) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class AddressOfExpr : public Expr {
 public:
   std::unique_ptr<IdExpr> Target;

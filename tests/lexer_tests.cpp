@@ -204,7 +204,7 @@ TEST_F(LexerTest, StringExpression) {
   auto tokens = getTokens("\"Salam\"", KEYWORDS_ENGLISH);
 
   ASSERT_EQ(tokens.size(), 2);
-  AssertTokenSpan(tokens[0], TokenType::STRING, "Salam", 0, 7);
+  AssertTokenSpan(tokens[0], TokenType::STRING_LITERAL, "Salam", 0, 7);
   AssertTokenSpan(tokens[1], TokenType::END_OF_FILE, "", 7, 7);
 }
 
@@ -238,7 +238,7 @@ TEST_F(LexerTest, StringExpressionWithNumbers) {
   auto tokens = getTokens("\"Age: 123\"", KEYWORDS_ENGLISH);
 
   ASSERT_EQ(tokens.size(), 2);
-  AssertTokenSpan(tokens[0], TokenType::STRING, "Age: 123", 0, 10);
+  AssertTokenSpan(tokens[0], TokenType::STRING_LITERAL, "Age: 123", 0, 10);
   AssertTokenSpan(tokens[1], TokenType::END_OF_FILE, "", 10, 10);
 }
 
@@ -678,7 +678,7 @@ TEST(LexerSpanTest, Span_Details) {
   AssertTokenSpan(tokens[12], TokenType::ASSIGNMENT, ":=", 50, 52);
   AssertTokenSpan(tokens[13], TokenType::NUMBER, "2", 53, 54);
   AssertTokenSpan(tokens[14], TokenType::PLUS, "+", 55, 56);
-  AssertTokenSpan(tokens[15], TokenType::STRING, "10", 57, 61);
+  AssertTokenSpan(tokens[15], TokenType::STRING_LITERAL, "10", 57, 61);
   AssertTokenSpan(tokens[16], TokenType::SEMICOLON, ";", 61, 62);
 
   AssertTokenSpan(tokens[17], TokenType::RETURN, "return", 69, 75);

@@ -264,7 +264,7 @@ std::unique_ptr<Expr> Parser::parseAsserts() {
 
 void Parser::parseTest() {
   auto span = expect(TokenType::TEST).span;
-  auto name = expect(TokenType::STRING).value;
+  auto name = expect(TokenType::STRING_LITERAL).value;
   auto body = parseBlock();
   span.end = body->span.end;
 
@@ -349,8 +349,14 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
     expr = std::make_unique<AddressOfExpr>(
         std::make_unique<IdExpr>(name.value, name.span), span);
 
+  } else if (current().type == TokenType::ERROR) {
+    expr = parseError();
+
   } else if (current().type == TokenType::STRING) {
-    auto tok = expect(TokenType::STRING);
+    expr = parseToString();
+
+  } else if (current().type == TokenType::STRING_LITERAL) {
+    auto tok = expect(TokenType::STRING_LITERAL);
     expr = std::make_unique<StrExpr>(tok.value, tok.span);
 
   } else if (current().type == TokenType::OPEN_PAREN) {
@@ -509,6 +515,22 @@ std::unique_ptr<Expr> Parser::parseSize() {
   return std::make_unique<SizeExpr>(std::move(value), span);
 }
 
+std::unique_ptr<Expr> Parser::parseError() {
+  auto span = expect(TokenType::ERROR).span;
+  expect(TokenType::OPEN_PAREN);
+  auto value = parseExpression();
+  span.end = expect(TokenType::CLOSE_PAREN).span.end;
+  return std::make_unique<ErrorExpr>(std::move(value), span);
+}
+
+std::unique_ptr<Expr> Parser::parseToString() {
+  auto span = expect(TokenType::STRING).span;
+  expect(TokenType::OPEN_PAREN);
+  auto value = parseExpression();
+  span.end = expect(TokenType::CLOSE_PAREN).span.end;
+  return std::make_unique<ToStringExpr>(std::move(value), span);
+}
+
 std::unique_ptr<Expr> Parser::parsePrintFormatted() {
   auto tok = expect(TokenType::PRINT_F);
   auto span = tok.span;
@@ -617,6 +639,11 @@ std::unique_ptr<Type> Parser::parseType() {
   if (tok.type == TokenType::STRING) {
     auto span = expect(TokenType::STRING).span;
     return std::make_unique<TypeString>(span);
+  }
+
+  if (tok.type == TokenType::ERROR) {
+    auto span = expect(TokenType::ERROR).span;
+    return std::make_unique<TypeError>(span);
   }
 
   if (tok.type == TokenType::BOOL) {
@@ -733,7 +760,7 @@ std::unique_ptr<ProtoExpr> Parser::parsePrototype(const std::string &name,
 
 std::unique_ptr<Expr> Parser::parseDep() {
   auto span = expect(TokenType::DEP).span;
-  auto library = expect(TokenType::STRING).value;
+  auto library = expect(TokenType::STRING_LITERAL).value;
   expect(TokenType::OPEN_CURLY);
 
   std::vector<std::unique_ptr<ProtoExpr>> functions;

@@ -95,6 +95,8 @@ public:
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(SizeExpr *expr);
+  void Visit(ErrorExpr *expr);
+  void Visit(ToStringExpr *expr);
   void Visit(AddressOfExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
@@ -136,6 +138,7 @@ public:
   virtual void Visit(TypeInt *expr);
   virtual void Visit(TypeFloat *expr);
   virtual void Visit(TypeString *expr);
+  virtual void Visit(TypeError *expr);
   virtual void Visit(TypeVoid *expr);
   virtual void Visit(TypeBool *expr);
   virtual void Visit(TypeByte *expr);
