@@ -6,10 +6,13 @@
 #include <exception>
 #include <string>
 #include <unordered_map>
+#include <variant>
 
-using Facts = std::unordered_map<std::string, std::string>;
+using Fact = std::variant<std::string, TokenType>;
+using Facts = std::unordered_map<std::string, Fact>;
 
-std::string fillPlaceholders(const std::string &text, const Facts &facts);
+std::string fillPlaceholders(const std::string &text, const Facts &facts,
+                             const std::string &dialect);
 
 void printDiagnostic(const SourceManager &sm, const std::string &category,
                      const std::string &helpWord, const Span &span,
@@ -25,6 +28,7 @@ protected:
 
 public:
   const char *what() const noexcept override { return "Swa Error"; }
+  Span getSpan() const { return span; }
   Message in(const std::string &dialect) const;
   void emitDiagnostic(const SourceManager &sm) const;
 };

@@ -512,16 +512,78 @@ TEST_F(JITOutputTest, Error_Without_A_Translation_Is_In_English) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+TEST_F(JITOutputTest, Error_End_Of_File_Shows_The_Missing_Symbol) {
+  std::string program = R"(dialect:english; start() int { return 0;)";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Unexpected end of file. Expected: '}'\n"
+      "  --> swa_source:1:41\n"
+      "   |\n"
+      " 1 | dialect:english; start() int { return 0;\n"
+      "   |                                         "
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_End_Of_File_Shows_The_Missing_Name) {
+  std::string program = R"(dialect:english; func)";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Unexpected end of file. Expected: a name\n"
+      "  --> swa_source:1:22\n"
+      "   |\n"
+      " 1 | dialect:english; func\n"
+      "   |                      "
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_End_Of_File_Shows_The_Missing_Symbol) {
+  std::string program = R"(dialecte:french; demarrer() entier { retourner 0;)";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: fin de fichier inattendue, il manque '}'\n"
+      "  --> swa_source:1:50\n"
+      "   |\n"
+      " 1 | dialecte:french; demarrer() entier { retourner 0;\n"
+      "   |                                                  "
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_End_Of_File_Shows_The_Missing_Name) {
+  std::string program = R"(dialecte:french; fonction)";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: fin de fichier inattendue, il manque un nom\n"
+      "  --> swa_source:1:26\n"
+      "   |\n"
+      " 1 | dialecte:french; fonction\n"
+      "   |                          "
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Break_Without_Semicolon) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
       arreter
+      retourner 0;
     }
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merror\x1B[0m: 'arreter' must be terminated by a semi colon\n"
+      "\x1B[1;31merreur\x1B[0m: 'arreter' doit se terminer par un "
+      "point-virgule\n"
       "  --> swa_source:4:7\n"
       "   |\n"
       " 4 |       arreter\n"
@@ -529,7 +591,98 @@ TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\n"
-      "   | \x1B[1;36mhelp\x1B[0m: add ; after 'arreter'\n"
+      "   | \x1B[1;36maide\x1B[0m: ajoutez ; après 'arreter'\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Print_Without_Semicolon) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(1)
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: l'instruction afficher doit se terminer par un "
+      "point-virgule\n"
+      "  --> swa_source:4:17\n"
+      "   |\n"
+      " 4 |       afficher(1)\n"
+      "   |                 "
+      "\x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36maide\x1B[0m: ajoutez ; après l'instruction afficher\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Unclosed_Call) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      f(1, 2;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: l'appel de fonction n'est pas fermé\n"
+      "  --> swa_source:4:12\n"
+      "   |\n"
+      " 4 |       f(1, 2;\n"
+      "   |            "
+      "\x1B[1;31m^\x1B[0m il manque une ')' pour fermer la parenthèse ouverte\n"
+      "   | \x1B[1;36maide\x1B[0m: ajoutez une parenthèse fermante après les "
+      "arguments\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Missing_Expression) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(1 + );
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: une expression est attendue, mais on trouve )\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       afficher(1 + );\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      arreter;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid break\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       arreter;\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m 'break' can only be used inside a "
+      "'while' loop\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -554,8 +707,9 @@ TEST(MessagesTest, Translations_Use_The_English_Placeholders) {
 }
 
 TEST(MessagesTest, Placeholders_Are_Filled_Once) {
-  EXPECT_EQ(fillPlaceholders("{a} and {b}", {{"a", "{b}"}, {"b", "two"}}),
-            "{b} and two");
+  EXPECT_EQ(
+      fillPlaceholders("{a} and {b}", {{"a", "{b}"}, {"b", "two"}}, "english"),
+      "{b} and two");
 }
 
 TEST_F(JITOutputTest, Error_Dialect_Keyword_Of_Another_Dialect) {

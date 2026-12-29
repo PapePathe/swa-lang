@@ -3,7 +3,15 @@
 #include <iostream>
 #include <utility>
 
-std::string fillPlaceholders(const std::string &text, const Facts &facts) {
+static std::string factText(const Fact &fact, const std::string &dialect) {
+  if (auto *type = std::get_if<TokenType>(&fact)) {
+    return tokenName(*type, dialect);
+  }
+  return std::get<std::string>(fact);
+}
+
+std::string fillPlaceholders(const std::string &text, const Facts &facts,
+                             const std::string &dialect) {
   std::string filled;
   size_t position = 0;
   while (position < text.size()) {
@@ -16,7 +24,7 @@ std::string fillPlaceholders(const std::string &text, const Facts &facts) {
     filled += text.substr(position, open - position);
     auto fact = facts.find(text.substr(open + 1, close - open - 1));
     filled += fact == facts.end() ? text.substr(open, close - open + 1)
-                                  : fact->second;
+                                  : factText(fact->second, dialect);
     position = close + 1;
   }
   return filled + text.substr(position);
@@ -61,9 +69,9 @@ SwaError::SwaError(ErrorId id, Span span, Facts facts)
 
 Message SwaError::in(const std::string &dialect) const {
   const Message &message = messageFor(id, dialect);
-  return {fillPlaceholders(message.title, facts),
-          fillPlaceholders(message.label, facts),
-          fillPlaceholders(message.help, facts)};
+  return {fillPlaceholders(message.title, facts, dialect),
+          fillPlaceholders(message.label, facts, dialect),
+          fillPlaceholders(message.help, facts, dialect)};
 }
 
 void SwaError::emitDiagnostic(const SourceManager &sm) const {

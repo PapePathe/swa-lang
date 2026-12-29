@@ -1,8 +1,8 @@
 #pragma once
 
 #include <ast/node.h>
+#include <errors/error.h>
 #include <lexer/lexer.h>
-#include <parser/exception.h>
 
 #include <functional>
 #include <memory>
@@ -17,7 +17,7 @@ class Parser {
   Token previous();
   Token expect(TokenType type);
   Token expect(TokenType type,
-               std::function<ParserException(Span errorSpan)> errorHandler);
+               std::function<SwaError(Span errorSpan)> errorHandler);
   bool isAtEnd();
 
 public:

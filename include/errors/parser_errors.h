@@ -1,0 +1,107 @@
+#pragma once
+
+#include <errors/error.h>
+
+#include <string>
+
+class UnexpectedEndOfFile : public SwaError {
+public:
+  UnexpectedEndOfFile(Span span, TokenType expected)
+      : SwaError(ErrorId::UnexpectedEndOfFile, span, {{"expected", expected}}) {
+  }
+};
+
+class UnexpectedToken : public SwaError {
+public:
+  UnexpectedToken(Span span, const std::string &token)
+      : SwaError(ErrorId::UnexpectedToken, span, {{"token", token}}) {}
+};
+
+class UnexpectedType : public SwaError {
+public:
+  UnexpectedType(Span span, const std::string &token)
+      : SwaError(ErrorId::UnexpectedType, span, {{"token", token}}) {}
+};
+
+class ExpectedExpression : public SwaError {
+public:
+  ExpectedExpression(Span span, const std::string &token)
+      : SwaError(ErrorId::ExpectedExpression, span, {{"token", token}}) {}
+};
+
+class UnclosedCall : public SwaError {
+public:
+  explicit UnclosedCall(Span span) : SwaError(ErrorId::UnclosedCall, span) {}
+};
+
+class UnclosedIndex : public SwaError {
+public:
+  explicit UnclosedIndex(Span span) : SwaError(ErrorId::UnclosedIndex, span) {}
+};
+
+class UnclosedArrayType : public SwaError {
+public:
+  explicit UnclosedArrayType(Span span)
+      : SwaError(ErrorId::UnclosedArrayType, span) {}
+};
+
+class ArrayElementsNotSeparated : public SwaError {
+public:
+  explicit ArrayElementsNotSeparated(Span span)
+      : SwaError(ErrorId::ArrayElementsNotSeparated, span) {}
+};
+
+class JumpWithoutSemicolon : public SwaError {
+public:
+  JumpWithoutSemicolon(Span span, const std::string &keyword)
+      : SwaError(ErrorId::JumpWithoutSemicolon, span, {{"keyword", keyword}}) {}
+};
+
+class StatementWithoutSemicolon : public SwaError {
+public:
+  StatementWithoutSemicolon(Span span, const std::string &keyword)
+      : SwaError(ErrorId::StatementWithoutSemicolon, span,
+                 {{"keyword", keyword}}) {}
+};
+
+class FormattedPrintWithoutSemicolon : public SwaError {
+public:
+  FormattedPrintWithoutSemicolon(Span span, const std::string &keyword)
+      : SwaError(ErrorId::FormattedPrintWithoutSemicolon, span,
+                 {{"keyword", keyword}}) {}
+};
+
+class AssignmentWithoutSemicolon : public SwaError {
+public:
+  explicit AssignmentWithoutSemicolon(Span span)
+      : SwaError(ErrorId::AssignmentWithoutSemicolon, span) {}
+};
+
+class DeclarationWithoutSemicolon : public SwaError {
+public:
+  explicit DeclarationWithoutSemicolon(Span span)
+      : SwaError(ErrorId::DeclarationWithoutSemicolon, span) {}
+};
+
+class EmptyPrint : public SwaError {
+public:
+  explicit EmptyPrint(Span span) : SwaError(ErrorId::EmptyPrint, span) {}
+};
+
+class EmptyFormattedPrint : public SwaError {
+public:
+  explicit EmptyFormattedPrint(Span span)
+      : SwaError(ErrorId::EmptyFormattedPrint, span) {}
+};
+
+class PrintFormatNotAString : public SwaError {
+public:
+  explicit PrintFormatNotAString(Span span)
+      : SwaError(ErrorId::PrintFormatNotAString, span) {}
+};
+
+class SingleReturnType : public SwaError {
+public:
+  explicit SingleReturnType(Span span)
+      : SwaError(ErrorId::SingleReturnType, span) {}
+};
