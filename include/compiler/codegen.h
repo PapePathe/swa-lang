@@ -13,6 +13,7 @@
 #include <parser/exception.h>
 
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -69,6 +70,9 @@ private:
                                              llvm::ArrayType *type);
   void storeNonConstantElements(Array_Init_Expr *literal, llvm::Value *storage,
                                 llvm::ArrayType *type);
+  llvm::Value *evaluateOperand(Expr *expr);
+  void emitLoop(uint64_t end, uint64_t step,
+                const std::function<void(llvm::Value *)> &emitBody);
   llvm::Value *emitShortCircuit(Expr *left, Expr *right, bool isAnd);
   void emitAssertion(llvm::Value *passed, const std::string &failFormat,
                      std::vector<llvm::Value *> failArgs);
@@ -92,8 +96,10 @@ private:
                               llvm::CmpInst::Predicate floatPredicate);
   std::pair<llvm::Value *, llvm::Value *> evaluate_bin_expr(Expr *left,
                                                             Expr *right);
-  std::pair<std::string, std::vector<llvm::Value *>> buildFormatStringAndArgs(
-      const std::vector<std::unique_ptr<Expr>> &expressions);
+  void emitPrintf(const std::string &format, std::vector<llvm::Value *> args);
+  llvm::Function *printFloatFunction();
+  void emitPrintValue(llvm::Value *value, Type *type, bool insideArray);
+  void emitPrintArray(llvm::Value *address, TypeArray *type);
 
 public:
   explicit CodeGenVisitor(std::unique_ptr<SwaCompilerDriver> d)

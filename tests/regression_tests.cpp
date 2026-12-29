@@ -350,7 +350,7 @@ TEST_F(RegressionTest, PrintFloat) {
     }
   )";
 
-  expectOutput(program, "1.500000");
+  expectOutput(program, "1.5");
 }
 
 TEST_F(RegressionTest, FloatAddition) {
@@ -364,7 +364,7 @@ TEST_F(RegressionTest, FloatAddition) {
     }
   )";
 
-  expectOutput(program, "4.000000");
+  expectOutput(program, "4.0");
 }
 
 TEST_F(RegressionTest, UnaryNot) {
@@ -430,7 +430,7 @@ TEST_F(RegressionTest, UnaryMinusFloatVariable) {
     }
   )";
 
-  expectOutput(program, "-1.500000");
+  expectOutput(program, "-1.5");
 }
 
 TEST_F(RegressionTest, ReturnTypeMismatchIsReported) {
@@ -739,7 +739,7 @@ TEST_F(RegressionTest, FloatSubtraction) {
     }
   )";
 
-  expectOutput(program, "1.000000");
+  expectOutput(program, "1.0");
 }
 
 TEST_F(RegressionTest, FloatMultiplication) {
@@ -753,7 +753,7 @@ TEST_F(RegressionTest, FloatMultiplication) {
     }
   )";
 
-  expectOutput(program, "6.000000");
+  expectOutput(program, "6.0");
 }
 
 TEST_F(RegressionTest, FloatDivision) {
@@ -767,7 +767,7 @@ TEST_F(RegressionTest, FloatDivision) {
     }
   )";
 
-  expectOutput(program, "1.500000");
+  expectOutput(program, "1.5");
 }
 
 TEST_F(RegressionTest, LogicalAnd) {
