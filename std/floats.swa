@@ -1,0 +1,102 @@
+dialect:english;
+
+func sum(numbers []float) float {
+  let total float := 0.0;
+  let i int := 0;
+  while i < size(numbers) {
+    total := total + numbers[i];
+    i := i + 1;
+  }
+  if total - total != 0.0 {
+    io::die("floats::sum: the total is too big or not a number");
+  }
+  return total;
+}
+
+func check(numbers []float, message string) {
+  let strange int := 0;
+  let i int := 0;
+  while i < size(numbers) {
+    if numbers[i] != numbers[i] {
+      strange := strange + 1;
+    }
+    i := i + 1;
+  }
+  if strange > 0 {
+    io::die(message);
+  }
+}
+
+func smallest(numbers []float) float {
+  if size(numbers) = 0 {
+    io::die("floats::smallest: the list is empty");
+  }
+  check(numbers, "floats::smallest: the list contains something that is not a number");
+
+  let found float := numbers[0];
+  let i int := 1;
+  while i < size(numbers) {
+    if numbers[i] < found {
+      found := numbers[i];
+    }
+    i := i + 1;
+  }
+  return found;
+}
+
+func biggest(numbers []float) float {
+  if size(numbers) = 0 {
+    io::die("floats::biggest: the list is empty");
+  }
+  check(numbers, "floats::biggest: the list contains something that is not a number");
+
+  let found float := numbers[0];
+  let i int := 1;
+  while i < size(numbers) {
+    if numbers[i] > found {
+      found := numbers[i];
+    }
+    i := i + 1;
+  }
+  return found;
+}
+
+func limit(numbers []float, low float, high float) {
+  if low > high {
+    io::die("floats::limit: the low number must come first");
+  }
+  check(numbers, "floats::limit: the list contains something that is not a number");
+
+  let i int := 0;
+  while i < size(numbers) {
+    if numbers[i] < low {
+      numbers[i] := low;
+    }
+    if numbers[i] > high {
+      numbers[i] := high;
+    }
+    i := i + 1;
+  }
+}
+
+test "sum" {
+  let nothing [0]float;
+  assert_equal sum(nothing), 0.0;
+  assert_equal sum([1.5, 2.5, -1.0]), 3.0;
+}
+
+test "smallest and biggest" {
+  assert_equal smallest([4.5, -2.5, 9.0]), -2.5;
+  assert_equal biggest([4.5, -2.5, 9.0]), 9.0;
+  assert_equal smallest([7.5]), 7.5;
+  assert_equal biggest([-3.5, -8.0]), -3.5;
+}
+
+test "limit" {
+  let marks [4]float := [-1.5, 12.5, 20.0, 21.0];
+  limit(marks, 0.0, 20.0);
+  assert_equal marks[0], 0.0;
+  assert_equal marks[1], 12.5;
+  assert_equal marks[2], 20.0;
+  assert_equal marks[3], 20.0;
+}

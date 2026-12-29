@@ -4,6 +4,17 @@ dep "c" {
   func puts(s string) int;
   func putchar(c int) int;
   func getchar() int;
+  func fdopen(number int, mode string) *byte;
+  func fputs(text string, file *byte) int;
+  func fputc(c int, file *byte) int;
+  func exit(code int);
+}
+
+func die(message string) {
+  let errors *byte := fdopen(2, "w");
+  fputs(message, errors);
+  fputc(10, errors);
+  exit(1);
 }
 
 func print_line(s string) {
