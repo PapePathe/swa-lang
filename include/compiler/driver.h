@@ -30,6 +30,8 @@ public:
   std::map<std::string, std::string> DepFunctions;
   std::set<std::string> DepLibraries;
 
+  std::map<std::string, const StructDefExpr *> Structs;
+
   explicit SwaCompilerDriver(std::string moduleName)
       : Builder(Context),
         Module(std::make_unique<llvm::Module>(moduleName, Context)),

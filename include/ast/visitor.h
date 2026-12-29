@@ -15,6 +15,8 @@ class TupleExpr;
 class MultiDeclarationExpr;
 class MultiAssignExpr;
 class AddressOfExpr;
+class FieldAccessExpr;
+class StructLiteralExpr;
 class AssignExpr;
 class DepExpr;
 class DeclarationExpr;
@@ -101,6 +103,8 @@ public:
   virtual void Visit(MultiDeclarationExpr *expr) = 0;
   virtual void Visit(MultiAssignExpr *expr) = 0;
   virtual void Visit(AddressOfExpr *expr) = 0;
+  virtual void Visit(FieldAccessExpr *expr) = 0;
+  virtual void Visit(StructLiteralExpr *expr) = 0;
   virtual void Visit(AssignExpr *expr) = 0;
   virtual void Visit(MainExpr *expr) = 0;
   virtual void Visit(NumberExpr *expr) = 0;

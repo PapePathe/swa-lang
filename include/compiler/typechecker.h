@@ -41,6 +41,8 @@ private:
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
   bool checkAssignable(const Expr *target);
+  void declareStruct(StructDefExpr *definition);
+  const StructDefExpr *findStruct(const std::string &name, Span span);
   const TypeTuple *evaluateTuple(Expr *value, size_t count);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, TokenType assertName);
@@ -102,6 +104,8 @@ public:
   void Visit(MultiDeclarationExpr *expr);
   void Visit(MultiAssignExpr *expr);
   void Visit(AddressOfExpr *expr);
+  void Visit(FieldAccessExpr *expr);
+  void Visit(StructLiteralExpr *expr);
   void Visit(AssignExpr *expr);
   void Visit(GTExpr *expr);
   void Visit(GTEExpr *expr);

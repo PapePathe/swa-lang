@@ -138,6 +138,8 @@ std::unique_ptr<Expr> Parser::parseStatement() {
   return expr;
 }
 
+const int POSTFIX_PRECEDENCE = 40;
+
 int Parser::getPrecedence(TokenType type) {
   switch (type) {
   case TokenType::OR:
@@ -159,7 +161,8 @@ int Parser::getPrecedence(TokenType type) {
     return 30;
   case TokenType::OPEN_BRACKET:
   case TokenType::OPEN_PAREN:
-    return 40;
+  case TokenType::DOT:
+    return POSTFIX_PRECEDENCE;
   default:
     return -1;
   }
@@ -327,6 +330,8 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
       moduleReferences.emplace_back(tok.value, tok.span);
       expr = std::make_unique<IdExpr>(tok.value + "::" + member.value,
                                       Span::merge(tok.span, member.span));
+    } else if (startsStructLiteral()) {
+      expr = parseStructLiteral(tok);
     } else {
       expr = std::make_unique<IdExpr>(tok.value, tok.span);
     }
@@ -339,10 +344,12 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
 
   } else if (current().type == TokenType::AMPERSAND) {
     auto span = expect(TokenType::AMPERSAND).span;
-    auto name = expect(TokenType::IDENTIFIER);
-    span.end = name.span.end;
-    expr = std::make_unique<AddressOfExpr>(
-        std::make_unique<IdExpr>(name.value, name.span), span);
+    if (current().type != TokenType::IDENTIFIER) {
+      throw UnexpectedToken(current().span, current().value);
+    }
+    auto target = parseExpression(POSTFIX_PRECEDENCE);
+    span.end = target->span.end;
+    expr = std::make_unique<AddressOfExpr>(std::move(target), span);
 
   } else if (current().type == TokenType::ERROR) {
     expr = parseError();
@@ -369,6 +376,36 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
   }
 
   return expr;
+}
+
+bool Parser::startsStructLiteral() {
+  return pos + 2 < tokens.size() && tokens[pos].type == TokenType::OPEN_CURLY &&
+         tokens[pos + 1].type == TokenType::IDENTIFIER &&
+         tokens[pos + 2].type == TokenType::COLON;
+}
+
+std::unique_ptr<Expr> Parser::parseStructLiteral(const Token &name) {
+  expect(TokenType::OPEN_CURLY);
+  std::vector<FieldValue> fields;
+  while (current().type != TokenType::CLOSE_CURLY) {
+    auto field = expect(TokenType::IDENTIFIER);
+    expect(TokenType::COLON);
+    fields.push_back({field.value, field.span, parseExpression()});
+    if (current().type != TokenType::CLOSE_CURLY) {
+      expect(TokenType::COMMA);
+    }
+  }
+  auto lasttok = expect(TokenType::CLOSE_CURLY);
+  return std::make_unique<StructLiteralExpr>(
+      name.value, std::move(fields), Span::merge(name.span, lasttok.span));
+}
+
+std::unique_ptr<Expr> Parser::parseFieldAccess(std::unique_ptr<Expr> object) {
+  expect(TokenType::DOT);
+  auto field = expect(TokenType::IDENTIFIER);
+  auto span = Span::merge(object->span, field.span);
+  return std::make_unique<FieldAccessExpr>(std::move(object), field.value,
+                                           field.span, span);
 }
 
 std::unique_ptr<Expr> Parser::parseArrayAccess(std::unique_ptr<Expr> sequence) {
@@ -948,6 +985,11 @@ std::unique_ptr<Expr> Parser::parseExpression(int minPrecedence) {
 
     if (opType == TokenType::OPEN_PAREN) {
       left = parseFunctionCall(std::move(left));
+      continue;
+    }
+
+    if (opType == TokenType::DOT) {
+      left = parseFieldAccess(std::move(left));
       continue;
     }
 

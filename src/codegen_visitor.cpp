@@ -20,7 +20,9 @@
 #include <llvm/Support/Casting.h>
 #include <llvm/Support/raw_ostream.h>
 #include <memory>
+#include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -261,8 +263,7 @@ static std::optional<ArrayOperation> arrayOperation(Expr *expr) {
 
 llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
   auto *value = evaluate(expr);
-  return expr->datatype->GetKind() == TypeKind::Array ? value
-                                                      : loadIfAddress(value);
+  return passedByAddress(expr->datatype.get()) ? value : loadIfAddress(value);
 }
 
 llvm::Value *CodeGenVisitor::errorText(llvm::Value *error) {
@@ -460,6 +461,11 @@ std::vector<std::string> CodeGenVisitor::visitProgram(
   driver->currentSymbols = oldTable->CreateChild();
 
   for (auto &e : program->Exprs) {
+    if (dynamic_cast<StructDefExpr *>(e.get())) {
+      e->Accept(*this);
+    }
+  }
+  for (auto &e : program->Exprs) {
     if (dynamic_cast<DeclarationExpr *>(e.get())) {
       e->Accept(*this);
     }
@@ -639,6 +645,11 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
   if (auto *literal = dynamic_cast<Array_Init_Expr *>(value);
       literal && arrayType) {
     emitArrayLiteralInto(literal, storage, arrayType);
+    return;
+  }
+
+  if (auto *literal = dynamic_cast<StructLiteralExpr *>(value)) {
+    emitStructLiteralInto(literal, storage, type);
     return;
   }
 
@@ -916,10 +927,51 @@ void CodeGenVisitor::Visit(ZeroExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(AddressOfExpr *expr) {
-  auto *storage = driver->currentSymbols->lookup(expr->Target->Name);
+  auto *storage = evaluate(expr->Target.get());
   auto *address = createEntryAlloca(driver->Builder.getPtrTy(), "address");
   driver->Builder.CreateStore(storage, address);
   setLastValue(address);
+}
+
+void CodeGenVisitor::Visit(FieldAccessExpr *expr) {
+  auto &builder = driver->Builder;
+  const Type *objectType = expr->Object->datatype.get();
+  auto *object = evaluate(expr->Object.get());
+
+  if (objectType->GetKind() == TypeKind::Pointer) {
+    object = loadIfAddress(object);
+    objectType = static_cast<const TypePointer *>(objectType)->T.get();
+  }
+
+  const std::string &name = static_cast<const TypeStruct *>(objectType)->Name;
+  const auto field = driver->Structs.at(name)->FindField(expr->Field);
+  auto *type = llvm::StructType::getTypeByName(driver->Context, name);
+  setLastValue(builder.Insert(
+      llvm::GetElementPtrInst::Create(
+          type, object, {builder.getInt32(0), builder.getInt32(*field)}),
+      "field_ptr"));
+}
+
+void CodeGenVisitor::Visit(StructLiteralExpr *expr) {
+  auto *type = evaluate(expr->datatype.get());
+  auto *storage = createExpressionStorage(type, "struct_literal");
+  emitStructLiteralInto(expr, storage, type);
+  setLastValue(storage);
+}
+
+void CodeGenVisitor::emitStructLiteralInto(StructLiteralExpr *literal,
+                                           llvm::Value *storage,
+                                           llvm::Type *type) {
+  const StructDefExpr *definition = driver->Structs.at(literal->Name);
+  if (literal->Fields.size() < definition->FieldNames.size()) {
+    initializeStorage(storage, type, nullptr);
+  }
+
+  for (auto &value : literal->Fields) {
+    const unsigned field = *definition->FindField(value.Name);
+    initializeStorage(driver->Builder.CreateStructGEP(type, storage, field),
+                      type->getStructElementType(field), value.Value.get());
+  }
 }
 
 void CodeGenVisitor::Visit(WhileExpr *expr) {
@@ -974,7 +1026,8 @@ void CodeGenVisitor::Visit(AssignExpr *expr) {
     return;
   }
 
-  if (type->isArrayTy() && dynamic_cast<CallExpr *>(expr->Value.get())) {
+  if (passedByAddress(expr->Target->datatype.get()) &&
+      dynamic_cast<CallExpr *>(expr->Value.get())) {
     auto *result = createTemporary(type, "call_result");
     initializeStorage(result, type, expr->Value.get());
     copyInto(storage, result, type);
@@ -1291,6 +1344,33 @@ void CodeGenVisitor::Visit(StrExpr *expr) {
   }
   setLastValue(text);
 }
+
+static bool
+containsStruct(const Type *type, const std::string &name,
+               const std::map<std::string, const StructDefExpr *> &structs,
+               std::set<std::string> &visited) {
+  if (type->GetKind() == TypeKind::Array) {
+    return containsStruct(static_cast<const TypeArray *>(type)->T.get(), name,
+                          structs, visited);
+  }
+  if (type->GetKind() != TypeKind::Struct) {
+    return false;
+  }
+
+  const std::string &contained = static_cast<const TypeStruct *>(type)->Name;
+  if (contained == name) {
+    return true;
+  }
+  auto definition = structs.find(contained);
+  if (definition == structs.end() || !visited.insert(contained).second) {
+    return false;
+  }
+  const auto &fields = definition->second->FieldTypes;
+  return std::any_of(fields.begin(), fields.end(), [&](const auto &field) {
+    return containsStruct(field.get(), name, structs, visited);
+  });
+}
+
 void CodeGenVisitor::Visit(StructDefExpr *expr) {
   llvm::StructType *structDef =
       llvm::StructType::getTypeByName(driver->Context, expr->Name);
@@ -1306,17 +1386,13 @@ void CodeGenVisitor::Visit(StructDefExpr *expr) {
   }
 
   std::vector<llvm::Type *> types;
+  std::set<std::string> visited;
 
-  for (size_t i = 0; i < expr->FieldNames.size(); i++) {
-
-    auto type = evaluate(expr->FieldTypes.at(i).get());
-    if (type->isStructTy()) {
-      auto t = llvm::dyn_cast<llvm::StructType>(type);
-      if (t->getStructName() == expr->Name) {
-        throw RecursiveStruct(expr->span, expr->Name);
-      }
+  for (auto &fieldType : expr->FieldTypes) {
+    if (containsStruct(fieldType.get(), expr->Name, driver->Structs, visited)) {
+      throw RecursiveStruct(expr->span, expr->Name);
     }
-    types.push_back(type);
+    types.push_back(evaluate(fieldType.get()));
   }
 
   structDef->setBody(types);
@@ -1393,11 +1469,7 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
         continue;
       }
 
-      auto *value = evaluate(argument);
-      bool toPointer = position < ft->arg_size() &&
-                       ft->getArg(position)->getType()->isPointerTy() &&
-                       expr->Args[i]->datatype->GetKind() == TypeKind::Array;
-      args.push_back(toPointer ? value : loadIfAddress(value));
+      args.push_back(evaluateOperand(argument));
     }
 
     auto *call = driver->Builder.CreateCall(ft, args);

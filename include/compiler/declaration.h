@@ -53,6 +53,8 @@ public:
   void Visit(MultiDeclarationExpr *expr) {}
   void Visit(MultiAssignExpr *expr) {}
   void Visit(AddressOfExpr *expr) {}
+  void Visit(FieldAccessExpr *expr) {}
+  void Visit(StructLiteralExpr *expr) {}
   void Visit(AssignExpr *expr) {}
   void Visit(GTExpr *expr) {}
   void Visit(GTEExpr *expr) {}

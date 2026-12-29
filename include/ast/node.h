@@ -7,7 +7,9 @@
 #include <llvm/IR/Value.h>
 #include <llvm/Support/Casting.h>
 
+#include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,6 +35,14 @@ public:
                 std::vector<std::unique_ptr<Type>> ftypes, Span s)
       : Name(std::move(n)), FieldTypes(std::move(ftypes)),
         FieldNames(std::move(fnames)), Expr(s) {}
+
+  std::optional<size_t> FindField(const std::string &name) const {
+    auto found = std::find(FieldNames.begin(), FieldNames.end(), name);
+    if (found == FieldNames.end()) {
+      return std::nullopt;
+    }
+    return found - FieldNames.begin();
+  }
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
@@ -205,9 +215,36 @@ public:
 
 class AddressOfExpr : public Expr {
 public:
-  std::unique_ptr<IdExpr> Target;
-  AddressOfExpr(std::unique_ptr<IdExpr> target, Span s)
+  std::unique_ptr<Expr> Target;
+  AddressOfExpr(std::unique_ptr<Expr> target, Span s)
       : Target(std::move(target)), Expr(s) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class FieldAccessExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Object;
+  std::string Field;
+  Span FieldSpan;
+  FieldAccessExpr(std::unique_ptr<Expr> object, std::string field,
+                  Span fieldSpan, Span s)
+      : Expr(s), Object(std::move(object)), Field(std::move(field)),
+        FieldSpan(fieldSpan) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+struct FieldValue {
+  std::string Name;
+  Span NameSpan;
+  std::unique_ptr<Expr> Value;
+};
+
+class StructLiteralExpr : public Expr {
+public:
+  std::string Name;
+  std::vector<FieldValue> Fields;
+  StructLiteralExpr(std::string name, std::vector<FieldValue> fields, Span s)
+      : Expr(s), Name(std::move(name)), Fields(std::move(fields)) {}
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 

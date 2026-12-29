@@ -276,6 +276,11 @@ static const Messages ENGLISH = {
          {"Compile Error: Invalid recursive type. Struct '{name}' cannot "
           "directly contain itself without a pointer.",
           "", ""}},
+        {ErrorId::StructDefinedTwice, {"Struct defined twice", "there is already a struct named {name}", ""}},
+        {ErrorId::FieldDefinedTwice, {"Field defined twice", "there is already a field named {name}", ""}},
+        {ErrorId::UnknownField, {"Unknown field", "{name} does not have a field named {field}", ""}},
+        {ErrorId::FieldOfNonStruct, {"Cannot read a field of this value", "only a struct has fields but got {type}", ""}},
+        {ErrorId::NotAddressable, {"Cannot take the address of this expression", "only variables, their fields and their elements have an address", ""}},
     }};
 
 static const Messages FRENCH = {
@@ -558,6 +563,11 @@ static const Messages FRENCH = {
          {"la structure '{name}' ne peut pas se contenir elle-même sans "
           "pointeur",
           "", ""}},
+        {ErrorId::StructDefinedTwice, {"structure définie deux fois", "il y a déjà une structure nommée {name}", ""}},
+        {ErrorId::FieldDefinedTwice, {"champ défini deux fois", "il y a déjà un champ nommé {name}", ""}},
+        {ErrorId::UnknownField, {"champ inconnu", "{name} n'a pas de champ nommé {field}", ""}},
+        {ErrorId::FieldOfNonStruct, {"cette valeur n'a pas de champs", "seule une structure a des champs, mais on trouve {type}", ""}},
+        {ErrorId::NotAddressable, {"impossible de prendre l'adresse de cette expression", "seuls une variable, ses champs et ses éléments ont une adresse", ""}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {
