@@ -1,0 +1,96 @@
+dialect:english;
+
+struct Person {
+  name string,
+  age int,
+}
+
+struct PersonParts {
+  data *Person,
+  count int,
+}
+
+struct PersonBox {
+  all []Person,
+}
+
+dep "c" {
+  func memmove(people *[]Person, same *[]Person, bytes int) *PersonParts;
+  func memcpy(people *[]Person, same *[]Person, bytes int) *PersonBox;
+  func realloc(data *Person, bytes *Person) *Person;
+  func free(data *Person);
+}
+
+func add(people *[]Person, person Person) error {
+  let none []Person;
+  let parts *PersonParts := memmove(people, people, 0);
+  let data *Person := realloc(parts.data, &none[parts.count + 1]);
+  if data = zero {
+    return error("there is no memory left");
+  }
+  parts.data := data;
+  parts.count := parts.count + 1;
+
+  let box *PersonBox := memcpy(people, people, 0);
+  box.all[parts.count - 1] := person;
+  return zero;
+}
+
+func release(people *[]Person) {
+  let parts *PersonParts := memmove(people, people, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
+func oldest(people []Person) (Person, error) {
+  let best Person;
+  if size(people) = 0 {
+    return best, error("the list is empty");
+  }
+  best := people[0];
+  let i int := 1;
+  while i < size(people) {
+    if people[i].age > best.age {
+      best := people[i];
+    }
+    i := i + 1;
+  }
+  return best, zero;
+}
+
+start() int {
+  let names [3]string := ["Awa", "Moussa", "Fatou"];
+  let ages [3]int := [36, 52, 28];
+
+  let people []Person;
+  let i int := 0;
+  while i < size(names) {
+    let err error := add(&people, Person{name: names[i], age: ages[i]});
+    if err != zero {
+      print_f("cannot add %s: %s\n", names[i], string(err));
+      return 1;
+    }
+    i := i + 1;
+  }
+
+  people[2].age := 29;
+
+  i := 0;
+  while i < size(people) {
+    print_f("%s is %d\n", people[i].name, people[i].age);
+    i := i + 1;
+  }
+
+  let person Person, err error := oldest(people);
+  if err != zero {
+    print_f("cannot find the oldest: %s\n", string(err));
+    return 1;
+  }
+  print_f("%s is the oldest\n", person.name);
+
+  release(&people);
+  person, err := oldest(people);
+  print_f("after release: %s\n", string(err));
+  return 0;
+}

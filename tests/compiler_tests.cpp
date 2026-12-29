@@ -9123,6 +9123,20 @@ TEST_F(CliTest, Sqlite_Example) {
                  "friends in the table: 1\n");
 }
 
+TEST_F(CliTest, Slice_Of_Structs_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/structs/people.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "Awa is 36\n"
+                 "Moussa is 52\n"
+                 "Fatou is 29\n"
+                 "Moussa is the oldest\n"
+                 "after release: the list is empty\n");
+}
+
 TEST_F(CliTest, Postgres_Example_Tests) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
