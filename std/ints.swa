@@ -3,7 +3,7 @@ dialect:english;
 dep "c" {
   func memmove(numbers *[]int, same *[]int, bytes int) *IntParts;
   func memcpy(numbers *[]int, same *[]int, bytes int) *IntBox;
-  func realloc(data *int, bytes int) *int;
+  func realloc(data *int, bytes *int) *int;
   func free(data *int);
 }
 
@@ -107,24 +107,23 @@ func limit(numbers []int, low int, high int) {
   }
 }
 
-func resize(numbers *[]int, count int) {
+func resize(numbers *[]int, count int) error {
   if count < 0 {
-    io::die("ints::resize: the size cannot be negative");
+    return error("the size cannot be negative");
   }
   if count = 0 {
     release(numbers);
-    return;
-  }
-  if count > 536870911 {
-    io::die("ints::resize: the size is too big");
+    return zero;
   }
 
+  let none []int;
   let parts *IntParts := memmove(numbers, numbers, 0);
-  let i int := parts.count;
-  parts.data := realloc(parts.data, count * 4);
-  if parts.data = zero {
-    io::die("ints::resize: there is no memory left");
+  let data *int := realloc(parts.data, &none[count]);
+  if data = zero {
+    return error("there is no memory left");
   }
+  let i int := parts.count;
+  parts.data := data;
   parts.count := count;
 
   let box *IntBox := memcpy(numbers, numbers, 0);
@@ -132,35 +131,43 @@ func resize(numbers *[]int, count int) {
     box.all[i] := 0;
     i := i + 1;
   }
+  return zero;
 }
 
-func add(numbers *[]int, number int) {
+func add(numbers *[]int, number int) error {
   let box *IntBox := memcpy(numbers, numbers, 0);
   let count int := size(box.all);
-  resize(numbers, count + 1);
+  let err error := resize(numbers, count + 1);
+  if err != zero {
+    return err;
+  }
   box.all[count] := number;
+  return zero;
 }
 
-func remove_last(numbers *[]int) int {
+func remove_last(numbers *[]int) (int, error) {
   let parts *IntParts := memmove(numbers, numbers, 0);
   if parts.count = 0 {
-    io::die("ints::remove_last: the list is empty");
+    return 0, error("the list is empty");
   }
   let box *IntBox := memcpy(numbers, numbers, 0);
   let last int := box.all[parts.count - 1];
   parts.count := parts.count - 1;
-  return last;
+  return last, zero;
 }
 
-func copy(numbers []int) []int {
+func copy(numbers []int) ([]int, error) {
   let result []int;
-  resize(&result, size(numbers));
+  let err error := resize(&result, size(numbers));
+  if err != zero {
+    return result, err;
+  }
   let i int := 0;
   while i < size(numbers) {
     result[i] := numbers[i];
     i := i + 1;
   }
-  return result;
+  return result, zero;
 }
 
 func release(numbers *[]int) {
@@ -205,11 +212,14 @@ test "limit" {
 
 test "add and remove_last" {
   let numbers []int;
-  add(&numbers, 10);
-  add(&numbers, 20);
+  assert_equal add(&numbers, 10), zero;
+  assert_equal add(&numbers, 20), zero;
   assert_equal size(numbers), 2;
-  assert_equal remove_last(&numbers), 20;
-  assert_equal remove_last(&numbers), 10;
+  let last int, err error := remove_last(&numbers);
+  assert_equal last, 20;
+  assert_equal err, zero;
+  last, err := remove_last(&numbers);
+  assert_equal last, 10;
   assert_equal size(numbers), 0;
   add(&numbers, 30);
   assert_equal numbers[0], 30;
@@ -217,10 +227,17 @@ test "add and remove_last" {
   assert_equal size(numbers), 0;
 }
 
+test "remove_last from an empty list" {
+  let numbers []int;
+  let last int, err error := remove_last(&numbers);
+  assert_equal string(err), "the list is empty";
+  assert_equal size(numbers), 0;
+}
+
 test "resize" {
   let numbers []int;
   add(&numbers, 10);
-  resize(&numbers, 3);
+  assert_equal resize(&numbers, 3), zero;
   assert_equal numbers[0], 10;
   assert_equal numbers[1], 0;
   assert_equal numbers[2], 0;
@@ -230,9 +247,20 @@ test "resize" {
   assert_equal size(numbers), 0;
 }
 
+test "resize to a negative size" {
+  let numbers []int;
+  add(&numbers, 10);
+  let err error := resize(&numbers, -1);
+  assert_equal string(err), "the size cannot be negative";
+  assert_equal size(numbers), 1;
+  assert_equal numbers[0], 10;
+  release(&numbers);
+}
+
 test "copy" {
   let fixed [2]int := [10, 20];
-  let numbers []int := copy(fixed);
+  let numbers []int, err error := copy(fixed);
+  assert_equal err, zero;
   numbers[0] := 30;
   add(&numbers, 30);
   assert_equal size(numbers), 3;
