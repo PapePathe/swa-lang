@@ -77,6 +77,21 @@ TEST_F(LexerTest, KeywordsVsIdentifiers) {
   AssertTokenSpan(tokens[5], TokenType::END_OF_FILE, "", 34, 34);
 }
 
+TEST_F(LexerTest, LoopJumpKeywords) {
+  auto english = getTokens("break continue breaker", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(english.size(), 4);
+  AssertTokenSpan(english[0], TokenType::BREAK, "break", 0, 5);
+  AssertTokenSpan(english[1], TokenType::CONTINUE, "continue", 6, 14);
+  AssertTokenSpan(english[2], TokenType::IDENTIFIER, "breaker", 15, 22);
+
+  auto french = getTokens("arreter continuer", KEYWORDS_FRENCH);
+
+  ASSERT_EQ(french.size(), 3);
+  AssertTokenSpan(french[0], TokenType::BREAK, "arreter", 0, 7);
+  AssertTokenSpan(french[1], TokenType::CONTINUE, "continuer", 8, 17);
+}
+
 TEST_F(LexerTest, NumberLiterals) {
   auto tokens = getTokens("123 45.67 0.001", KEYWORDS_ENGLISH);
 
@@ -264,8 +279,8 @@ TEST_F(LexerTest, Module_Path) {
 }
 
 TEST_F(LexerTest, AllDialectKeywordsAreEqual) {
-  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 36);
-  ASSERT_EQ(KEYWORDS_FRENCH.size(), 35);
+  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 38);
+  ASSERT_EQ(KEYWORDS_FRENCH.size(), 37);
   ASSERT_EQ(KEYWORDS_MALINKE.size(), 35);
   ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 35);
   ASSERT_EQ(KEYWORDS_WOLOF.size(), 35);

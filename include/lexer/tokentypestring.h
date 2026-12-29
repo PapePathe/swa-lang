@@ -20,6 +20,10 @@ inline std::string tokenTypeToString(TokenType type) {
     return "ELSE";
   case TokenType::WHILE:
     return "WHILE";
+  case TokenType::BREAK:
+    return "BREAK";
+  case TokenType::CONTINUE:
+    return "CONTINUE";
   case TokenType::INT:
     return "INT";
   case TokenType::INT64:

@@ -5,6 +5,8 @@
 class NumberExpr;
 class AddExpr;
 class WhileExpr;
+class BreakExpr;
+class ContinueExpr;
 class ZeroExpr;
 class AddressOfExpr;
 class AssignExpr;
@@ -81,6 +83,8 @@ public:
   virtual void Visit(FuncExpr *expr) = 0;
   virtual void Visit(DepExpr *expr) = 0;
   virtual void Visit(WhileExpr *expr) = 0;
+  virtual void Visit(BreakExpr *expr) = 0;
+  virtual void Visit(ContinueExpr *expr) = 0;
   virtual void Visit(ZeroExpr *expr) = 0;
   virtual void Visit(AddressOfExpr *expr) = 0;
   virtual void Visit(AssignExpr *expr) = 0;

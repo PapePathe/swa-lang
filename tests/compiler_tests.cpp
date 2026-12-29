@@ -2942,6 +2942,120 @@ TEST_F(JITOutputTest, Return_From_While_Loop) {
   assertSwaOutput(program, "8");
 }
 
+TEST_F(JITOutputTest, While_Break_And_Continue) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let i int := 0;
+      let sum int := 0;
+      while i < 10 {
+        i := i + 1;
+        if i = 3 {
+          continue;
+        }
+        if i = 7 {
+          break;
+        }
+        sum := sum + i;
+      }
+      print(i, sum);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 18");
+}
+
+TEST_F(JITOutputTest, Break_Leaves_Only_The_Inner_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let j int := 0;
+      while true {
+        let k int := 0;
+        while true {
+          k := k + 1;
+          if k = 2 {
+            break;
+          }
+        }
+        j := j + k;
+        if j > 5 {
+          break;
+        }
+      }
+      print(j);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6");
+}
+
+TEST_F(JITOutputTest, Break_And_Continue_Free_Heap_Variables) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let i int := 0;
+      while i < 100 {
+        let big [100000]int;
+        i := i + 1;
+        if i < 50 {
+          let inner [100000]int;
+          continue;
+        }
+        break;
+      }
+      print(i);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "50");
+}
+
+TEST_F(JITOutputTest, Break_Outside_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      break;
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(
+      program,
+      "\x1B[1;31mtype check error\x1B[0m: Invalid break\n  --> swa_source:4:7\n"
+      "   |\n 4 |       break;\n   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m 'break' can only be used "
+      "inside a 'while' loop\n\n");
+}
+
+TEST_F(JITOutputTest, Continue_Outside_Loop) {
+  std::string program = R"(
+    dialect:english;
+    func f() {
+      if true {
+        continue;
+      }
+    }
+    start() int {
+      f();
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(
+      program,
+      "\x1B[1;31mtype check error\x1B[0m: Invalid continue\n  --> "
+      "swa_source:5:9\n   |\n 5 |         continue;\n   |         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m 'continue' can only be used "
+      "inside a 'while' loop\n\n");
+}
+
 TEST_F(JITOutputTest, While_Loop_Declarations_Reuse_Stack) {
   std::string program = R"(
     dialect:english;

@@ -35,6 +35,13 @@ private:
   llvm::AllocaInst *currentReturnStorage = nullptr;
   llvm::Type *currentReturnType = nullptr;
   SymbolTable *currentFunctionSymbols = nullptr;
+  struct LoopTargets {
+    llvm::BasicBlock *continueBlock;
+    llvm::BasicBlock *breakBlock;
+    SymbolTable *outerScope;
+  };
+  std::vector<LoopTargets> loops;
+  void jumpOutOfLoopBody(llvm::BasicBlock *target);
 
   void emitScopeCleanup(SymbolTable *scope);
   void emitCleanupUpTo(SymbolTable *outermostScope);
@@ -124,6 +131,8 @@ public:
   void Visit(IdExpr *expr);
   void Visit(IfExpr *expr);
   void Visit(WhileExpr *expr);
+  void Visit(BreakExpr *expr);
+  void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(AddressOfExpr *expr);
   void Visit(AssignExpr *expr);

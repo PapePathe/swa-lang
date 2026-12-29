@@ -237,6 +237,22 @@ TEST_F(ParserTests, While_Loop) {
   ASSERT_EQ(loop->span.end.offset, 27);
 }
 
+TEST_F(ParserTests, Break_And_Continue) {
+  auto stmts = PARSE_PROGRAM("while true { continue; break; }", 1);
+
+  auto loop = dynamic_cast<WhileExpr *>(stmts[0].get());
+  ASSERT_NE(loop, nullptr);
+  ASSERT_EQ(loop->Body->Exprs.size(), 2);
+  auto next = dynamic_cast<ContinueExpr *>(loop->Body->Exprs[0].get());
+  ASSERT_NE(next, nullptr);
+  ASSERT_EQ(next->span.start.offset, 13);
+  ASSERT_EQ(next->span.end.offset, 22);
+  auto stop = dynamic_cast<BreakExpr *>(loop->Body->Exprs[1].get());
+  ASSERT_NE(stop, nullptr);
+  ASSERT_EQ(stop->span.start.offset, 23);
+  ASSERT_EQ(stop->span.end.offset, 29);
+}
+
 TEST_F(ParserTests, Assignment) {
   auto stmts = PARSE_PROGRAM("x := 1 + 2;", 1);
 
