@@ -91,45 +91,252 @@ TEST_F(JITOutputTest, ParseMinimalProgram) {
   ASSERT_EQ(output, "Salam");
 }
 
-TEST_F(JITOutputTest, Program_In_Every_Dialect) {
-  struct Words {
-    std::string header, function, integer, let, loop, giveBack, start, when,
-        print, otherwise, stop, next;
-  };
-  const std::vector<Words> dialects = {
-      {"dialect:english", "func", "int", "let", "while", "return", "start",
-       "if", "print", "else", "break", "continue"},
-      {"dialecte:french", "fonction", "entier", "variable", "tantque",
-       "retourner", "demarrer", "si", "afficher", "sinon", "arreter",
-       "continuer"},
-      {"kan:malinke", "baara", "jate", "atö", "tuma", "segin", "daminen", "ni",
-       "yira", "wala", "lo", "taanye"},
-      {"khuien:soussou", "wali", "konti", "kouicé", "be", "gbilen", "sodé",
-       "xa", "masen", "xamuara", "ti", "siga"},
-      {"làkk:wolof", "doxalin", "lëmm", "dencukaay", "feek", "delloo",
-       "tàmbali", "sudee", "wone", "sudul", "taxaw", "wéy"},
-      {"oluasusu:igbo", "oru", "onuogugu", "ka", "dika", "weghachi", "mbido",
-       "oburu", "deputa", "maobu", "kwụsị", "gaba"},
-      {"lahaja:swahili", "kazi", "namba", "acha", "wakati", "rudisha", "anza",
-       "kama", "chapisha", "sivyo", "sitisha", "endelea"},
-      {"èdè:yoruba", "iṣẹ́", "nọ́mbà", "jẹ́", "nígbàtí", "padà", "bẹ̀rẹ̀", "bí",
-       "tẹ̀jáde", "míràn", "dúró", "tẹ̀síwájú"}};
-  ASSERT_EQ(dialects.size(), DIALECTS.size());
+TEST_F(JITOutputTest, English_Program) {
+  std::string program = R"(
+    dialect:english;
+    func sum(n int) int {
+      let total int := 0;
+      let i int := 0;
+      while i < n {
+        i := i + 1;
+        if i = 2 {
+          continue;
+        }
+        if i > 4 {
+          break;
+        }
+        total := total + i;
+      }
+      return total;
+    }
+    start() int {
+      if sum(9) > 100 {
+        print("big");
+      } else {
+        print(sum(9));
+      }
+      return 0;
+    }
+  )";
 
-  for (const auto &w : dialects) {
-    SCOPED_TRACE(w.header);
-    std::string program =
-        w.header + ";\n" + w.function + " sum(n " + w.integer + ") " +
-        w.integer + " {\n" + w.let + " total " + w.integer + " := 0;\n" +
-        w.let + " i " + w.integer + " := 0;\n" + w.loop +
-        " i < n {\ni := i + 1;\n" + w.when + " i = 2 {\n" + w.next + ";\n}\n" +
-        w.when + " i > 4 {\n" + w.stop + ";\n}\ntotal := total + i;\n}\n" +
-        w.giveBack + " total;\n}\n" + w.start + "() " + w.integer + " {\n" +
-        w.when + " sum(9) > 100 {\n" + w.print + "(\"big\");\n} " +
-        w.otherwise + " {\n" + w.print + "(sum(9));\n}\n" + w.giveBack +
-        " 0;\n}\n";
-    assertSwaOutput(program, "8");
-  }
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, French_Program) {
+  std::string program = R"(
+    dialecte:french;
+    fonction sum(n entier) entier {
+      variable total entier := 0;
+      variable i entier := 0;
+      tantque i < n {
+        i := i + 1;
+        si i = 2 {
+          continuer;
+        }
+        si i > 4 {
+          arreter;
+        }
+        total := total + i;
+      }
+      retourner total;
+    }
+    demarrer() entier {
+      si sum(9) > 100 {
+        afficher("big");
+      } sinon {
+        afficher(sum(9));
+      }
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Malinke_Program) {
+  std::string program = R"(
+    kan:malinke;
+    baara sum(n jate) jate {
+      atö total jate := 0;
+      atö i jate := 0;
+      tuma i < n {
+        i := i + 1;
+        ni i = 2 {
+          taanye;
+        }
+        ni i > 4 {
+          lo;
+        }
+        total := total + i;
+      }
+      segin total;
+    }
+    daminen() jate {
+      ni sum(9) > 100 {
+        yira("big");
+      } wala {
+        yira(sum(9));
+      }
+      segin 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Soussou_Program) {
+  std::string program = R"(
+    khuien:soussou;
+    wali sum(n konti) konti {
+      kouicé total konti := 0;
+      kouicé i konti := 0;
+      be i < n {
+        i := i + 1;
+        xa i = 2 {
+          siga;
+        }
+        xa i > 4 {
+          ti;
+        }
+        total := total + i;
+      }
+      gbilen total;
+    }
+    sodé() konti {
+      xa sum(9) > 100 {
+        masen("big");
+      } xamuara {
+        masen(sum(9));
+      }
+      gbilen 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Wolof_Program) {
+  std::string program = R"(
+    làkk:wolof;
+    doxalin sum(n lëmm) lëmm {
+      dencukaay total lëmm := 0;
+      dencukaay i lëmm := 0;
+      feek i < n {
+        i := i + 1;
+        sudee i = 2 {
+          wéy;
+        }
+        sudee i > 4 {
+          taxaw;
+        }
+        total := total + i;
+      }
+      delloo total;
+    }
+    tàmbali() lëmm {
+      sudee sum(9) > 100 {
+        wone("big");
+      } sudul {
+        wone(sum(9));
+      }
+      delloo 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Igbo_Program) {
+  std::string program = R"(
+    oluasusu:igbo;
+    oru sum(n onuogugu) onuogugu {
+      ka total onuogugu := 0;
+      ka i onuogugu := 0;
+      dika i < n {
+        i := i + 1;
+        oburu i = 2 {
+          gaba;
+        }
+        oburu i > 4 {
+          kwụsị;
+        }
+        total := total + i;
+      }
+      weghachi total;
+    }
+    mbido() onuogugu {
+      oburu sum(9) > 100 {
+        deputa("big");
+      } maobu {
+        deputa(sum(9));
+      }
+      weghachi 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Swahili_Program) {
+  std::string program = R"(
+    lahaja:swahili;
+    kazi sum(n namba) namba {
+      acha total namba := 0;
+      acha i namba := 0;
+      wakati i < n {
+        i := i + 1;
+        kama i = 2 {
+          endelea;
+        }
+        kama i > 4 {
+          sitisha;
+        }
+        total := total + i;
+      }
+      rudisha total;
+    }
+    anza() namba {
+      kama sum(9) > 100 {
+        chapisha("big");
+      } sivyo {
+        chapisha(sum(9));
+      }
+      rudisha 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
+}
+
+TEST_F(JITOutputTest, Yoruba_Program) {
+  std::string program = R"(
+    èdè:yoruba;
+    iṣẹ́ sum(n nọ́mbà) nọ́mbà {
+      jẹ́ total nọ́mbà := 0;
+      jẹ́ i nọ́mbà := 0;
+      nígbàtí i < n {
+        i := i + 1;
+        bí i = 2 {
+          tẹ̀síwájú;
+        }
+        bí i > 4 {
+          dúró;
+        }
+        total := total + i;
+      }
+      padà total;
+    }
+    bẹ̀rẹ̀() nọ́mbà {
+      bí sum(9) > 100 {
+        tẹ̀jáde("big");
+      } míràn {
+        tẹ̀jáde(sum(9));
+      }
+      padà 0;
+    }
+  )";
+
+  assertSwaOutput(program, "8");
 }
 
 TEST_F(JITOutputTest, Error_Missing_Dialect_Line) {
