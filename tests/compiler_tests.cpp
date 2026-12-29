@@ -7252,6 +7252,79 @@ TEST_F(JITOutputTest, Huge_Array_Result_First_In_A_Function) {
   assertSwaOutput(program, "done");
 }
 
+TEST_F(JITOutputTest, Bytes_Are_Never_Negative) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func memcpy(to *byte, from *int, bytes int) *byte; }
+    start() int {
+      let big byte;
+      let small byte;
+      let number int := 200;
+      memcpy(&big, &number, 1);
+      number := 100;
+      memcpy(&small, &number, 1);
+      print(big < small, big <= small, big > small, big >= small);
+      print_f(" %d %d", big, big / small);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "false false true true 200 2");
+}
+
+TEST_F(JITOutputTest, Bytes_In_Arrays_Are_Never_Negative) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func memcpy(to *byte, from *int, bytes int) *byte; }
+    start() int {
+      let big byte;
+      let small byte;
+      let number int := 200;
+      memcpy(&big, &number, 1);
+      number := 100;
+      memcpy(&small, &number, 1);
+      let half [2]byte := [big, small] / small;
+      print_f("%d %d", half[0], half[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 1");
+}
+
+TEST_F(JITOutputTest, Bytes_In_Assertions_Are_Never_Negative) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func memcpy(to *byte, from *int, bytes int) *byte; }
+    test "bytes" {
+      let big byte;
+      let small byte;
+      let number int := 200;
+      memcpy(&big, &number, 1);
+      number := 100;
+      memcpy(&small, &number, 1);
+      assert_greater_than big, small;
+      assert_less_than big, small;
+    }
+  )";
+
+  assertSwaTestOutput(program,
+                      "[RUN] swa_test_bytes\n  -> \x1B[31m[FAIL]\x1B[0m "
+                      "Expected 200 < 100\n");
+}
+
+TEST_F(JITOutputTest, String_Carriage_Return) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("a\rb");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "a\rb");
+}
+
 TEST_F(JITOutputTest, Ints_Sum) {
   std::string program = R"(
     dialect:english;

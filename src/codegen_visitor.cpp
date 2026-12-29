@@ -273,6 +273,23 @@ llvm::Value *CodeGenVisitor::errorText(llvm::Value *error) {
       builder.CreateGlobalString("no error", "no_error"), error);
 }
 
+static bool isByte(llvm::Value *value) {
+  return value->getType()->getScalarType()->isIntegerTy(8);
+}
+
+static llvm::Instruction::BinaryOps
+divisionFor(llvm::Value *operand, llvm::Instruction::BinaryOps division) {
+  return isByte(operand) && division == llvm::Instruction::SDiv
+             ? llvm::Instruction::UDiv
+             : division;
+}
+
+static llvm::CmpInst::Predicate
+integerPredicate(llvm::CmpInst::Predicate predicate, llvm::Value *operand) {
+  return isByte(operand) ? llvm::ICmpInst::getUnsignedPredicate(predicate)
+                         : predicate;
+}
+
 llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
   auto &builder = driver->Builder;
   auto *type = llvm::StructType::get(data->getType(), size->getType());
@@ -333,8 +350,9 @@ llvm::Value *CodeGenVisitor::emitArrayGroup(Expr *expr,
       return isFloat ? builder.CreateFNeg(right) : builder.CreateNeg(right);
     }
     auto *left = emitArrayGroup(operation->left, operands, index, lanes);
-    return builder.CreateBinOp(isFloat ? operation->floatOp : operation->intOp,
-                               left, right);
+    return builder.CreateBinOp(
+        divisionFor(left, isFloat ? operation->floatOp : operation->intOp),
+        left, right);
   }
 
   auto *value = operands.at(expr);
@@ -859,9 +877,11 @@ void CodeGenVisitor::Visit(DivExpr *expr) {
   }
 
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
-  auto res = l->getType()->isFloatingPointTy()
-                 ? driver->Builder.CreateFDiv(l, r)
-                 : driver->Builder.CreateSDiv(l, r);
+  auto *res = driver->Builder.CreateBinOp(
+      divisionFor(l, l->getType()->isFloatingPointTy()
+                         ? llvm::Instruction::FDiv
+                         : llvm::Instruction::SDiv),
+      l, r);
 
   setLastValue(res);
 }
@@ -1083,8 +1103,9 @@ CodeGenVisitor::emitComparison(Expr *left, Expr *right,
                                llvm::CmpInst::Predicate intPredicate,
                                llvm::CmpInst::Predicate floatPredicate) {
   auto [l, r] = evaluate_bin_expr(left, right);
-  auto predicate =
-      l->getType()->isFloatingPointTy() ? floatPredicate : intPredicate;
+  auto predicate = l->getType()->isFloatingPointTy()
+                       ? floatPredicate
+                       : integerPredicate(intPredicate, l);
   return driver->Builder.CreateCmp(predicate, l, r);
 }
 
@@ -1304,6 +1325,8 @@ void CodeGenVisitor::Visit(Formatted_Print_Expr *expr) {
 
     if (value->getType()->isFloatTy()) {
       value = driver->Builder.CreateFPExt(value, driver->Builder.getDoubleTy());
+    } else if (isByte(value)) {
+      value = driver->Builder.CreateZExt(value, driver->Builder.getInt32Ty());
     }
     vals.push_back(value);
   }
@@ -1587,7 +1610,7 @@ CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
   if (l->getType()->isPointerTy()) {
     return {b.CreateICmp(intPredicate, l, r), l, r, "%p"};
   }
-  auto passed = b.CreateICmp(intPredicate, l, r);
+  auto passed = b.CreateICmp(integerPredicate(intPredicate, l), l, r);
   if (l->getType()->isIntegerTy(1)) {
     auto name = [&](llvm::Value *value) {
       return b.CreateSelect(value, b.CreateGlobalString("true"),
@@ -1595,8 +1618,8 @@ CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
     };
     return {passed, name(l), name(r), "%s"};
   }
-  return {passed, b.CreateIntCast(l, b.getInt32Ty(), true),
-          b.CreateIntCast(r, b.getInt32Ty(), true), "%d"};
+  return {passed, b.CreateIntCast(l, b.getInt32Ty(), !isByte(l)),
+          b.CreateIntCast(r, b.getInt32Ty(), !isByte(r)), "%d"};
 }
 
 void CodeGenVisitor::emitComparisonAssertion(

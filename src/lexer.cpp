@@ -53,6 +53,9 @@ std::vector<Token> Lexer::tokenize() {
           case 't':
             literal += '\t';
             break;
+          case 'r':
+            literal += '\r';
+            break;
           case '\"':
             literal += '\"';
             break;
