@@ -2,7 +2,7 @@
 #include <compiler/declaration.h>
 #include <compiler/modules.h>
 #include <compiler/typechecker.h>
-#include <errors/error.h>
+#include <errors/codegen_errors.h>
 #include <lexer/lexer.h>
 
 #include <llvm/Bitcode/BitcodeWriter.h>
@@ -103,12 +103,10 @@ int SwaCompiler::Run(const std::string &_source,
       throw std::runtime_error("Function main not defined");
     }
     return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
-  } catch (const CodeGenException &err) {
-    err.emitDiagnostic(sm, "code generation error");
+  } catch (const CodegenError &err) {
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
   } catch (const SwaError &err) {
     err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
-  } catch (const ParserException &err) {
-    err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm);
   }
@@ -167,12 +165,10 @@ int SwaCompiler::Build(const std::string &_source,
     }
     llvm::sys::fs::remove(objectFile);
     return 0;
-  } catch (const CodeGenException &err) {
-    err.emitDiagnostic(sm, "code generation error");
+  } catch (const CodegenError &err) {
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
   } catch (const SwaError &err) {
     err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
-  } catch (const ParserException &err) {
-    err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm);
   }
@@ -208,12 +204,10 @@ int SwaCompiler::Test(const std::string &_source,
         llvm::EngineBuilder(std::move(driver->Module)).create();
     auto Fn = engine->FindFunctionNamed("main");
     return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
-  } catch (const CodeGenException &err) {
-    err.emitDiagnostic(sm, "code generation error");
+  } catch (const CodegenError &err) {
+    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
   } catch (const SwaError &err) {
     err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
-  } catch (const ParserException &err) {
-    err.emitDiagnostic(sm, "error");
   } catch (const TypeCheckVisitorException &err) {
     err.emitDiagnostic(sm);
   }

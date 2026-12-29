@@ -84,6 +84,11 @@ enum class ErrorId {
   IndexInEmptyArray,
   EmptyArrayLiteral,
   MixedArrayLiteral,
+  CallOfNonFunction,
+  NotCallable,
+  UndefinedStruct,
+  RecursiveStruct,
+  GlobalArrayNotConstant,
 };
 
 struct Message {
@@ -95,6 +100,7 @@ struct Message {
 struct Messages {
   std::string errorWord;
   std::string typeErrorWord;
+  std::string codegenErrorWord;
   std::string helpWord;
   std::unordered_map<TokenType, std::string> tokens;
   std::unordered_map<TypeKind, std::string> types;

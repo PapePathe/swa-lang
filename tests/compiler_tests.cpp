@@ -995,7 +995,120 @@ TEST_F(JITOutputTest, French_Error_Strings_In_Array_Maths) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+TEST_F(JITOutputTest, Error_Call_Of_A_Variable) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let age int := 7; age();
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot call age\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       let age int := 7; age();\n"
+      "   |                         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m only functions "
+      "can be called\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Call_Of_A_Variable_That_Hides_A_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func abs(x int) int; }
+    start() int {
+      let abs int := 1; print(abs(2));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot call abs\n"
+      "  --> swa_source:5:31\n"
+      "   |\n"
+      " 5 |       let abs int := 1; print(abs(2));\n"
+      "   |                               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m only functions "
+      "can be called\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Call_Of_An_Array_Element) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let marks [2]int; marks[0](1);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot call this expression\n"
+      "  --> swa_source:4:30\n"
+      "   |\n"
+      " 4 |       let marks [2]int; marks[0](1);\n"
+      "   |                              "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m only functions "
+      "can be called\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Call_Of_A_Variable) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable age entier := 7; age();
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: impossible d'appeler age\n"
+      "  --> swa_source:4:33\n"
+      "   |\n"
+      " 4 |       variable age entier := 7; age();\n"
+      "   |                                 "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m seule une "
+      "fonction peut être appelée\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Undefined_Struct) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable p Personne;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de génération de code\x1B[0m: la structure Personne "
+      "n'existe pas\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |       variable p Personne;\n"
+      "   |                  "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Recursive_Struct) {
   std::string program = R"(
     dialecte:french;
     structure Noeud { suivant Noeud }
@@ -1003,9 +1116,8 @@ TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31mcode generation error\x1B[0m: Compile Error: Invalid "
-      "recursive type. Struct 'Noeud' cannot directly contain itself without a "
-      "pointer.\n"
+      "\x1B[1;31merreur de génération de code\x1B[0m: la structure 'Noeud' ne "
+      "peut pas se contenir elle-même sans pointeur\n"
       "  --> swa_source:3:5\n"
       "   |\n"
       " 3 |     structure Noeud { suivant Noeud }\n"
@@ -1021,6 +1133,31 @@ TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Global_Array_Not_Constant) {
+  std::string program = R"(
+    dialecte:french;
+    variable noms [2]chaine := ["Awa", "Moussa"];
+    demarrer() entier { retourner 0; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de génération de code\x1B[0m: les valeurs d'un tableau "
+      "global doivent être constantes\n"
+      "  --> swa_source:3:32\n"
+      "   |\n"
+      " 3 |     variable noms [2]chaine := [\"Awa\", \"Moussa\"];\n"
+      "   |                                "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
