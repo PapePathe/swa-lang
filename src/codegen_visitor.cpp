@@ -18,6 +18,7 @@
 #include <llvm/Support/Casting.h>
 #include <llvm/Support/raw_ostream.h>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -214,6 +215,43 @@ CodeGenVisitor::evaluate_bin_expr(Expr *left, Expr *right) {
   return {l, r};
 }
 
+struct ArrayOperation {
+  Expr *left;
+  Expr *right;
+  llvm::Instruction::BinaryOps intOp;
+  llvm::Instruction::BinaryOps floatOp;
+};
+
+static std::optional<ArrayOperation> arrayOperation(Expr *expr) {
+  if (!expr || !expr->datatype ||
+      expr->datatype->GetKind() != TypeKind::Array) {
+    return std::nullopt;
+  }
+
+  using llvm::Instruction;
+  if (auto *add = dynamic_cast<AddExpr *>(expr)) {
+    return ArrayOperation{add->Left.get(), add->Right.get(), Instruction::Add,
+                          Instruction::FAdd};
+  }
+  if (auto *sub = dynamic_cast<SubExpr *>(expr)) {
+    return ArrayOperation{sub->Left.get(), sub->Right.get(), Instruction::Sub,
+                          Instruction::FSub};
+  }
+  if (auto *mul = dynamic_cast<MulExpr *>(expr)) {
+    return ArrayOperation{mul->Left.get(), mul->Right.get(), Instruction::Mul,
+                          Instruction::FMul};
+  }
+  if (auto *div = dynamic_cast<DivExpr *>(expr)) {
+    return ArrayOperation{div->Left.get(), div->Right.get(), Instruction::SDiv,
+                          Instruction::FDiv};
+  }
+  if (auto *minus = dynamic_cast<UnaryMinusExpr *>(expr)) {
+    return ArrayOperation{nullptr, minus->Right.get(), Instruction::Sub,
+                          Instruction::FSub};
+  }
+  return std::nullopt;
+}
+
 llvm::Value *CodeGenVisitor::evaluateOperand(Expr *expr) {
   auto *value = evaluate(expr);
   if (expr->datatype->GetKind() != TypeKind::Array) {
@@ -254,7 +292,96 @@ void CodeGenVisitor::emitLoop(
   builder.SetInsertPoint(after);
 }
 
+void CodeGenVisitor::evaluateArrayOperands(Expr *expr,
+                                           ArrayOperands &operands) {
+  if (auto operation = arrayOperation(expr)) {
+    if (operation->left) {
+      evaluateArrayOperands(operation->left, operands);
+    }
+    evaluateArrayOperands(operation->right, operands);
+    return;
+  }
+
+  operands[expr] = evaluateOperand(expr);
+}
+
+llvm::Value *CodeGenVisitor::emitArrayGroup(Expr *expr,
+                                            const ArrayOperands &operands,
+                                            llvm::Value *index,
+                                            unsigned lanes) {
+  auto &builder = driver->Builder;
+
+  if (auto operation = arrayOperation(expr)) {
+    auto *right = emitArrayGroup(operation->right, operands, index, lanes);
+    const bool isFloat = right->getType()->isFPOrFPVectorTy();
+    if (!operation->left) {
+      return isFloat ? builder.CreateFNeg(right) : builder.CreateNeg(right);
+    }
+    auto *left = emitArrayGroup(operation->left, operands, index, lanes);
+    return builder.CreateBinOp(isFloat ? operation->floatOp : operation->intOp,
+                               left, right);
+  }
+
+  auto *value = operands.at(expr);
+  if (expr->datatype->GetKind() != TypeKind::Array) {
+    return builder.CreateVectorSplat(lanes, value);
+  }
+
+  auto *element = llvm::cast<llvm::ArrayType>(evaluate(expr->datatype.get()))
+                      ->getElementType();
+  return builder.CreateAlignedLoad(
+      llvm::FixedVectorType::get(element, lanes),
+      builder.CreateGEP(element, value, index),
+      driver->Module->getDataLayout().getABITypeAlign(element));
+}
+
+const uint64_t VECTOR_BYTES = 16;
+
+void CodeGenVisitor::emitArrayMathsInto(Expr *expr, llvm::Value *storage,
+                                        llvm::ArrayType *type) {
+  ArrayOperands operands;
+  evaluateArrayOperands(expr, operands);
+
+  auto &builder = driver->Builder;
+  auto *element = type->getElementType();
+  const auto alignment =
+      driver->Module->getDataLayout().getABITypeAlign(element);
+  auto emitGroup = [&](llvm::Value *index, unsigned lanes) {
+    auto *result = emitArrayGroup(expr, operands, index, lanes);
+    builder.CreateAlignedStore(
+        result, builder.CreateGEP(element, storage, index), alignment);
+  };
+
+  const uint64_t count = type->getNumElements();
+  const uint64_t lanes = VECTOR_BYTES / driver->GetTypeSize(element);
+  const uint64_t leftover = count % lanes;
+  const uint64_t grouped = count - leftover;
+
+  if (grouped == lanes) {
+    emitGroup(builder.getInt64(0), lanes);
+  } else {
+    emitLoop(grouped, lanes,
+             [&](llvm::Value *index) { emitGroup(index, lanes); });
+  }
+
+  if (leftover > 0) {
+    emitGroup(builder.getInt64(grouped), leftover);
+  }
+}
+
+llvm::Value *CodeGenVisitor::emitArrayMaths(Expr *expr) {
+  auto *type = llvm::cast<llvm::ArrayType>(evaluate(expr->datatype.get()));
+  auto *storage = createEntryAlloca(type, "array_result");
+  emitArrayMathsInto(expr, storage, type);
+  return storage;
+}
+
 void CodeGenVisitor::Visit(AddExpr *expr) {
+  if (arrayOperation(expr)) {
+    setLastValue(emitArrayMaths(expr));
+    return;
+  }
+
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
   auto res = l->getType()->isFloatingPointTy()
                  ? driver->Builder.CreateFAdd(l, r)
@@ -395,6 +522,11 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
   auto *arrayType = llvm::dyn_cast<llvm::ArrayType>(type);
   if (literal && arrayType) {
     emitArrayLiteralInto(literal, storage, arrayType);
+    return;
+  }
+
+  if (arrayOperation(value)) {
+    emitArrayMathsInto(value, storage, arrayType);
     return;
   }
 
@@ -589,6 +721,11 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
 }
 
 void CodeGenVisitor::Visit(DivExpr *expr) {
+  if (arrayOperation(expr)) {
+    setLastValue(emitArrayMaths(expr));
+    return;
+  }
+
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
   auto res = l->getType()->isFloatingPointTy()
                  ? driver->Builder.CreateFDiv(l, r)
@@ -681,6 +818,13 @@ void CodeGenVisitor::Visit(ContinueExpr *expr) {
 void CodeGenVisitor::Visit(AssignExpr *expr) {
   auto *storage = evaluate(expr->Target.get());
   auto *type = evaluate(expr->Target->datatype.get());
+
+  if (arrayOperation(expr->Value.get())) {
+    emitArrayMathsInto(expr->Value.get(), storage,
+                       llvm::cast<llvm::ArrayType>(type));
+    return;
+  }
+
   auto *value = evaluate(expr->Value.get());
 
   if (type->isAggregateType() && value->getType()->isPointerTy()) {
@@ -872,6 +1016,11 @@ void CodeGenVisitor::Visit(MainExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(MulExpr *expr) {
+  if (arrayOperation(expr)) {
+    setLastValue(emitArrayMaths(expr));
+    return;
+  }
+
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
   auto res = l->getType()->isFloatingPointTy()
                  ? driver->Builder.CreateFMul(l, r)
@@ -994,6 +1143,11 @@ void CodeGenVisitor::Visit(StructDefExpr *expr) {
   structDef->setBody(types);
 }
 void CodeGenVisitor::Visit(SubExpr *expr) {
+  if (arrayOperation(expr)) {
+    setLastValue(emitArrayMaths(expr));
+    return;
+  }
+
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
   auto res = l->getType()->isFloatingPointTy()
                  ? driver->Builder.CreateFSub(l, r)
@@ -1003,6 +1157,11 @@ void CodeGenVisitor::Visit(SubExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(UnaryMinusExpr *expr) {
+  if (arrayOperation(expr)) {
+    setLastValue(emitArrayMaths(expr));
+    return;
+  }
+
   auto val = loadIfAddress(evaluate(expr->Right.get()));
   auto res = val->getType()->isFloatingPointTy()
                  ? driver->Builder.CreateFNeg(val)

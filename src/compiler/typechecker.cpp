@@ -44,6 +44,37 @@ static const Type *elementType(const Type *type) {
              : type;
 }
 
+static bool canCombine(const Type *left, const Type *right) {
+  if (left->IsEqual(right)) {
+    return true;
+  }
+  const bool bothArrays =
+      left->GetKind() == TypeKind::Array && right->GetKind() == TypeKind::Array;
+  return !bothArrays && elementType(left)->IsEqual(elementType(right));
+}
+
+static std::unique_ptr<Type> arithmeticType(const Expr *left,
+                                            const Expr *right) {
+  return right->datatype->GetKind() == TypeKind::Array
+             ? right->datatype->Clone()
+             : left->datatype->Clone();
+}
+
+static bool supportsArrayMaths(const Type *type) {
+  const auto element = elementType(type)->GetKind();
+  return type->GetKind() != TypeKind::Array || element == TypeKind::Int ||
+         element == TypeKind::Float || element == TypeKind::Byte;
+}
+
+static CodeGenException unsupportedArrayMaths(const std::string &opName,
+                                              const Type *type, Span span) {
+  return CodeGenException("Invalid Operation", span,
+                          "Operator '" + opName +
+                              "' is not supported for type '" +
+                              type->GetName() + "'",
+                          "Array maths works on arrays of Int, Float or Byte.");
+}
+
 void TypeCheckVisitor::Visit(AddExpr *expr) {
   log("Visit AddExpr");
   ValidateArithmetic(expr->Left, expr->Right, expr->span, "+");
@@ -55,7 +86,7 @@ void TypeCheckVisitor::Visit(AddExpr *expr) {
     return;
   }
 
-  expr->datatype = expr->Left->datatype->Clone();
+  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
 }
 
 void TypeCheckVisitor::Visit(BoolExpr *expr) {
@@ -150,7 +181,7 @@ void TypeCheckVisitor::Visit(DivExpr *expr) {
     return;
   }
 
-  expr->datatype = expr->Left->datatype->Clone();
+  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
 }
 void TypeCheckVisitor::Visit(EqExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "=");
@@ -449,7 +480,7 @@ void TypeCheckVisitor::Visit(MulExpr *expr) {
     return;
   }
 
-  expr->datatype = expr->Left->datatype->Clone();
+  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
 }
 void TypeCheckVisitor::Visit(PrintExpr *expr) {
   log("Visit PrintExpr");
@@ -576,11 +607,18 @@ void TypeCheckVisitor::Visit(StructDefExpr *expr) {}
 void TypeCheckVisitor::Visit(SubExpr *expr) {
   ValidateArithmetic(expr->Left, expr->Right, expr->span, "-");
 
-  expr->datatype = expr->Left->datatype->Clone();
+  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
 }
 void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
   log("Visit UnaryMinusExpr");
   expr->Right->Accept(*this);
+
+  if (!supportsArrayMaths(expr->Right->datatype.get())) {
+    errors.push_back(
+        unsupportedArrayMaths("-", expr->Right->datatype.get(), expr->span));
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
 
   expr->datatype = expr->Right->datatype->Clone();
 }
@@ -708,6 +746,12 @@ void TypeCheckVisitor::Visit(Test_Expr *expr) {
 }
 
 bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
+  const bool isArray =
+      expr->datatype && expr->datatype->GetKind() == TypeKind::Array;
+  if (isArray && !dynamic_cast<const Array_Init_Expr *>(expr)) {
+    return false;
+  }
+
   if (dynamic_cast<const NumberExpr *>(expr) ||
       dynamic_cast<const FloatExpr *>(expr) ||
       dynamic_cast<const StrExpr *>(expr) ||
@@ -816,7 +860,7 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
     opTitle = "division";
   }
 
-  if (!left->datatype->IsEqual(right->datatype.get())) {
+  if (!canCombine(left->datatype.get(), right->datatype.get())) {
     auto err = CodeGenException("Type mismatch in " + opTitle + " ", span,
                                 "Cannot '" + opName + "' variable of type " +
                                     left->datatype->GetName() +
@@ -838,6 +882,13 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
                                 "Check your types or use the appropriate "
                                 "library function for this operation.");
     errors.push_back(err);
+    left->datatype = std::make_unique<TypeDirty>(left->span);
+    right->datatype = std::make_unique<TypeDirty>(right->span);
+  }
+
+  auto arrayType = arithmeticType(left.get(), right.get());
+  if (!supportsArrayMaths(arrayType.get())) {
+    errors.push_back(unsupportedArrayMaths(opName, arrayType.get(), span));
     left->datatype = std::make_unique<TypeDirty>(left->span);
     right->datatype = std::make_unique<TypeDirty>(right->span);
   }

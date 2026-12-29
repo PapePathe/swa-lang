@@ -18,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -73,6 +74,13 @@ private:
   llvm::Value *evaluateOperand(Expr *expr);
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
+  using ArrayOperands = std::unordered_map<const Expr *, llvm::Value *>;
+  void evaluateArrayOperands(Expr *expr, ArrayOperands &operands);
+  llvm::Value *emitArrayGroup(Expr *expr, const ArrayOperands &operands,
+                              llvm::Value *index, unsigned lanes);
+  void emitArrayMathsInto(Expr *expr, llvm::Value *storage,
+                          llvm::ArrayType *type);
+  llvm::Value *emitArrayMaths(Expr *expr);
   llvm::Value *emitShortCircuit(Expr *left, Expr *right, bool isAnd);
   void emitAssertion(llvm::Value *passed, const std::string &failFormat,
                      std::vector<llvm::Value *> failArgs);
