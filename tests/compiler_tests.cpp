@@ -1138,31 +1138,6 @@ TEST_F(JITOutputTest, French_Error_Recursive_Struct) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Error_Global_Array_Not_Constant) {
-  std::string program = R"(
-    dialecte:french;
-    variable noms [2]chaine := ["Awa", "Moussa"];
-    demarrer() entier { retourner 0; }
-  )";
-
-  std::string expected_diagnostic =
-      "\x1B[1;31merreur de génération de code\x1B[0m: les valeurs d'un tableau "
-      "global doivent être constantes\n"
-      "  --> swa_source:3:32\n"
-      "   |\n"
-      " 3 |     variable noms [2]chaine := [\"Awa\", \"Moussa\"];\n"
-      "   |                                "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
-}
-
 static std::set<std::string> placeholdersIn(const Message &message) {
   const std::string text = message.title + message.label + message.help;
   const std::regex pattern("\\{[^}]*\\}");
@@ -5122,6 +5097,88 @@ TEST_F(JITOutputTest, Global_Array_First_Element) {
   assertSwaOutput(input, "5 1.5 5 9");
 }
 
+TEST_F(JITOutputTest, Global_Array_Of_Strings) {
+  std::string program = R"(
+    dialect:english;
+    let names [3]string := ["Awa", "Moussa", "Awa"];
+    start() int {
+      print(names[1]);
+      print(names);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, R"(Moussa["Awa", "Moussa", "Awa"])");
+}
+
+TEST_F(JITOutputTest, Global_Array_Of_Strings_Changes_One_Element) {
+  std::string program = R"(
+    dialect:english;
+    let names [3]string := ["Awa", "Moussa", "Awa"];
+    start() int {
+      names[0] := "Fatou";
+      print(names);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, R"(["Fatou", "Moussa", "Awa"])");
+}
+
+TEST_F(JITOutputTest, Global_Nested_Array_Of_Strings) {
+  std::string program = R"(
+    dialect:english;
+    let grid [2][2]string := [["a", "b"], ["c", "d"]];
+    start() int {
+      print(grid[1][0]);
+      print(grid);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, R"(c[["a", "b"], ["c", "d"]])");
+}
+
+TEST_F(JITOutputTest, Global_Array_Of_Errors) {
+  std::string program = R"(
+    dialect:english;
+    let problems [2]error := [error("no file"), zero];
+    start() int {
+      print(problems);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[no file, no error]");
+}
+
+TEST_F(JITOutputTest, Global_Array_Of_Pointers) {
+  std::string program = R"(
+    dialect:english;
+    let files [2]*byte := [zero, zero];
+    start() int {
+      print(files[1] = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+}
+
+TEST_F(JITOutputTest, Local_Array_Of_Strings_With_A_Variable) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let name string := "Awa";
+      let names [3]string := [name, "Moussa", "Awa"];
+      print(names);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, R"(["Awa", "Moussa", "Awa"])");
+}
+
 TEST_F(JITOutputTest, Global_Nested_Array_First_Element) {
   std::string input = R"(
     dialect:english;
@@ -8528,6 +8585,32 @@ TEST_F(CliTest, French_Program_With_Start_In_An_English_Module) {
             "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m seul le fichier du programme "
             "contient demarrer\n"
             "\n");
+}
+
+TEST_F(CliTest, Global_Array_Of_Strings_In_A_Module) {
+  writeSource("days.swa", R"swa(
+    dialect:english;
+    let names [2]string := ["Monday", "Tuesday"];
+    func name(i int) string {
+      return names[i];
+    }
+  )swa");
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(days::name(1));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program", "--release"},
+                out, err),
+            0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "Tuesday");
 }
 
 TEST_F(CliTest, Io_Die) {

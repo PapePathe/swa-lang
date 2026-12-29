@@ -671,8 +671,13 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
 
 static bool isConstantElement(Expr *expr) {
   if (dynamic_cast<NumberExpr *>(expr) || dynamic_cast<FloatExpr *>(expr) ||
-      dynamic_cast<BoolExpr *>(expr)) {
+      dynamic_cast<BoolExpr *>(expr) || dynamic_cast<StrExpr *>(expr) ||
+      dynamic_cast<ZeroExpr *>(expr)) {
     return true;
+  }
+
+  if (auto *error = dynamic_cast<ErrorExpr *>(expr)) {
+    return dynamic_cast<StrExpr *>(error->Message.get());
   }
 
   if (auto *minus = dynamic_cast<UnaryMinusExpr *>(expr)) {
@@ -810,7 +815,7 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
 
   if (literal && arrayType) {
     if (!isConstantArrayLiteral(literal, arrayType)) {
-      throw GlobalArrayNotConstant(literal->span);
+      throw std::logic_error("global array without constant values");
     }
     initializer = constantPartOfArrayLiteral(literal, arrayType);
   } else if (expr->Value) {
@@ -1279,8 +1284,12 @@ void CodeGenVisitor::Visit(ReturnExpr *expr) {
   driver->Builder.CreateBr(currentExitBlock);
 }
 void CodeGenVisitor::Visit(StrExpr *expr) {
-  setLastValue(driver->Builder.CreateGlobalString(expr->Name, "", 0,
-                                                  driver->Module.get()));
+  auto &text = strings[expr->Name];
+  if (!text) {
+    text = driver->Builder.CreateGlobalString(expr->Name, "", 0,
+                                              driver->Module.get());
+  }
+  setLastValue(text);
 }
 void CodeGenVisitor::Visit(StructDefExpr *expr) {
   llvm::StructType *structDef =

@@ -88,7 +88,6 @@ enum class ErrorId {
   NotCallable,
   UndefinedStruct,
   RecursiveStruct,
-  GlobalArrayNotConstant,
 };
 
 struct Message {

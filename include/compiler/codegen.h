@@ -38,6 +38,7 @@ private:
     SymbolTable *outerScope;
   };
   std::vector<LoopTargets> loops;
+  std::unordered_map<std::string, llvm::Constant *> strings;
   void jumpOutOfLoopBody(llvm::BasicBlock *target);
 
   void emitScopeCleanup(SymbolTable *scope);

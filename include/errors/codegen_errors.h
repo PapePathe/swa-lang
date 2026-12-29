@@ -20,9 +20,3 @@ public:
   RecursiveStruct(Span span, const std::string &name)
       : CodegenError(ErrorId::RecursiveStruct, span, {{"name", name}}) {}
 };
-
-class GlobalArrayNotConstant : public CodegenError {
-public:
-  explicit GlobalArrayNotConstant(Span span)
-      : CodegenError(ErrorId::GlobalArrayNotConstant, span) {}
-};
