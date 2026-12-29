@@ -5,6 +5,8 @@
 #include <string>
 #include <unordered_map>
 
+enum class TypeKind;
+
 enum class ErrorId {
   MissingDialectLine,
   UnknownDialect,
@@ -28,6 +30,43 @@ enum class ErrorId {
   EmptyFormattedPrint,
   PrintFormatNotAString,
   SingleReturnType,
+  UnknownName,
+  UnsupportedGlobal,
+  GlobalNotConstant,
+  IncompatibleType,
+  IncompatibleValues,
+  VariableDeclaredTwice,
+  OneValueForSeveralVariables,
+  WrongValueCount,
+  NotAssignable,
+  AssignmentToNonVariable,
+  AddressOfNonVariable,
+  IfConditionNotBool,
+  WhileConditionNotBool,
+  JumpOutsideLoop,
+  MainReturnNotInt,
+  TooManyMainArguments,
+  FirstMainArgumentNotInt,
+  SecondMainArgumentNotSlice,
+  MissingReturn,
+  MissingReturnValue,
+  WrongReturnCount,
+  IncompatibleReturnType,
+  WrongArgumentCount,
+  IncompatibleArgument,
+  SizeOfNonArray,
+  ErrorMessageNotAString,
+  StringOfNonError,
+  AssertionNotBool,
+  UnsupportedPrint,
+  FormattedError,
+  FormattedValues,
+  FormattedSlice,
+  FormattedArray,
+  DepInsideFunction,
+  DepWithoutLibrary,
+  DepArgumentType,
+  DepReturnType,
 };
 
 struct Message {
@@ -38,8 +77,10 @@ struct Message {
 
 struct Messages {
   std::string errorWord;
+  std::string typeErrorWord;
   std::string helpWord;
   std::unordered_map<TokenType, std::string> tokens;
+  std::unordered_map<TypeKind, std::string> types;
   std::unordered_map<ErrorId, Message> errors;
 };
 
@@ -48,3 +89,4 @@ extern const std::unordered_map<std::string, Messages> MESSAGES;
 const Messages &messagesFor(const std::string &dialect);
 const Message &messageFor(ErrorId id, const std::string &dialect);
 std::string tokenName(TokenType type, const std::string &dialect);
+std::string typeWord(TypeKind kind, const std::string &dialect);

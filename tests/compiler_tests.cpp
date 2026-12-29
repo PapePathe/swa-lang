@@ -664,7 +664,7 @@ TEST_F(JITOutputTest, French_Error_Missing_Expression) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+TEST_F(JITOutputTest, French_Error_Break_Outside_A_Loop) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
@@ -674,15 +674,224 @@ TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Invalid break\n"
+      "\x1B[1;31merreur de type\x1B[0m: arreter mal placé\n"
       "  --> swa_source:4:7\n"
       "   |\n"
       " 4 |       arreter;\n"
       "   |       "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m 'break' can only be used inside a "
-      "'while' loop\n"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m 'arreter' ne peut être utilisé que "
+      "dans une boucle 'tantque'\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Unknown_Name) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(note);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: note n'existe pas\n"
+      "  --> swa_source:4:16\n"
+      "   |\n"
+      " 4 |       afficher(note);\n"
+      "   |                "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Incompatible_Type) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable x entier := "a";
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: type incompatible\n"
+      "  --> swa_source:4:28\n"
+      "   |\n"
+      " 4 |       variable x entier := \"a\";\n"
+      "   |                            "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m entier est "
+      "attendu, mais on trouve chaine\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Formatted_Print_Of_An_Error) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher_f("%s", erreur("a"));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: afficher_f ne peut pas utiliser cet "
+      "argument\n"
+      "  --> swa_source:4:24\n"
+      "   |\n"
+      " 4 |       afficher_f(\"%s\", erreur(\"a\"));\n"
+      "   |                        "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m impossible de formater une valeur "
+      "de type erreur\n"
+      "   | \x1B[1;36maide\x1B[0m: Utilisez chaine pour obtenir le message "
+      "d'une erreur.\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Wrong_Argument_Count) {
+  std::string program = R"(
+    dialecte:french;
+    fonction f(a octet, b []chaine) (entier, decimal) {
+      retourner 1, 2.0;
+    }
+    demarrer() entier {
+      f(1);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: mauvais nombre d'arguments\n"
+      "  --> swa_source:7:7\n"
+      "   |\n"
+      " 7 |       f(1);\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m la fonction 'f' attend 2 argument(s), mais en reçoit "
+      "1\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Names_The_Types_Inside_Types) {
+  std::string program = R"(
+    dialecte:french;
+    fonction f(a *octet, b []chaine) {
+    }
+    demarrer() entier {
+      f(zero, [[1.0, 2.0]]);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: type d'argument incompatible\n"
+      "  --> swa_source:6:15\n"
+      "   |\n"
+      " 6 |       f(zero, [[1.0, 2.0]]);\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m l'argument 2 de "
+      "'f' attend tableau[chaine], mais on trouve tableau[1 * tableau[2 * "
+      "decimal]]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Missing_Return) {
+  std::string program = R"(
+    dialecte:french;
+    fonction notes() [3]decimal {
+    }
+    demarrer() entier { retourner 0; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: il manque un retour\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m chaque chemin doit retourner tableau[3 * decimal]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest,
+       Error_Without_A_Translation_Quotes_The_Keywords_Of_The_Dialect) {
+  std::string program = R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      taxaw;
+      delloo 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Invalid taxaw\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       taxaw;\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m 'taxaw' can only "
+      "be used inside a 'feek' loop\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Program_With_An_Untranslated_Error) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(note, 1 + "a", age);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: note n'existe pas\n"
+      "  --> swa_source:4:16\n"
+      "   |\n"
+      " 4 |       afficher(note, 1 + \"a\", age);\n"
+      "   |                "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\n"
+      "\n"
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in addition \n"
+      "  --> swa_source:4:22\n"
+      "   |\n"
+      " 4 |       afficher(note, 1 + \"a\", age);\n"
+      "   |                      "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int with a value of type "
+      "String\n"
+      "\n"
+      "\x1B[1;31merreur de type\x1B[0m: age n'existe pas\n"
+      "  --> swa_source:4:31\n"
+      "   |\n"
+      " 4 |       afficher(note, 1 + \"a\", age);\n"
+      "   |                               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
