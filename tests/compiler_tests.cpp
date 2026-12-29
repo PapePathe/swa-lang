@@ -1617,6 +1617,20 @@ TEST_F(JITOutputTest, Array_Maths_Add) {
   assertSwaOutput(program, "11 22 33 44");
 }
 
+TEST_F(JITOutputTest, Array_Maths_Two_Groups_And_Leftovers) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [19]int := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+      print(a * 2);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, "
+                           "28, 30, 32, 34, 36, 38]");
+}
+
 TEST_F(JITOutputTest, Array_Maths_Printed_Directly) {
   std::string program = R"(
     dialect:english;
@@ -5407,6 +5421,32 @@ TEST_F(CliTest, Release_Build_Vectorizes_Loops) {
   EXPECT_EQ(WEXITSTATUS(std::system("./release")), 64);
   EXPECT_NE(std::system("objdump -d debug | grep -q paddd"), 0);
   EXPECT_EQ(std::system("objdump -d release | grep -q paddd"), 0);
+}
+
+TEST_F(CliTest, Release_Build_Multiplies_Arrays_In_One_Instruction) {
+#if !defined(__x86_64__)
+  GTEST_SKIP() << "checks for an x86-64 instruction";
+#endif
+  if (std::system("command -v objdump > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "objdump is not installed";
+  }
+
+  auto path = writeSource("wide.swa", R"swa(
+    dialect:english;
+    let a [8]int := [1, 2, 3, 4, 5, 6, 7, 8];
+    let b [8]int := [8, 7, 6, 5, 4, 3, 2, 1];
+    start() int {
+      a := a * b;
+      return a[7];
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "wide", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./wide")), 8);
+  EXPECT_EQ(std::system("objdump -d wide | grep -q pmulld"), 0);
 }
 
 TEST_F(CliTest, Debug_Build_Works_In_Gdb) {

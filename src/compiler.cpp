@@ -321,7 +321,9 @@ createHostTargetMachine(llvm::CodeGenOptLevel level) {
                              Error);
   }
 
-  auto CPU = "generic";
+  const bool isX86 =
+      llvm::Triple(TargetTriple).getArch() == llvm::Triple::x86_64;
+  auto CPU = isX86 ? "x86-64-v2" : "generic";
   auto Features = "";
   llvm::TargetOptions opt;
   auto RM = llvm::Reloc::Model::PIC_;
