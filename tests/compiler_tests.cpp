@@ -1826,6 +1826,278 @@ TEST_F(JITOutputTest, Slice_Variable_Copy) {
   assertSwaOutput(program, "ok");
 }
 
+TEST_F(JITOutputTest, Borrowed_Slice_Can_Be_Used) {
+  std::string program = R"(
+    dialect:english;
+    func last(s []int) int {
+      return s[size(s) - 1];
+    }
+    func f(s []int) int {
+      s[1] := 5;
+      let first *int := &s[0];
+      let copy int := s[0];
+      return last(s) + copy;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "6");
+}
+
+TEST_F(JITOutputTest, Own_Slice_Can_Be_Kept) {
+  std::string program = R"(
+    dialect:english;
+    struct List { items []int }
+    func count(items *[]int, list *List) int {
+      return size(list.items);
+    }
+    func f(s []int) int {
+      if size(s) > 0 {
+        let s []int;
+        let t []int := s;
+        let list List := List{items: t};
+        return count(&s, &list);
+      }
+      return 1;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Error_Address_Of_Borrowed_Slice) {
+  std::string program = R"(
+    dialect:english;
+    func grow(items *[]int) {
+    }
+    func f(s []int) int {
+      grow(&s);
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:6:12\n"
+      "   |\n"
+      " 6 |       grow(&s);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Borrowed_Slice) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) []int {
+      return s;
+    }
+    start() int {
+      print(size(f([1, 2])));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       return s;\n"
+      "   |              \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Borrowed_Slice_With_Error) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) ([]int, error) {
+      return s, zero;
+    }
+    start() int {
+      let t []int, err error := f([1, 2]);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       return s, zero;\n"
+      "   |              \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Copy_Borrowed_Slice) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) int {
+      let t []int := s;
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:4:22\n"
+      "   |\n"
+      " 4 |       let t []int := s;\n"
+      "   |                      \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Copy_Borrowed_Slice_To_Same_Name) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) int {
+      let s []int := s;
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:4:22\n"
+      "   |\n"
+      " 4 |       let s []int := s;\n"
+      "   |                      \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Assign_Borrowed_Slice) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) int {
+      let t []int;
+      t := s;
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:5:12\n"
+      "   |\n"
+      " 5 |       t := s;\n"
+      "   |            \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Borrowed_Slice_In_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct List { items []int }
+    func f(s []int) int {
+      let list List := List{items: s};
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:5:36\n"
+      "   |\n"
+      " 5 |       let list List := List{items: s};\n"
+      "   |                                    \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Borrowed_Slice_In_Array) {
+  std::string program = R"(
+    dialect:english;
+    func f(s []int) int {
+      let all [1][]int := [s];
+      return 0;
+    }
+    start() int {
+      print(f([1, 2]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The slice s is borrowed\n"
+      "  --> swa_source:4:28\n"
+      "   |\n"
+      " 4 |       let all [1][]int := [s];\n"
+      "   |                            \x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Return_Borrowed_Slice) {
+  std::string program = R"(
+    dialecte:french;
+    fonction f(s []entier) []entier {
+      retourner s;
+    }
+    demarrer() entier {
+      afficher(taille(f([1, 2])));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: le tableau s est emprunté\n"
+      "  --> swa_source:4:17\n"
+      "   |\n"
+      " 4 |       retourner s;\n"
+      "   |                 \x1B[1;31m^\x1B[0m un tel paramètre peut seulement être indexé, mesuré ou passé à une fonction\n"
+      "   | \x1B[1;36maide\x1B[0m: pour changer le tableau lui-même, prenez un pointeur en paramètre\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Slice_Accepts_Arrays_Of_Any_Size) {
   std::string program = R"(
     dialect:english;

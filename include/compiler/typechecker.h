@@ -42,6 +42,7 @@ private:
                           const std::string &opName);
   bool checkAssignable(const Expr *target);
   void declareStruct(StructDefExpr *definition);
+  bool checkNotBorrowed(const Expr *value, Span span);
   const StructDefExpr *findStruct(const std::string &name, Span span);
   const TypeTuple *evaluateTuple(Expr *value, size_t count);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);

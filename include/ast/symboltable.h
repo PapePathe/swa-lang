@@ -20,6 +20,7 @@ struct SwaSymbol {
   SwaSymbolKind kind;
   ProtoExpr *proto = nullptr;
   Expr *initExpr = nullptr;
+  bool borrowed = false;
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind)
       : type(std::move(type)), kind(kind) {}
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind, Expr *initExpr)

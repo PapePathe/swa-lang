@@ -302,3 +302,9 @@ class NotAddressable : public SwaError {
 public:
   explicit NotAddressable(Span span) : SwaError(ErrorId::NotAddressable, span) {}
 };
+
+class BorrowedSlice : public SwaError {
+public:
+  BorrowedSlice(Span span, const std::string &name)
+      : SwaError(ErrorId::BorrowedSlice, span, {{"name", name}}) {}
+};

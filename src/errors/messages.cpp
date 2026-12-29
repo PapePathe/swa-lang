@@ -281,6 +281,11 @@ static const Messages ENGLISH = {
         {ErrorId::UnknownField, {"Unknown field", "{name} does not have a field named {field}", ""}},
         {ErrorId::FieldOfNonStruct, {"Cannot read a field of this value", "only a struct has fields but got {type}", ""}},
         {ErrorId::NotAddressable, {"Cannot take the address of this expression", "only variables, their fields and their elements have an address", ""}},
+        {ErrorId::BorrowedSlice,
+         {"The slice {name} is borrowed",
+          "a slice parameter can only be indexed, measured or passed to a "
+          "function",
+          "to change the slice itself, take a pointer to it as parameter"}},
     }};
 
 static const Messages FRENCH = {
@@ -568,6 +573,12 @@ static const Messages FRENCH = {
         {ErrorId::UnknownField, {"champ inconnu", "{name} n'a pas de champ nommé {field}", ""}},
         {ErrorId::FieldOfNonStruct, {"cette valeur n'a pas de champs", "seule une structure a des champs, mais on trouve {type}", ""}},
         {ErrorId::NotAddressable, {"impossible de prendre l'adresse de cette expression", "seuls une variable, ses champs et ses éléments ont une adresse", ""}},
+        {ErrorId::BorrowedSlice,
+         {"le tableau {name} est emprunté",
+          "un tel paramètre peut seulement être indexé, mesuré ou passé à une "
+          "fonction",
+          "pour changer le tableau lui-même, prenez un pointeur en "
+          "paramètre"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {
