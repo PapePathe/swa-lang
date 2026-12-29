@@ -3054,6 +3054,204 @@ TEST_F(JITOutputTest, Assign_Undefined_Variable) {
   EXPECT_NE(output.find("y does not exist"), std::string::npos) << output;
 }
 
+TEST_F(JITOutputTest, Assign_Array_Element) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [3]int := [1, 2, 3];
+      a[1] := a[0] + 10;
+      a[2] := a[1];
+      print(a[0], a[1], a[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1 11 11");
+}
+
+TEST_F(JITOutputTest, Assign_Array_Elements_In_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [4]int;
+      let i int := 4;
+      while i > 0 {
+        i := i - 1;
+        a[i] := i * i;
+      }
+      print(a[0], a[1], a[2], a[3]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 1 4 9");
+}
+
+TEST_F(JITOutputTest, Assign_Array_Element_Of_Each_Type) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let f [2]float := [1.0, 2.0];
+      let s [2]string := ["a", "b"];
+      let b [2]bool := [true, true];
+      f[0] := f[1] + 0.5;
+      s[1] := "changed";
+      b[0] := false;
+      print(f[0], f[1], s[0], s[1], b[0], b[1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2.500000 2.000000 a changed false true");
+}
+
+TEST_F(JITOutputTest, Assign_Nested_Array_Element) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let m [2][2]int := [[1, 2], [3, 4]];
+      m[1][0] := 9;
+      m[0] := m[1];
+      m[1][1] := 5;
+      print(m[0][0], m[0][1], m[1][0], m[1][1]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "9 4 9 5");
+}
+
+TEST_F(JITOutputTest, Assign_Global_Array_Element) {
+  std::string program = R"(
+    dialect:english;
+    let a [3]int := [1, 2, 3];
+    let last int := 2;
+    func set(i int, value int) int {
+      a[i] := value;
+      return a[i];
+    }
+    start() int {
+      print(set(0, 7));
+      a[last] := 8;
+      print("", a[0], a[1], a[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 7 2 8");
+}
+
+TEST_F(JITOutputTest, Assign_Array_Element_Indexed_By_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let order [3]int := [2, 0, 1];
+      let a [3]int := [0, 0, 0];
+      let i int := 0;
+      while i < 3 {
+        a[order[i]] := i;
+        i := i + 1;
+      }
+      print(a[0], a[1], a[2]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1 2 0");
+}
+
+TEST_F(JITOutputTest, Assign_Array_Parameter_Element_Keeps_Caller_Array) {
+  std::string program = R"(
+    dialect:english;
+    func first(a [2]int) int {
+      a[0] := 5;
+      return a[0];
+    }
+    start() int {
+      let a [2]int := [1, 2];
+      print(first(a), a[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5 1");
+}
+
+TEST_F(JITOutputTest, Assign_Array_Element_Wrong_Type) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      a[0] := "no";
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Expected Int but got String"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Assign_Array_Element_Out_Of_Bounds) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      a[2] := 1;
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Out of bounds array access"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Assign_Element_Of_Non_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let a [2]int := [1, 2];
+      let x int := 1; x[0] := 1;
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Cannot index a non-array value"), std::string::npos)
+      << output;
+}
+
+TEST_F(JITOutputTest, Assign_To_Call_Result) {
+  std::string program = R"(
+    dialect:english;
+    func f() int {
+      return 1;
+    }
+    start() int {
+      let a [2]int := [1, 2];
+      f() := 2;
+      return 0;
+    }
+  )";
+
+  std::string output = runAndCapture([&]() {
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+  EXPECT_NE(output.find("Cannot assign to this expression"), std::string::npos)
+      << output;
+}
+
 TEST_F(JITOutputTest, While_Condition_Must_Be_Bool) {
   std::string program = R"(
     dialect:english;

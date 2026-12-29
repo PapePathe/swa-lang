@@ -582,7 +582,7 @@ void CodeGenVisitor::Visit(ContinueExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(AssignExpr *expr) {
-  auto *storage = driver->currentSymbols->lookup(expr->Target->Name);
+  auto *storage = evaluate(expr->Target.get());
   auto *type = evaluate(expr->Target->datatype.get());
   auto *value = evaluate(expr->Value.get());
 
@@ -1221,15 +1221,11 @@ void CodeGenVisitor::generateTestEntrypoint(
 
 void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
   llvm::Value *seqPtr = evaluate(expr->Array.get());
-  llvm::Value *idxVal = evaluate(expr->Index.get());
+  llvm::Value *idxVal = loadIfAddress(evaluate(expr->Index.get()));
 
   expr->Array->datatype->Accept(*this);
   auto t = setLastType();
 
-  if (auto *alloca = llvm::dyn_cast<llvm::AllocaInst>(idxVal)) {
-    idxVal = driver->Builder.CreateLoad(alloca->getAllocatedType(), alloca,
-                                        "load_index");
-  }
   llvm::Value *zero = llvm::ConstantInt::get(driver->Builder.getInt32Ty(), 0);
   auto *elemPtr = driver->Builder.Insert(
       llvm::GetElementPtrInst::Create(t, seqPtr, {zero, idxVal}), "access_ptr");

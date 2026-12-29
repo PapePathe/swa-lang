@@ -237,13 +237,27 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
     return;
   }
 
-  if (driver->currentSymbols->lookupSwaSymbol(expr->Target->Name)->kind !=
-      SwaSymbolKind::Variable) {
-    errors.push_back(CodeGenException("Cannot assign to " + expr->Target->Name,
-                                      expr->Target->span,
+  Expr *root = expr->Target.get();
+  while (auto *access = dynamic_cast<Array_Access_Expr *>(root)) {
+    root = access->Array.get();
+  }
+
+  auto *variable = dynamic_cast<IdExpr *>(root);
+  if (!variable) {
+    errors.push_back(CodeGenException(
+        "Cannot assign to this expression", root->span,
+        "only variables and array elements can be assigned", ""));
+    return;
+  }
+
+  auto symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
+  if (symbol->kind != SwaSymbolKind::Variable) {
+    errors.push_back(CodeGenException("Cannot assign to " + variable->Name,
+                                      variable->span,
                                       "only variables can be assigned", ""));
     return;
   }
+  symbol->initExpr = nullptr;
 
   if (!expr->Target->datatype->IsEqual(expr->Value->datatype.get())) {
     errors.push_back(
@@ -900,14 +914,6 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     try {
       auto sym = driver->currentSymbols->lookupSwaSymbol(id->Name);
 
-      if (sym->initExpr == nullptr) {
-        return;
-      }
-
-      // FIXME
-      // This can lead to confusion since we do not verify that the value
-      // of the initExpr was not overriden by an assignnment expression
-      // after variable was created.
       if (auto num = dynamic_cast<NumberExpr *>(sym->initExpr)) {
         auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 

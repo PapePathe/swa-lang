@@ -45,7 +45,8 @@ private:
   std::unique_ptr<Expr> parseIf();
   std::unique_ptr<Expr> parseWhile();
   std::unique_ptr<Expr> parseLoopJump();
-  std::unique_ptr<Expr> parseAssignment();
+  std::unique_ptr<Expr> parseAssignment(std::unique_ptr<Expr> target,
+                                        Location start);
   std::unique_ptr<Expr> parsePrintFormatted();
   std::unique_ptr<Expr> parsePrint();
   std::unique_ptr<Expr> parseReturn();
