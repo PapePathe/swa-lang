@@ -7662,7 +7662,8 @@ TEST_F(JITOutputTest, Ints_Add) {
       ints::add(&prices, 200);
       add_twice(&prices, 50);
       print(size(prices), prices[2], ints::sum(prices));
-      print("", ints::remove_last(&prices), size(prices));
+      let last int, err error := ints::remove_last(&prices);
+      print("", last, size(prices));
       ints::release(&prices);
       print("", size(prices));
       return 0;
@@ -7714,14 +7715,17 @@ TEST_F(JITOutputTest, Ints_Resize_Adds_Zeros) {
 TEST_F(JITOutputTest, Ints_Copy_Can_Grow) {
   std::string program = R"(
     dialect:english;
-    func with_bonus(prices []int) []int {
-      let result []int := ints::copy(prices);
-      ints::add(&result, 500);
-      return result;
+    func with_bonus(prices []int) ([]int, error) {
+      let result []int, err error := ints::copy(prices);
+      if err != zero {
+        return result, err;
+      }
+      err := ints::add(&result, 500);
+      return result, err;
     }
     start() int {
       let fixed [3]int := [200, 50, 100];
-      let prices []int := with_bonus(fixed);
+      let prices []int, err error := with_bonus(fixed);
       prices[0] := 1;
       print(size(prices), ints::sum(prices), fixed);
       return 0;
@@ -7738,12 +7742,13 @@ TEST_F(JITOutputTest, Floats_Add) {
       let prices []float;
       floats::add(&prices, 1.5);
       floats::add(&prices, 2.0);
-      print(size(prices), floats::sum(prices), floats::remove_last(&prices));
+      let last float, err error := floats::remove_last(&prices);
+      print(size(prices), floats::sum(prices), last);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "2 3.5 2.0");
+  assertSwaOutput(program, "1 1.5 2.0");
 }
 
 TEST_F(JITOutputTest, String_Lists_Add) {
@@ -7760,6 +7765,33 @@ TEST_F(JITOutputTest, String_Lists_Add) {
   )";
 
   assertSwaOutput(program, "3 Awa Moussa 0");
+}
+
+TEST_F(JITOutputTest, Ints_Remove_Last_From_Empty) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      let last int, err error := ints::remove_last(&numbers);
+      print(last, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the list is empty");
+}
+
+TEST_F(JITOutputTest, Ints_Negative_Size) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      print(ints::resize(&numbers, -1), "", size(numbers));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the size cannot be negative  0");
 }
 
 TEST_F(JITOutputTest, Ints_Add_From_French) {
@@ -9593,14 +9625,14 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
       "floats::biggest: the list contains something that is not a number\n");
 }
 
-TEST_F(CliTest, Ints_Remove_Last_From_Empty_Stops) {
+TEST_F(CliTest, Ints_Resize_Without_Memory_Keeps_The_List) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
     start() int {
-      let numbers []int;
-      print("before");
-      ints::remove_last(&numbers);
-      print("after");
+      let list []int;
+      ints::add(&list, 7);
+      let err error := ints::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
       return 0;
     }
   )swa");
@@ -9608,19 +9640,19 @@ TEST_F(CliTest, Ints_Remove_Last_From_Empty_Stops) {
 
   std::string out, err;
   ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
-  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
-  EXPECT_EQ(readFile("out.txt"), "before");
-  EXPECT_EQ(readFile("err.txt"), "ints::remove_last: the list is empty\n");
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 7");
 }
 
-TEST_F(CliTest, Ints_Negative_Size_Stops) {
+TEST_F(CliTest, Floats_Resize_Without_Memory_Keeps_The_List) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
     start() int {
-      let numbers []int;
-      print("before");
-      ints::resize(&numbers, -1);
-      print("after");
+      let list []float;
+      floats::add(&list, 7.5);
+      let err error := floats::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
       return 0;
     }
   )swa");
@@ -9628,19 +9660,19 @@ TEST_F(CliTest, Ints_Negative_Size_Stops) {
 
   std::string out, err;
   ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
-  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
-  EXPECT_EQ(readFile("out.txt"), "before");
-  EXPECT_EQ(readFile("err.txt"), "ints::resize: the size cannot be negative\n");
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 7.5");
 }
 
-TEST_F(CliTest, Ints_Size_Too_Big_Stops) {
+TEST_F(CliTest, String_Lists_Resize_Without_Memory_Keeps_The_List) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
     start() int {
-      let numbers []int;
-      print("before");
-      ints::resize(&numbers, 536870912);
-      print("after");
+      let list []string;
+      string_lists::add(&list, "Awa");
+      let err error := string_lists::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
       return 0;
     }
   )swa");
@@ -9648,9 +9680,56 @@ TEST_F(CliTest, Ints_Size_Too_Big_Stops) {
 
   std::string out, err;
   ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
-  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
-  EXPECT_EQ(readFile("out.txt"), "before");
-  EXPECT_EQ(readFile("err.txt"), "ints::resize: the size is too big\n");
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 Awa");
+}
+
+TEST_F(CliTest, Ints_Add_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []int;
+      ints::add(&list, 7);
+      while ints::resize(&list, size(list) + 1000000) = zero {}
+      while ints::resize(&list, size(list) + 1000) = zero {}
+      let count int := size(list);
+      let err error := ints::add(&list, 1);
+      while err = zero {
+        count := count + 1;
+        err := ints::add(&list, 1);
+      }
+      print(err, "", size(list) = count, list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 7");
+}
+
+TEST_F(CliTest, Ints_Copy_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []int;
+      ints::resize(&list, 30000000);
+      let other []int, err error := ints::copy(list);
+      print(err, "", size(list), size(other));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  30000000 0");
 }
 
 TEST_F(CliTest, Strings_Letter_After_The_End_Stops) {
