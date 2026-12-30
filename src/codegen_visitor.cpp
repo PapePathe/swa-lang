@@ -510,6 +510,10 @@ void CodeGenVisitor::Visit(DeclarationExpr *expr) {
   log("Visit DeclarationExpr");
   auto typ = evaluate(expr->T.get());
 
+  if (expr->Constant && declareConstant(expr, typ)) {
+    return;
+  }
+
   if (driver->InsideFunction) {
     declareLocal(expr, typ);
   } else {
@@ -611,6 +615,22 @@ void CodeGenVisitor::Visit(TupleExpr *expr) {
   setLastValue(storage);
 }
 
+bool CodeGenVisitor::declareConstant(DeclarationExpr *expr, llvm::Type *type) {
+  auto *value = type->isArrayTy() ? nullptr
+                                  : constantElement(expr->Value.get(), type);
+  if (!value) {
+    return false;
+  }
+
+  if (driver->DebugInfo && driver->InsideFunction) {
+    declareLocal(expr, type);
+  } else if (driver->DebugInfo) {
+    declareGlobal(expr, type);
+  }
+  driver->currentSymbols->define(expr->Name, value, type);
+  return true;
+}
+
 void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
   const size_t sizeInBytes = driver->GetTypeSize(type);
   const bool onHeap = sizeInBytes > STACK_LIMIT_BYTES;
@@ -705,6 +725,10 @@ static bool isConstantElement(Expr *expr) {
     return true;
   }
 
+  if (auto *name = dynamic_cast<IdExpr *>(expr)) {
+    return name->Constant;
+  }
+
   if (auto *error = dynamic_cast<ErrorExpr *>(expr)) {
     return dynamic_cast<StrExpr *>(error->Message.get());
   }
@@ -740,6 +764,10 @@ llvm::Constant *CodeGenVisitor::constantElement(Expr *element,
   }
 
   auto *constant = llvm::dyn_cast<llvm::Constant>(evaluate(element));
+  if (auto *global = llvm::dyn_cast_or_null<llvm::GlobalVariable>(constant);
+      global && global->getValueType() == elementType) {
+    return global->getInitializer();
+  }
   if (!constant || constant->getType() != elementType) {
     return nullptr;
   }
@@ -848,7 +876,7 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
     }
     initializer = constantPartOfArrayLiteral(literal, arrayType);
   } else if (expr->Value) {
-    initializer = llvm::dyn_cast<llvm::Constant>(evaluate(expr->Value.get()));
+    initializer = constantElement(expr->Value.get(), type);
     if (!initializer) {
       throw std::logic_error("global variable without a constant value");
     }

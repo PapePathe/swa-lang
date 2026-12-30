@@ -85,7 +85,7 @@ std::unique_ptr<Expr> Parser::parseStatement() {
     return parsePrintFormatted();
   if (current().type == TokenType::PRINT)
     return parsePrint();
-  if (current().type == TokenType::LET)
+  if (current().type == TokenType::LET || current().type == TokenType::CONST)
     return parseDeclaration();
   if (current().type == TokenType::RETURN)
     return parseReturn();
@@ -855,10 +855,15 @@ std::unique_ptr<BlockExpr> Parser::parseBlock() {
 }
 
 std::unique_ptr<Expr> Parser::parseDeclaration() {
-  auto span = expect(TokenType::LET).span;
+  const bool constant = current().type == TokenType::CONST;
+  auto span = expect(constant ? TokenType::CONST : TokenType::LET).span;
   auto name = expect(TokenType::IDENTIFIER);
   auto typ = parseType();
   std::unique_ptr<Expr> value;
+
+  if (constant && current().type != TokenType::ASSIGNMENT) {
+    throw ConstantWithoutValue(Span::merge(span, typ->span), name.value);
+  }
 
   if (current().type == TokenType::COMMA) {
     Span variableSpan(name.span.start, typ->span.end);
@@ -877,8 +882,10 @@ std::unique_ptr<Expr> Parser::parseDeclaration() {
                         [](Span s) { return DeclarationWithoutSemicolon(s); });
   span.end = lasttok.span.end;
 
-  return std::make_unique<DeclarationExpr>(name.value, std::move(value),
-                                           std::move(typ), span);
+  auto declaration = std::make_unique<DeclarationExpr>(
+      name.value, std::move(value), std::move(typ), span);
+  declaration->Constant = constant;
+  return declaration;
 }
 
 std::unique_ptr<Expr>

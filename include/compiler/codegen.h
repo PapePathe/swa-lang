@@ -65,6 +65,7 @@ private:
                              llvm::Type *type);
   llvm::Value *emitCall(CallExpr *expr, llvm::Value *result);
   void declareLocal(DeclarationExpr *expr, llvm::Type *type);
+  bool declareConstant(DeclarationExpr *expr, llvm::Type *type);
   void declareGlobal(DeclarationExpr *expr, llvm::Type *type);
   void initializeStorage(llvm::Value *storage, llvm::Type *type, Expr *value);
   void copyInto(llvm::Value *storage, llvm::Value *source, llvm::Type *type);

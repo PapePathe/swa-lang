@@ -50,6 +50,7 @@ public:
 class IdExpr : public Expr {
 public:
   std::string Name = "";
+  bool Constant = false;
   IdExpr(std::string n, Span s) : Name(std::move(n)), Expr(s) {}
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
@@ -343,6 +344,8 @@ public:
   std::string Name;
   std::unique_ptr<Type> T;
   std::unique_ptr<Expr> Value;
+  std::string Module = "";
+  bool Constant = false;
   DeclarationExpr(std::string name, std::unique_ptr<Expr> value,
                   std::unique_ptr<Type> typ, Span s)
       : Name(std::move(name)), Value(std::move(value)), T(std::move(typ)),

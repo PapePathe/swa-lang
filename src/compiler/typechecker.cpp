@@ -1,6 +1,7 @@
 #include <ast/symboltable.h>
 #include <ast/type.h>
 #include <ast/visitor.h>
+#include <algorithm>
 #include <cmath>
 #include <compiler/compiler.h>
 #include <compiler/typechecker.h>
@@ -19,6 +20,7 @@
 #include <llvm/IR/Value.h>
 #include <llvm/Support/Casting.h>
 
+#include <map>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -139,14 +141,7 @@ void TypeCheckVisitor::visitProgram(
       declareStruct(definition);
     }
   }
-  for (auto &e : program->Exprs) {
-    if (auto *global = dynamic_cast<DeclarationExpr *>(e.get())) {
-      if (globals->findInScope(global->Name)) {
-        errors.push_back(GlobalDefinedTwice(global->span, global->Name));
-      }
-      e->Accept(*this);
-    }
-  }
+  checkGlobals(program);
   for (auto &e : program->Exprs) {
     if (e && !dynamic_cast<DeclarationExpr *>(e.get())) {
       e->Accept(*this);
@@ -159,15 +154,100 @@ void TypeCheckVisitor::visitProgram(
   driver->currentSymbols = oldTable;
 }
 
+void TypeCheckVisitor::checkGlobals(BlockExpr *program) {
+  std::set<std::string> names;
+  for (auto &e : program->Exprs) {
+    if (auto *global = dynamic_cast<DeclarationExpr *>(e.get())) {
+      if (!names.insert(global->Name).second) {
+        errors.push_back(GlobalDefinedTwice(global->span, global->Name));
+      } else if (global->Constant) {
+        uncheckedConstants[global->Name] = global;
+      }
+    }
+  }
+
+  for (auto &e : program->Exprs) {
+    auto *global = dynamic_cast<DeclarationExpr *>(e.get());
+    if (global &&
+        (!global->Constant || uncheckedConstants.count(global->Name))) {
+      checkGlobal(global);
+    }
+  }
+
+  std::map<const Expr *, size_t> order;
+  for (const auto *global : checkedGlobals) {
+    order.emplace(global, order.size() + 1);
+  }
+  std::stable_sort(program->Exprs.begin(), program->Exprs.end(),
+                   [&order](const auto &left, const auto &right) {
+                     auto first = order.find(left.get());
+                     auto second = order.find(right.get());
+                     return (first == order.end() ? 0 : first->second) <
+                            (second == order.end() ? 0 : second->second);
+                   });
+}
+
+void TypeCheckVisitor::checkGlobal(DeclarationExpr *global) {
+  const std::string enclosingModule = currentModule;
+  currentModule = global->Module;
+  if (global->Constant) {
+    uncheckedConstants.erase(global->Name);
+    constantsInProgress.insert(global->Name);
+  }
+  global->Accept(*this);
+  constantsInProgress.erase(global->Name);
+  checkedGlobals.push_back(global);
+  currentModule = enclosingModule;
+}
+
+bool TypeCheckVisitor::checkConstantFirst(const IdExpr *name) {
+  if (driver->currentSymbols != globals) {
+    return true;
+  }
+
+  const bool qualified = name->Name.find("::") != std::string::npos;
+  const std::string fullName = currentModule.empty() || qualified
+                                   ? name->Name
+                                   : currentModule + "::" + name->Name;
+  if (constantsInProgress.count(fullName)) {
+    errors.push_back(ConstantNeedsItself(name->span, name->Name));
+    return false;
+  }
+  if (auto constant = uncheckedConstants.find(fullName);
+      constant != uncheckedConstants.end()) {
+    checkGlobal(constant->second);
+  }
+  return true;
+}
+
+static bool canBeConstant(const Type *type) {
+  switch (type->GetKind()) {
+  case TypeKind::Int:
+  case TypeKind::Float:
+  case TypeKind::Byte:
+  case TypeKind::Bool:
+  case TypeKind::String:
+  case TypeKind::Error:
+    return true;
+  case TypeKind::Array:
+    return canBeConstant(elementType(type));
+  default:
+    return false;
+  }
+}
+
 void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   log("Visit DeclarationExpr");
-  if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Slice) {
+  if (expr->Constant && !canBeConstant(expr->T.get())) {
+    errors.push_back(UnsupportedConstant(expr->T->span, expr->T.get()));
+  } else if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Slice) {
     errors.push_back(UnsupportedGlobal(expr->span, expr->T.get()));
   }
 
   auto sym =
       std::make_unique<SwaSymbol>(std::move(expr->T.get()->Clone()),
                                   SwaSymbolKind::Variable, expr->Value.get());
+  sym->constant = expr->Constant;
 
   if (expr->Value.get() == nullptr) {
     log("Visit DeclarationExpr value is nil");
@@ -194,6 +274,14 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     log("Visit DeclarationExpr Var   Type = " + expr->T->GetName());
     errors.push_back(incompatibleType(
         expr->T.get(), expr->Value->datatype.get(), expr->Value->span));
+    return;
+  }
+
+  if (expr->Constant) {
+    if (canBeConstant(expr->T.get()) &&
+        !IsConstantExpression(expr->Value.get())) {
+      errors.push_back(ConstantNotKnown(expr->Value->span));
+    }
     return;
   }
 
@@ -248,11 +336,17 @@ SwaSymbol *TypeCheckVisitor::resolve(IdExpr *name) {
 
 void TypeCheckVisitor::Visit(IdExpr *expr) {
   log("Visit IdExpr");
+  if (!checkConstantFirst(expr)) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
+
   try {
     auto sym = resolve(expr);
     setLastSymbol(sym);
     log("Visit IdExpr type " + sym->type->GetName());
     expr->datatype = sym->type.get()->Clone();
+    expr->Constant = sym->constant;
   } catch (const std::runtime_error &) {
     errors.push_back(UnknownName(expr->span, expr->Name));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
@@ -331,6 +425,15 @@ bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
   return false;
 }
 
+bool TypeCheckVisitor::checkNotShared(const Expr *value, Span span) {
+  auto *variable = dynamic_cast<const IdExpr *>(storageRoot(value));
+  if (!variable || !variable->Constant) {
+    return true;
+  }
+  errors.push_back(ConstantShared(span, variable->Name));
+  return false;
+}
+
 void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
   expr->Target->Accept(*this);
   if (expr->Target->datatype->GetKind() == TypeKind::DirtyType) {
@@ -352,7 +455,8 @@ void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
-    if (!checkNotBorrowed(expr->Target.get(), expr->span)) {
+    if (!checkNotShared(root, expr->span) ||
+        !checkNotBorrowed(expr->Target.get(), expr->span)) {
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -407,6 +511,10 @@ bool TypeCheckVisitor::checkAssignable(const Expr *target) {
   auto symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
   if (symbol->kind != SwaSymbolKind::Variable) {
     errors.push_back(AssignmentToNonVariable(variable->span, variable->Name));
+    return false;
+  }
+  if (symbol->constant) {
+    errors.push_back(ConstantChanged(variable->span, variable->Name));
     return false;
   }
   symbol->initExpr = nullptr;
@@ -993,9 +1101,13 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
           if (!actual || actual->GetKind() == TypeKind::DirtyType) {
             continue;
           }
-          if (!canAssign(expected, actual) &&
-              !arrayDecaysTo(expected, actual) &&
-              !arrayToSlice(expected, actual)) {
+          if (canAssign(expected, actual)) {
+            continue;
+          }
+          if (arrayDecaysTo(expected, actual) ||
+              arrayToSlice(expected, actual)) {
+            checkNotShared(expr->Args[i].get(), expr->Args[i]->span);
+          } else {
             errors.push_back(IncompatibleArgument(expr->Args[i]->span, i + 1,
                                                   id->Name, expected, actual));
           }
@@ -1054,6 +1166,9 @@ void TypeCheckVisitor::Visit(Test_Expr *expr) {
 bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
   const bool isArray =
       expr->datatype && expr->datatype->GetKind() == TypeKind::Array;
+  if (auto *name = dynamic_cast<const IdExpr *>(expr)) {
+    return name->Constant;
+  }
   if (isArray && !dynamic_cast<const Array_Init_Expr *>(expr)) {
     return false;
   }
