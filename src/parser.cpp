@@ -708,6 +708,10 @@ std::unique_ptr<Type> Parser::parseType() {
     return std::make_unique<TypeByte>(span);
   }
 
+  if (tok.type == TokenType::ANY) {
+    return std::make_unique<TypeAny>(expect(TokenType::ANY).span);
+  }
+
   if (tok.type == TokenType::OPEN_BRACKET) {
     auto slice = true;
     auto span = expect(TokenType::OPEN_BRACKET).span;

@@ -292,6 +292,15 @@ TEST_F(LexerTest, Byte_Literals) {
   EXPECT_EQ(tokens[5].type, TokenType::UNKNOWN);
 }
 
+TEST_F(LexerTest, Any_In_Every_Dialect) {
+  for (const auto &[dialect, keywords] : DIALECTS) {
+    auto tokens = getTokens("any anyone", *keywords);
+    ASSERT_EQ(tokens.size(), 3) << dialect;
+    AssertTokenSpan(tokens[0], TokenType::ANY, "any", 0, 3);
+    AssertTokenSpan(tokens[1], TokenType::IDENTIFIER, "anyone", 4, 10);
+  }
+}
+
 TEST_F(LexerTest, BreakAndContinueInEveryDialect) {
   auto malinke = getTokens("lo taanye", KEYWORDS_MALINKE);
   ASSERT_EQ(malinke.size(), 3);
@@ -381,14 +390,14 @@ TEST_F(LexerTest, Size_In_Yoruba) {
 }
 
 TEST_F(LexerTest, AllDialectKeywordsAreEqual) {
-  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 39);
-  ASSERT_EQ(KEYWORDS_FRENCH.size(), 38);
-  ASSERT_EQ(KEYWORDS_MALINKE.size(), 38);
-  ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 38);
-  ASSERT_EQ(KEYWORDS_WOLOF.size(), 38);
-  ASSERT_EQ(KEYWORDS_IGBO.size(), 38);
-  ASSERT_EQ(KEYWORDS_SWAHILI.size(), 38);
-  ASSERT_EQ(KEYWORDS_YORUBA.size(), 38);
+  ASSERT_EQ(KEYWORDS_ENGLISH.size(), 40);
+  ASSERT_EQ(KEYWORDS_FRENCH.size(), 39);
+  ASSERT_EQ(KEYWORDS_MALINKE.size(), 39);
+  ASSERT_EQ(KEYWORDS_SOUSSOU.size(), 39);
+  ASSERT_EQ(KEYWORDS_WOLOF.size(), 39);
+  ASSERT_EQ(KEYWORDS_IGBO.size(), 39);
+  ASSERT_EQ(KEYWORDS_SWAHILI.size(), 39);
+  ASSERT_EQ(KEYWORDS_YORUBA.size(), 39);
 }
 
 TEST_F(LexerTest, FrencDialect) {

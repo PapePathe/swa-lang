@@ -144,9 +144,100 @@ void CodeGenVisitor::emitPrintValue(llvm::Value *value, Type *type,
   case TypeKind::Array:
     emitPrintArray(value, static_cast<TypeArray *>(type));
     return;
+  case TypeKind::Any:
+    builder.CreateCall(printAnyFunction(),
+                       {value, builder.getInt1(insideArray)});
+    return;
   default:
     throw std::runtime_error("Unsupported base type " + type->GetName());
   }
+}
+
+llvm::Function *CodeGenVisitor::printAnyFunction() {
+  const std::string name = "swa.print_any";
+  if (auto *existing = driver->Module->getFunction(name)) {
+    return existing;
+  }
+
+  auto &builder = driver->Builder;
+  llvm::IRBuilder<>::InsertPointGuard guard(builder);
+  builder.SetCurrentDebugLocation(llvm::DebugLoc());
+
+  auto *function = llvm::Function::Create(
+      llvm::FunctionType::get(builder.getVoidTy(),
+                              {anyType(), builder.getInt1Ty()}, false),
+      llvm::Function::InternalLinkage, name, driver->Module.get());
+  auto *any = function->getArg(0);
+  auto *insideArray = function->getArg(1);
+  auto newBlock = [&](const std::string &label) {
+    return llvm::BasicBlock::Create(driver->Context, label, function);
+  };
+
+  builder.SetInsertPoint(newBlock("entry"));
+  auto *print = builder.CreateSwitch(builder.CreateExtractValue(any, 0),
+                                     newBlock("unknown"));
+  builder.SetInsertPoint(print->getDefaultDest());
+  builder.CreateUnreachable();
+
+  auto beginCase = [&](AnyKind kind, const std::string &label) {
+    auto *block = newBlock(label);
+    print->addCase(builder.getInt32(static_cast<uint32_t>(kind)), block);
+    builder.SetInsertPoint(block);
+  };
+
+  beginCase(AnyKind::Zero, "zero");
+  emitPrintf("zero", {});
+  builder.CreateRetVoid();
+
+  auto printScalar = [&](Type &&type, const std::string &label) {
+    const AnyKind kind = *anyKind(&type);
+    beginCase(kind, label);
+    emitPrintValue(fromAny(any, kind), &type, false);
+    builder.CreateRetVoid();
+  };
+  printScalar(TypeBool(Span{}), "bool");
+  printScalar(TypeByte(Span{}), "byte");
+  printScalar(TypeInt(Span{}), "int");
+  printScalar(TypeFloat(Span{}), "float");
+
+  beginCase(AnyKind::String, "string");
+  auto *quote = builder.CreateSelect(insideArray,
+                                     builder.CreateGlobalString("\"", "quote"),
+                                     builder.CreateGlobalString("", "no_quote"));
+  emitPrintf("%s%s%s", {quote, fromAny(any, AnyKind::String), quote});
+  builder.CreateRetVoid();
+
+  beginCase(AnyKind::List, "list");
+  auto *slice = fromAny(any, AnyKind::List);
+  auto *data = builder.CreateExtractValue(slice, 0);
+  auto *size = builder.CreateExtractValue(slice, 1);
+  auto *first = builder.CreateGlobalString("", "print_first");
+  auto *next = builder.CreateGlobalString(", ", "print_next");
+  emitPrintf("[", {});
+  auto *before = builder.GetInsertBlock();
+  auto *condition = newBlock("condition");
+  auto *body = newBlock("body");
+  auto *end = newBlock("end");
+  builder.CreateBr(condition);
+
+  builder.SetInsertPoint(condition);
+  auto *index = builder.CreatePHI(builder.getInt32Ty(), 2, "index");
+  index->addIncoming(builder.getInt32(0), before);
+  builder.CreateCondBr(builder.CreateICmpSLT(index, size), body, end);
+
+  builder.SetInsertPoint(body);
+  auto *isFirst = builder.CreateICmpEQ(index, builder.getInt32(0));
+  emitPrintf("%s", {builder.CreateSelect(isFirst, first, next)});
+  auto *element = builder.CreateLoad(
+      anyType(), builder.CreateGEP(anyType(), data, index));
+  builder.CreateCall(function, {element, builder.getTrue()});
+  index->addIncoming(builder.CreateAdd(index, builder.getInt32(1)), body);
+  builder.CreateBr(condition);
+
+  builder.SetInsertPoint(end);
+  emitPrintf("]", {});
+  builder.CreateRetVoid();
+  return function;
 }
 
 void CodeGenVisitor::emitPrintArray(llvm::Value *address, TypeArray *type) {
@@ -291,6 +382,127 @@ static llvm::CmpInst::Predicate
 integerPredicate(llvm::CmpInst::Predicate predicate, llvm::Value *operand) {
   return isByte(operand) ? llvm::ICmpInst::getUnsignedPredicate(predicate)
                          : predicate;
+}
+
+llvm::StructType *CodeGenVisitor::anyType() {
+  return anyStorage(driver->Context);
+}
+
+llvm::Value *CodeGenVisitor::toAny(llvm::Value *value, const Type *type) {
+  auto &builder = driver->Builder;
+  auto *int64 = builder.getInt64Ty();
+  const AnyKind kind = *anyKind(type);
+  llvm::Value *size = builder.getInt32(0);
+  llvm::Value *data = value;
+
+  if (kind == AnyKind::List) {
+    data = builder.CreateExtractValue(value, 0);
+    size = builder.CreateExtractValue(value, 1);
+  }
+  if (kind == AnyKind::Float) {
+    data = builder.CreateBitCast(value, builder.getInt32Ty());
+  }
+  data = data->getType()->isPointerTy() ? builder.CreatePtrToInt(data, int64)
+                                        : builder.CreateZExt(data, int64);
+
+  llvm::Value *any = llvm::PoisonValue::get(anyType());
+  any = builder.CreateInsertValue(
+      any, builder.getInt32(static_cast<uint32_t>(kind)), 0);
+  any = builder.CreateInsertValue(any, size, 1);
+  return builder.CreateInsertValue(any, data, 2);
+}
+
+llvm::Value *CodeGenVisitor::fromAny(llvm::Value *any, AnyKind kind) {
+  auto &builder = driver->Builder;
+  auto *data = builder.CreateExtractValue(any, 2);
+
+  switch (kind) {
+  case AnyKind::Bool:
+    return builder.CreateTrunc(data, builder.getInt1Ty());
+  case AnyKind::Byte:
+    return builder.CreateTrunc(data, builder.getInt8Ty());
+  case AnyKind::Int:
+    return builder.CreateTrunc(data, builder.getInt32Ty());
+  case AnyKind::Float:
+    return builder.CreateBitCast(
+        builder.CreateTrunc(data, builder.getInt32Ty()), builder.getFloatTy());
+  case AnyKind::List:
+    return makeSlice(builder.CreateIntToPtr(data, builder.getPtrTy()),
+                     builder.CreateExtractValue(any, 1));
+  case AnyKind::String:
+  case AnyKind::Zero:
+    return builder.CreateIntToPtr(data, builder.getPtrTy());
+  }
+  throw std::logic_error("unknown kind of any");
+}
+
+llvm::Value *CodeGenVisitor::anyReadError(llvm::Value *kind,
+                                          AnyKind expected) {
+  auto &builder = driver->Builder;
+  const size_t wanted = static_cast<size_t>(expected);
+  const std::string name = "any_read_errors_" + std::to_string(wanted);
+  auto *type =
+      llvm::ArrayType::get(builder.getPtrTy(), ANY_KIND_NAMES.size());
+
+  auto *errors = driver->Module->getNamedGlobal(name);
+  if (!errors) {
+    std::vector<llvm::Constant *> texts;
+    for (size_t i = 0; i < ANY_KIND_NAMES.size(); ++i) {
+      if (i == wanted) {
+        texts.push_back(llvm::ConstantPointerNull::get(builder.getPtrTy()));
+        continue;
+      }
+      texts.push_back(
+          builder.CreateGlobalString("the value is " + ANY_KIND_NAMES[i] +
+                                     ", not " + ANY_KIND_NAMES[wanted]));
+    }
+    errors = new llvm::GlobalVariable(*driver->Module, type, true,
+                                      llvm::GlobalValue::PrivateLinkage,
+                                      llvm::ConstantArray::get(type, texts),
+                                      name);
+  }
+  return builder.CreateLoad(
+      builder.getPtrTy(),
+      builder.CreateInBoundsGEP(type, errors, {builder.getInt32(0), kind}));
+}
+
+void CodeGenVisitor::Visit(ToAnyExpr *expr) {
+  setLastValue(toAny(evaluateOperand(expr->Value.get()),
+                     expr->Value->datatype.get()));
+}
+
+void CodeGenVisitor::Visit(FromAnyExpr *expr) {
+  auto &builder = driver->Builder;
+  const AnyKind expected = *anyKind(expr->T.get());
+  auto *any = evaluateOperand(expr->Value.get());
+  auto *kind = builder.CreateExtractValue(any, 0);
+  auto *matches = builder.CreateICmpEQ(
+      kind, builder.getInt32(static_cast<uint32_t>(expected)));
+
+  auto *found = fromAny(any, expected);
+  llvm::Value *missing =
+      expected == AnyKind::String
+          ? static_cast<llvm::Value *>(builder.CreateGlobalString("", "empty"))
+          : llvm::Constant::getNullValue(found->getType());
+  llvm::Value *result =
+      llvm::PoisonValue::get(evaluate(expr->datatype.get()));
+  result = builder.CreateInsertValue(
+      result, builder.CreateSelect(matches, found, missing), 0);
+  setLastValue(
+      builder.CreateInsertValue(result, anyReadError(kind, expected), 1));
+}
+
+llvm::Value *CodeGenVisitor::isZeroAny(Expr *left, Expr *right) {
+  Expr *any = left->datatype->GetKind() == TypeKind::Any ? left : right;
+  auto &builder = driver->Builder;
+  return builder.CreateICmpEQ(
+      builder.CreateExtractValue(evaluateOperand(any), 0),
+      builder.getInt32(static_cast<uint32_t>(AnyKind::Zero)));
+}
+
+static bool comparesAny(const Expr *left, const Expr *right) {
+  return left->datatype->GetKind() == TypeKind::Any ||
+         right->datatype->GetKind() == TypeKind::Any;
 }
 
 llvm::Value *CodeGenVisitor::makeSlice(llvm::Value *data, llvm::Value *size) {
@@ -722,6 +934,10 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
 }
 
 static bool isConstantElement(Expr *expr) {
+  if (auto *any = dynamic_cast<ToAnyExpr *>(expr)) {
+    return isConstantElement(any->Value.get());
+  }
+
   if (dynamic_cast<NumberExpr *>(expr) || dynamic_cast<FloatExpr *>(expr) ||
       dynamic_cast<BoolExpr *>(expr) || dynamic_cast<StrExpr *>(expr) ||
       dynamic_cast<ZeroExpr *>(expr) || dynamic_cast<ByteExpr *>(expr)) {
@@ -1137,6 +1353,13 @@ llvm::Value *
 CodeGenVisitor::emitComparison(Expr *left, Expr *right,
                                llvm::CmpInst::Predicate intPredicate,
                                llvm::CmpInst::Predicate floatPredicate) {
+  if (comparesAny(left, right)) {
+    auto *zero = isZeroAny(left, right);
+    return intPredicate == llvm::CmpInst::ICMP_EQ
+               ? zero
+               : driver->Builder.CreateNot(zero);
+  }
+
   auto [l, r] = evaluate_bin_expr(left, right);
   auto predicate = l->getType()->isFloatingPointTy()
                        ? floatPredicate
@@ -1623,8 +1846,18 @@ CodeGenVisitor::AssertedComparison
 CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
                                     llvm::CmpInst::Predicate intPredicate,
                                     llvm::CmpInst::Predicate floatPredicate) {
-  auto [l, r] = evaluate_bin_expr(left, right);
   auto &b = driver->Builder;
+  if (comparesAny(left, right)) {
+    auto *zero = isZeroAny(left, right);
+    auto *isZeroText = b.CreateGlobalString("zero");
+    auto *text =
+        b.CreateSelect(zero, isZeroText, b.CreateGlobalString("another value"));
+    const bool anyFirst = left->datatype->GetKind() == TypeKind::Any;
+    return {intPredicate == llvm::CmpInst::ICMP_EQ ? zero : b.CreateNot(zero),
+            anyFirst ? text : isZeroText, anyFirst ? isZeroText : text, "%s"};
+  }
+
+  auto [l, r] = evaluate_bin_expr(left, right);
 
   if (left->datatype->GetKind() == TypeKind::String) {
     auto strcmpTy = llvm::FunctionType::get(
@@ -1866,6 +2099,7 @@ void CodeGenVisitor::Visit(TypeTuple *expr) {
   }
   setLastType(llvm::StructType::get(driver->Context, types));
 }
+void CodeGenVisitor::Visit(TypeAny *expr) { setLastType(anyType()); }
 void CodeGenVisitor::Visit(TypeError *expr) {
   setLastType(driver->Builder.getPtrTy());
 }

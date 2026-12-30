@@ -32,6 +32,7 @@ static const Messages ENGLISH = {
         {TypeKind::Float, "Float"},
         {TypeKind::Bool, "Bool"},
         {TypeKind::Byte, "Byte"},
+        {TypeKind::Any, "Any"},
         {TypeKind::String, "String"},
         {TypeKind::Error, "Error"},
         {TypeKind::Void, "Void"},
@@ -308,6 +309,19 @@ static const Messages ENGLISH = {
           "a slice parameter can only be indexed, measured or passed to a "
           "function",
           "to change the slice itself, take a pointer to it as parameter"}},
+        {ErrorId::AnyCannotHold,
+         {"Any cannot hold this value",
+          "a value of type {type} cannot go into Any",
+          "Any holds a bool, a byte, an int, a float, a string, zero or a "
+          "slice of Any"}},
+        {ErrorId::AnyReadWithoutError,
+         {"Reading a value from Any can fail",
+          "this may not be of type {type}",
+          "write a second variable for the error, such as: let value int, err "
+          "error := x;"}},
+        {ErrorId::AnyNotRead,
+         {"This value is still an Any", "its type is only known at run time",
+          "read it first, such as: let value int, err error := x;"}},
     }};
 
 static const Messages FRENCH = {
@@ -329,6 +343,7 @@ static const Messages FRENCH = {
         {TypeKind::Float, "decimal"},
         {TypeKind::Bool, "booleen"},
         {TypeKind::Byte, "octet"},
+        {TypeKind::Any, "any"},
         {TypeKind::String, "chaine"},
         {TypeKind::Error, "erreur"},
         {TypeKind::Void, "vide"},
@@ -627,6 +642,21 @@ static const Messages FRENCH = {
           "fonction",
           "pour changer le tableau lui-même, prenez un pointeur en "
           "paramètre"}},
+        {ErrorId::AnyCannotHold,
+         {"any ne peut pas contenir cette valeur",
+          "une valeur de type {type} n'entre pas dans any",
+          "any contient un booleen, un octet, un entier, un decimal, une "
+          "chaine, zero ou un tableau de any"}},
+        {ErrorId::AnyReadWithoutError,
+         {"lire une valeur dans any peut échouer",
+          "elle n'est peut-être pas de type {type}",
+          "ajoutez une variable pour l'erreur, comme : variable valeur entier, "
+          "err erreur := x;"}},
+        {ErrorId::AnyNotRead,
+         {"cette valeur est encore de type any",
+          "son type n'est connu qu'à l'exécution",
+          "lisez-la d'abord, comme : variable valeur entier, err erreur := "
+          "x;"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {

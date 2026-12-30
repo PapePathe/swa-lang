@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ast/any.h>
 #include <ast/expr.h>
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
@@ -81,6 +82,12 @@ private:
   void emitStructLiteralInto(StructLiteralExpr *literal, llvm::Value *storage,
                              llvm::Type *type);
   llvm::Value *errorText(llvm::Value *error);
+  llvm::StructType *anyType();
+  llvm::Value *toAny(llvm::Value *value, const Type *type);
+  llvm::Value *fromAny(llvm::Value *any, AnyKind kind);
+  llvm::Value *anyReadError(llvm::Value *kind, AnyKind expected);
+  llvm::Value *isZeroAny(Expr *left, Expr *right);
+  llvm::Function *printAnyFunction();
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);
@@ -159,6 +166,8 @@ public:
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(ByteExpr *expr);
+  void Visit(ToAnyExpr *expr);
+  void Visit(FromAnyExpr *expr);
   void Visit(SizeExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
@@ -209,6 +218,7 @@ public:
   virtual void Visit(TypeInt *expr);
   virtual void Visit(TypeFloat *expr);
   virtual void Visit(TypeString *expr);
+  virtual void Visit(TypeAny *expr);
   virtual void Visit(TypeError *expr);
   virtual void Visit(TypeVoid *expr);
   virtual void Visit(TypeBool *expr);

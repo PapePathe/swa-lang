@@ -51,6 +51,7 @@ public:
 
   void defineSwaSymbol(const std::string &name, std::unique_ptr<SwaSymbol> val);
   SwaSymbol *findInScope(const std::string &name) const;
+  SwaSymbol *findFunction(const std::string &name) const;
   SwaSymbol *lookupSwaSymbol(const std::string &name);
   SwaSymbol *lookupSwaFunc(const std::string &name);
   SymbolTable *getParent() const;

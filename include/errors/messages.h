@@ -102,6 +102,9 @@ enum class ErrorId {
   FieldOfNonStruct,
   NotAddressable,
   BorrowedSlice,
+  AnyCannotHold,
+  AnyReadWithoutError,
+  AnyNotRead,
 };
 
 struct Message {

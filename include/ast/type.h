@@ -20,6 +20,7 @@ enum class TypeKind {
   Float,
   Bool,
   Byte,
+  Any,
   String,
   Error,
   Void,
@@ -111,6 +112,21 @@ public:
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeByte>(span));
+  };
+};
+
+class TypeAny : public Type {
+public:
+  explicit TypeAny(Span s) : Type(s) {}
+  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  TypeKind GetKind() const override { return TypeKind::Any; }
+  std::string GetName() const override { return "Any"; };
+  bool IsEqual(const Type *other) const override {
+    return other->GetKind() == TypeKind::Any;
+  }
+
+  std::unique_ptr<Type> Clone() const override {
+    return std::make_unique<TypeAny>(span);
   };
 };
 

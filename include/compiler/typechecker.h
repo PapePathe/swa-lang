@@ -56,7 +56,12 @@ private:
   void declareStruct(StructDefExpr *definition);
   bool checkNotBorrowed(const Expr *value, Span span);
   const StructDefExpr *findStruct(const std::string &name, Span span);
-  const TypeTuple *evaluateTuple(Expr *value, size_t count);
+  const TypeTuple *evaluateTuple(std::unique_ptr<Expr> &value,
+                                 const std::vector<const Type *> &expected);
+  bool readAny(std::unique_ptr<Expr> &value,
+               const std::vector<const Type *> &expected);
+  bool convertTo(const Type *expected, std::unique_ptr<Expr> &value);
+  bool checkAnyRead(const Expr *value);
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, TokenType assertName);
   bool IsConstantExpression(const Expr *expr) const;
@@ -111,6 +116,8 @@ public:
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(ByteExpr *expr);
+  void Visit(ToAnyExpr *expr);
+  void Visit(FromAnyExpr *expr);
   void Visit(SizeExpr *expr);
   void Visit(ErrorExpr *expr);
   void Visit(ToStringExpr *expr);
@@ -161,6 +168,7 @@ public:
   virtual void Visit(TypeInt *expr);
   virtual void Visit(TypeFloat *expr);
   virtual void Visit(TypeString *expr);
+  virtual void Visit(TypeAny *expr);
   virtual void Visit(TypeError *expr);
   virtual void Visit(TypeVoid *expr);
   virtual void Visit(TypeBool *expr);

@@ -42,6 +42,15 @@ SwaSymbol *SymbolTable::findInScope(const std::string &name) const {
   return symbol == SwaSymbols.end() ? nullptr : symbol->second.get();
 }
 
+SwaSymbol *SymbolTable::findFunction(const std::string &name) const {
+  for (auto *scope = this; scope; scope = scope->Parent) {
+    if (auto *symbol = scope->findInScope(name)) {
+      return symbol->kind == SwaSymbolKind::Function ? symbol : nullptr;
+    }
+  }
+  return nullptr;
+}
+
 SwaSymbol *SymbolTable::lookupSwaSymbol(const std::string &name) {
   if (SwaSymbols.count(name)) {
     return SwaSymbols[name].get();
