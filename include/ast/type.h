@@ -29,6 +29,7 @@ enum class TypeKind {
   Pointer,
   Array,
   Slice,
+  Map,
   Tuple,
   DirtyType
 };
@@ -352,5 +353,20 @@ public:
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeSlice>(T->Clone(), span));
+  };
+};
+
+class TypeMap : public Type {
+public:
+  explicit TypeMap(Span s) : Type(s) {}
+  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  TypeKind GetKind() const override { return TypeKind::Map; }
+  std::string GetName() const override { return "Map[String, Any]"; };
+  bool IsEqual(const Type *other) const override {
+    return other->GetKind() == TypeKind::Map;
+  }
+
+  std::unique_ptr<Type> Clone() const override {
+    return std::make_unique<TypeMap>(span);
   };
 };

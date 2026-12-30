@@ -210,36 +210,52 @@ llvm::Function *CodeGenVisitor::printAnyFunction() {
   emitPrintf("%s%s%s", {quote, fromAny(any, AnyKind::String), quote});
   builder.CreateRetVoid();
 
-  beginCase(AnyKind::List, "list");
-  auto *slice = fromAny(any, AnyKind::List);
-  auto *data = builder.CreateExtractValue(slice, 0);
-  auto *size = builder.CreateExtractValue(slice, 1);
   auto *first = builder.CreateGlobalString("", "print_first");
   auto *next = builder.CreateGlobalString(", ", "print_next");
-  emitPrintf("[", {});
-  auto *before = builder.GetInsertBlock();
-  auto *condition = newBlock("condition");
-  auto *body = newBlock("body");
-  auto *end = newBlock("end");
-  builder.CreateBr(condition);
+  auto printElements = [&](AnyKind kind, const std::string &label,
+                           const std::string &open, const std::string &close,
+                           llvm::Type *element,
+                           const std::function<void(llvm::Value *)> &print) {
+    beginCase(kind, label);
+    auto *collection = fromAny(any, kind);
+    auto *data = builder.CreateExtractValue(collection, 0);
+    auto *size = builder.CreateExtractValue(collection, 1);
+    emitPrintf(open, {});
+    auto *before = builder.GetInsertBlock();
+    auto *condition = newBlock("condition");
+    auto *body = newBlock("body");
+    auto *end = newBlock("end");
+    builder.CreateBr(condition);
 
-  builder.SetInsertPoint(condition);
-  auto *index = builder.CreatePHI(builder.getInt32Ty(), 2, "index");
-  index->addIncoming(builder.getInt32(0), before);
-  builder.CreateCondBr(builder.CreateICmpSLT(index, size), body, end);
+    builder.SetInsertPoint(condition);
+    auto *index = builder.CreatePHI(builder.getInt32Ty(), 2, "index");
+    index->addIncoming(builder.getInt32(0), before);
+    builder.CreateCondBr(builder.CreateICmpSLT(index, size), body, end);
 
-  builder.SetInsertPoint(body);
-  auto *isFirst = builder.CreateICmpEQ(index, builder.getInt32(0));
-  emitPrintf("%s", {builder.CreateSelect(isFirst, first, next)});
-  auto *element = builder.CreateLoad(
-      anyType(), builder.CreateGEP(anyType(), data, index));
-  builder.CreateCall(function, {element, builder.getTrue()});
-  index->addIncoming(builder.CreateAdd(index, builder.getInt32(1)), body);
-  builder.CreateBr(condition);
+    builder.SetInsertPoint(body);
+    auto *isFirst = builder.CreateICmpEQ(index, builder.getInt32(0));
+    emitPrintf("%s", {builder.CreateSelect(isFirst, first, next)});
+    print(builder.CreateLoad(element, builder.CreateGEP(element, data, index)));
+    index->addIncoming(builder.CreateAdd(index, builder.getInt32(1)), body);
+    builder.CreateBr(condition);
 
-  builder.SetInsertPoint(end);
-  emitPrintf("]", {});
-  builder.CreateRetVoid();
+    builder.SetInsertPoint(end);
+    emitPrintf(close, {});
+    builder.CreateRetVoid();
+  };
+
+  printElements(AnyKind::List, "list", "[", "]", anyType(),
+                [&](llvm::Value *element) {
+                  builder.CreateCall(function, {element, builder.getTrue()});
+                });
+
+  auto *pair =
+      llvm::StructType::get(driver->Context, {builder.getPtrTy(), anyType()});
+  printElements(AnyKind::Map, "map", "{", "}", pair, [&](llvm::Value *element) {
+    emitPrintf("\"%s\": ", {builder.CreateExtractValue(element, 0)});
+    builder.CreateCall(
+        function, {builder.CreateExtractValue(element, 1), builder.getTrue()});
+  });
   return function;
 }
 
@@ -398,7 +414,7 @@ llvm::Value *CodeGenVisitor::toAny(llvm::Value *value, const Type *type) {
   llvm::Value *size = builder.getInt32(0);
   llvm::Value *data = value;
 
-  if (kind == AnyKind::List) {
+  if (kind == AnyKind::List || kind == AnyKind::Map) {
     data = builder.CreateExtractValue(value, 0);
     size = builder.CreateExtractValue(value, 1);
   }
@@ -430,6 +446,7 @@ llvm::Value *CodeGenVisitor::fromAny(llvm::Value *any, AnyKind kind) {
     return builder.CreateBitCast(
         builder.CreateTrunc(data, builder.getInt32Ty()), builder.getFloatTy());
   case AnyKind::List:
+  case AnyKind::Map:
     return makeSlice(builder.CreateIntToPtr(data, builder.getPtrTy()),
                      builder.CreateExtractValue(any, 1));
   case AnyKind::String:
@@ -2081,6 +2098,11 @@ void CodeGenVisitor::Visit(FloatExpr *expr) {
 // Types
 
 void CodeGenVisitor::Visit(TypeSlice *expr) {
+  setLastType(
+      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
+                                              driver->Builder.getInt32Ty()}));
+}
+void CodeGenVisitor::Visit(TypeMap *expr) {
   setLastType(
       llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
                                               driver->Builder.getInt32Ty()}));

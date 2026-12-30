@@ -41,8 +41,10 @@ static const Messages ENGLISH = {
         {TypeKind::Pointer, "Pointer"},
         {TypeKind::Array, "Array"},
         {TypeKind::Slice, "Slice"},
+        {TypeKind::Map, "Map"},
         {TypeKind::DirtyType, "Dirty(TypeChecking failed)"},
     },
+    {{TypeKind::Slice, "list"}, {TypeKind::Map, "map"}},
     {
         {ErrorId::MissingDialectLine,
          {"missing dialect line", "",
@@ -64,6 +66,12 @@ static const Messages ENGLISH = {
          {"Unexpected end of file. Expected: {expected}", "", ""}},
         {ErrorId::UnexpectedToken, {"Unexpected token: ```{token}```", "", ""}},
         {ErrorId::UnexpectedType, {"Unexpected type: ```{token}```", "", ""}},
+        {ErrorId::ReservedName,
+         {"{name} cannot be a name", "it is a word of the language",
+          "choose another name"}},
+        {ErrorId::UnsupportedMap,
+         {"unsupported map type", "the keys must be texts, and the values any",
+          "write {map}[{string}]{any}"}},
         {ErrorId::ExpectedExpression,
          {"Expected expression but got {token}", "", ""}},
         {ErrorId::UnclosedCall,
@@ -127,6 +135,10 @@ static const Messages ENGLISH = {
          {"Unsupported global variable",
           "a global variable cannot be of type {type}",
           "give the array a size, for example [10]int"}},
+        {ErrorId::UnsupportedGlobalMap,
+         {"Unsupported global variable", "a global variable cannot be a map",
+          "declare the map in a function, and pass it to the functions that "
+          "use it"}},
         {ErrorId::GlobalNotConstant,
          {"Global variable initializers must be constant",
           "use a literal or arithmetic on literals", ""}},
@@ -330,18 +342,23 @@ static const Messages ENGLISH = {
           "a slice parameter can only be indexed, measured or passed to a "
           "function",
           "to change the slice itself, take a pointer to it as parameter"}},
+        {ErrorId::BorrowedMap,
+         {"The map {name} is borrowed",
+          "a map parameter can only be read, measured or passed to a function",
+          "to change the map itself, take a pointer to it as parameter"}},
         {ErrorId::ListGivenAway,
-         {"The list {name} was given away",
+         {"The {collection} {name} was given away",
           "it now belongs to what it was stored in",
-          "finish the list before storing it, or store a copy"}},
+          "finish the {collection} before storing it, or store a copy"}},
         {ErrorId::ListGivenInLoop,
-         {"The list {name} would be given away twice",
-          "the loop can store the same list again",
-          "declare the list inside the loop, to have a new one each time"}},
+         {"The {collection} {name} would be given away twice",
+          "the loop can store the same {collection} again",
+          "declare the {collection} inside the loop, to have a new one each "
+          "time"}},
         {ErrorId::ListReadFromAny,
-         {"The list {name} is borrowed",
+         {"The {collection} {name} is borrowed",
           "it was read from an Any, which still owns it",
-          "to change the list, make a copy of it first"}},
+          "to change the {collection}, make a copy of it first"}},
         {ErrorId::AnyCannotHold,
          {"Any cannot hold this value",
           "a value of type {type} cannot go into Any",
@@ -402,7 +419,9 @@ static const Messages FRENCH = {
         {TypeKind::Pointer, "pointeur"},
         {TypeKind::Array, "tableau"},
         {TypeKind::Slice, "tableau"},
+        {TypeKind::Map, "map"},
     },
+    {{TypeKind::Slice, "liste"}, {TypeKind::Map, "map"}},
     {
         {ErrorId::MissingDialectLine,
          {"la ligne du dialecte est absente", "",
@@ -427,6 +446,13 @@ static const Messages FRENCH = {
         {ErrorId::UnexpectedToken,
          {"élément inattendu : ```{token}```", "", ""}},
         {ErrorId::UnexpectedType, {"type inattendu : ```{token}```", "", ""}},
+        {ErrorId::ReservedName,
+         {"{name} ne peut pas être un nom", "c'est un mot du langage",
+          "choisissez un autre nom"}},
+        {ErrorId::UnsupportedMap,
+         {"type de map impossible",
+          "les clés doivent être des textes, et les valeurs des any",
+          "écrivez {map}[{string}]{any}"}},
         {ErrorId::ExpectedExpression,
          {"une expression est attendue, mais on trouve {token}", "", ""}},
         {ErrorId::UnclosedCall,
@@ -489,6 +515,11 @@ static const Messages FRENCH = {
          {"variable globale impossible",
           "une variable globale ne peut pas être de type {type}",
           "donnez une taille au tableau, par exemple [10]entier"}},
+        {ErrorId::UnsupportedGlobalMap,
+         {"variable globale impossible",
+          "une variable globale ne peut pas être une map",
+          "déclarez la map dans une fonction, et passez-la aux fonctions qui "
+          "l'utilisent"}},
         {ErrorId::GlobalNotConstant,
          {"la valeur d'une variable globale doit être constante",
           "utilisez une valeur simple ou un calcul sur des valeurs simples",
@@ -711,19 +742,24 @@ static const Messages FRENCH = {
           "fonction",
           "pour changer le tableau lui-même, prenez un pointeur en "
           "paramètre"}},
+        {ErrorId::BorrowedMap,
+         {"la map {name} est empruntée",
+          "un tel paramètre peut seulement être lu, mesuré ou passé à une "
+          "fonction",
+          "pour changer la map elle-même, prenez un pointeur en paramètre"}},
         {ErrorId::ListGivenAway,
-         {"la liste {name} a été donnée",
+         {"la {collection} {name} a été donnée",
           "elle appartient maintenant à ce qui l'a reçue",
-          "terminez la liste avant de la ranger, ou rangez une copie"}},
+          "terminez la {collection} avant de la ranger, ou rangez une copie"}},
         {ErrorId::ListGivenInLoop,
-         {"la liste {name} serait donnée deux fois",
-          "la boucle peut ranger la même liste à nouveau",
-          "déclarez la liste dans la boucle, pour en avoir une nouvelle à "
-          "chaque tour"}},
+         {"la {collection} {name} serait donnée deux fois",
+          "la boucle peut ranger la même {collection} à nouveau",
+          "déclarez la {collection} dans la boucle, pour en avoir une nouvelle "
+          "à chaque tour"}},
         {ErrorId::ListReadFromAny,
-         {"la liste {name} est empruntée",
+         {"la {collection} {name} est empruntée",
           "elle a été lue dans un any, qui la possède toujours",
-          "pour changer la liste, faites-en d'abord une copie"}},
+          "pour changer la {collection}, faites-en d'abord une copie"}},
         {ErrorId::AnyCannotHold,
          {"any ne peut pas contenir cette valeur",
           "une valeur de type {type} n'entre pas dans any",
@@ -798,4 +834,11 @@ std::string typeWord(TypeKind kind, const std::string &dialect) {
   const auto &types = messagesFor(dialect).types;
   auto found = types.find(kind);
   return found == types.end() ? ENGLISH.types.at(kind) : found->second;
+}
+
+std::string collectionWord(TypeKind kind, const std::string &dialect) {
+  const auto &collections = messagesFor(dialect).collections;
+  auto found = collections.find(kind);
+  return found == collections.end() ? ENGLISH.collections.at(kind)
+                                    : found->second;
 }

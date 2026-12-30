@@ -42,6 +42,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "BYTE";
   case TokenType::ANY:
     return "ANY";
+  case TokenType::MAP:
+    return "MAP";
   case TokenType::STRUCT:
     return "STRUCT";
   case TokenType::PRINT_F:

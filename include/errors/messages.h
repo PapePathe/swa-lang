@@ -17,6 +17,8 @@ enum class ErrorId {
   UnexpectedEndOfFile,
   UnexpectedToken,
   UnexpectedType,
+  ReservedName,
+  UnsupportedMap,
   ExpectedExpression,
   UnclosedCall,
   UnclosedIndex,
@@ -39,6 +41,7 @@ enum class ErrorId {
   SingleReturnType,
   UnknownName,
   UnsupportedGlobal,
+  UnsupportedGlobalMap,
   GlobalNotConstant,
   ConstantNotKnown,
   UnsupportedConstant,
@@ -107,6 +110,7 @@ enum class ErrorId {
   FieldOfNonStruct,
   NotAddressable,
   BorrowedSlice,
+  BorrowedMap,
   ListGivenAway,
   ListGivenInLoop,
   ListReadFromAny,
@@ -132,6 +136,7 @@ struct Messages {
   std::string helpWord;
   std::unordered_map<TokenType, std::string> tokens;
   std::unordered_map<TypeKind, std::string> types;
+  std::unordered_map<TypeKind, std::string> collections;
   std::unordered_map<ErrorId, Message> errors;
 };
 
@@ -141,3 +146,4 @@ const Messages &messagesFor(const std::string &dialect);
 const Message &messageFor(ErrorId id, const std::string &dialect);
 std::string tokenName(TokenType type, const std::string &dialect);
 std::string typeWord(TypeKind kind, const std::string &dialect);
+std::string collectionWord(TypeKind kind, const std::string &dialect);

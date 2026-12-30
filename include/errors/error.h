@@ -11,7 +11,8 @@
 
 class Type;
 
-using Fact = std::variant<std::string, TokenType, std::shared_ptr<const Type>>;
+using Fact =
+    std::variant<std::string, TokenType, TypeKind, std::shared_ptr<const Type>>;
 using Facts = std::unordered_map<std::string, Fact>;
 
 Fact typeFact(const Type *type);

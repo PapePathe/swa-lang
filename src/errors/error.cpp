@@ -38,6 +38,9 @@ static std::string factText(const Fact &fact, const std::string &dialect) {
   if (auto *type = std::get_if<TokenType>(&fact)) {
     return tokenName(*type, dialect);
   }
+  if (const auto *kind = std::get_if<TypeKind>(&fact)) {
+    return collectionWord(*kind, dialect);
+  }
   if (auto *type = std::get_if<std::shared_ptr<const Type>>(&fact)) {
     return typeName(type->get(), dialect);
   }

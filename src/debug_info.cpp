@@ -91,8 +91,8 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
     created = builder.createPointerType(pointeeType, pointerBits);
     break;
   }
-  case TypeKind::Slice: {
-    const Type *element = static_cast<const TypeSlice *>(swaType)->T.get();
+  case TypeKind::Slice:
+  case TypeKind::Map: {
     TypeInt size(swaType->span);
     auto member = [&](const char *name, llvm::DIType *memberType,
                       uint64_t offset) {
@@ -100,12 +100,23 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
                                       memberType->getSizeInBits(), 0, offset,
                                       llvm::DINode::FlagZero, memberType);
     };
+    llvm::DIType *element = nullptr;
+    if (swaType->GetKind() == TypeKind::Slice) {
+      element = type(static_cast<const TypeSlice *>(swaType)->T.get());
+    } else {
+      TypeString text(swaType->span);
+      TypeAny any(swaType->span);
+      element = builder.createStructType(
+          compileUnit, "pair", nullptr, 0, uint64_t{3} * pointerBits, 0,
+          llvm::DINode::FlagZero, nullptr,
+          builder.getOrCreateArray({member("key", type(&text), 0),
+                                    member("value", type(&any), pointerBits)}));
+    }
     created = builder.createStructType(
         compileUnit, key, nullptr, 0, 2 * pointerBits, 0,
         llvm::DINode::FlagZero, nullptr,
         builder.getOrCreateArray(
-            {member("data",
-                    builder.createPointerType(type(element), pointerBits), 0),
+            {member("data", builder.createPointerType(element, pointerBits), 0),
              member("size", type(&size), pointerBits)}));
     break;
   }

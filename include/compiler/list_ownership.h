@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ast/type.h>
 #include <lexer/lexer.h>
 
 #include <cstddef>
@@ -10,6 +11,7 @@
 struct UnavailableList {
   enum Reason { GivenAway, ReadFromAny };
   Reason reason;
+  TypeKind collection;
   std::string name;
   Span span;
   bool renewedInLoop;

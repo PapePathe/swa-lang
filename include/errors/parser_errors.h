@@ -24,6 +24,21 @@ public:
       : SwaError(ErrorId::UnexpectedType, span, {{"token", token}}) {}
 };
 
+class ReservedName : public SwaError {
+public:
+  ReservedName(Span span, const std::string &name)
+      : SwaError(ErrorId::ReservedName, span, {{"name", name}}) {}
+};
+
+class UnsupportedMap : public SwaError {
+public:
+  explicit UnsupportedMap(Span span)
+      : SwaError(ErrorId::UnsupportedMap, span,
+                 {{"map", TokenType::MAP},
+                  {"string", TokenType::STRING},
+                  {"any", TokenType::ANY}}) {}
+};
+
 class ExpectedExpression : public SwaError {
 public:
   ExpectedExpression(Span span, const std::string &token)
