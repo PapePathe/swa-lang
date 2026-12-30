@@ -1,0 +1,36 @@
+dialect:english;
+
+struct Rectangle {
+  width float,
+  height float,
+}
+
+dep "./shapes" {
+  func add(a int, b int) int;
+  func greet(name string);
+  func area(shape *Rectangle) float;
+  func grow(shape *Rectangle, factor float);
+}
+
+start() int {
+  greet("Swa");
+  print_f("2 + 3 = %d\n", add(2, 3));
+
+  let shape Rectangle := Rectangle{width: 3.0, height: 4.0};
+  print_f("area: %f\n", area(&shape));
+
+  grow(&shape, 2.0);
+  print_f("after grow: %f x %f\n", shape.width, shape.height);
+  return 0;
+}
+
+test "add" {
+  assert_equal add(2, 3), 5;
+}
+
+test "grow changes the struct" {
+  let shape Rectangle := Rectangle{width: 1.0, height: 2.0};
+  grow(&shape, 3.0);
+  assert_equal shape.width, 3.0;
+  assert_equal area(&shape), 18.0;
+}
