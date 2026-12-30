@@ -6,10 +6,17 @@ dep "c" {
   func memmove(text string, same string, bytes int) *StringLetters;
   func memcpy(to *int, from *byte, bytes int) *int;
   func strncpy(to *byte, from *int, bytes int) *byte;
+  func wmemmove(text *string, same *string, count int) *StringHolder;
+  func strdup(text string) string;
+  func free(text string);
 }
 
 struct StringLetters {
   at [2147483647]byte,
+}
+
+struct StringHolder {
+  text string,
 }
 
 func letters(text string) *StringLetters {
@@ -54,6 +61,46 @@ func from_code(code int) byte {
   let letter byte;
   strncpy(&letter, &from, 1);
   return letter;
+}
+
+func release(text *string) {
+  let nothing string;
+  let box *StringHolder := wmemmove(text, text, 0);
+  free(box.text);
+  box.text := nothing;
+}
+
+test "release empties the variable" {
+  let text string := strdup("42");
+  release(&text);
+  assert_equal length(text), 0;
+}
+
+test "release twice does nothing more" {
+  let text string := strdup("42");
+  release(&text);
+  release(&text);
+  assert_equal length(text), 0;
+}
+
+test "release of a variable without a text" {
+  let text string;
+  release(&text);
+  assert_equal length(text), 0;
+}
+
+test "release leaves the other texts" {
+  let text string := strdup("42");
+  let other string := strdup("43");
+  release(&text);
+  assert_equal other, "43";
+}
+
+test "a released variable can be used again" {
+  let text string := strdup("42");
+  release(&text);
+  text := strdup("43");
+  assert_equal text, "43";
 }
 
 test "length" {
