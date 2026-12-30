@@ -94,3 +94,54 @@ start() int {
   print_f("after release: %s\n", string(err));
   return 0;
 }
+
+test "add" {
+  let people []Person;
+  assert_equal add(&people, Person{name: "Awa", age: 36}), zero;
+  assert_equal add(&people, Person{name: "Moussa", age: 52}), zero;
+  assert_equal size(people), 2;
+  assert_equal people[0].name, "Awa";
+  assert_equal people[0].age, 36;
+  assert_equal people[1].name, "Moussa";
+  assert_equal people[1].age, 52;
+  release(&people);
+}
+
+test "add many people" {
+  let people []Person;
+  let i int := 0;
+  while i < 1000 {
+    assert_equal add(&people, Person{name: "Awa", age: i}), zero;
+    i := i + 1;
+  }
+  assert_equal size(people), 1000;
+  assert_equal people[0].age, 0;
+  assert_equal people[999].age, 999;
+  release(&people);
+}
+
+test "release" {
+  let people []Person;
+  add(&people, Person{name: "Awa", age: 36});
+  release(&people);
+  assert_equal size(people), 0;
+  assert_equal add(&people, Person{name: "Fatou", age: 28}), zero;
+  assert_equal people[0].name, "Fatou";
+  release(&people);
+}
+
+test "oldest" {
+  let people [3]Person;
+  people[0] := Person{name: "Awa", age: 36};
+  people[1] := Person{name: "Moussa", age: 52};
+  people[2] := Person{name: "Fatou", age: 52};
+  let person Person, err error := oldest(people);
+  assert_equal err, zero;
+  assert_equal person.name, "Moussa";
+}
+
+test "oldest of an empty list" {
+  let people []Person;
+  let person Person, err error := oldest(people);
+  assert_equal string(err), "the list is empty";
+}
