@@ -1,0 +1,80 @@
+dialect:english;
+
+func direction() float {
+  if IsKeyDown(raylib::KEY_UP) {
+    return -1.0;
+  }
+  if IsKeyDown(raylib::KEY_DOWN) {
+    return 1.0;
+  }
+  return 0.0;
+}
+
+func draw_paddle(x float, y float, paint int) {
+  DrawRectangle(ints::from_float(x), ints::from_float(y),
+                ints::from_float(rules::PADDLE_WIDTH),
+                ints::from_float(rules::PADDLE_HEIGHT), paint);
+}
+
+func draw_net(paint int) {
+  let x int := ints::from_float(rules::WIDTH) / 2 - 1;
+  let y int := 8;
+  while y < ints::from_float(rules::HEIGHT) {
+    DrawRectangle(x, y, 2, 14, paint);
+    y := y + 28;
+  }
+}
+
+func draw(game *Game) {
+  let digits [6]string := ["0", "1", "2", "3", "4", "5"];
+  let night int := raylib::color(18, 24, 38, 255);
+  let grey int := raylib::color(90, 102, 125, 255);
+  let green int := raylib::color(80, 220, 140, 255);
+  let orange int := raylib::color(255, 150, 70, 255);
+  let middle int := ints::from_float(rules::WIDTH) / 2;
+
+  ClearBackground(night);
+  draw_net(grey);
+  raylib::draw_centered(digits[game.player.score], middle - 70, 24, 60, green);
+  raylib::draw_centered(digits[game.computer.score], middle + 70, 24, 60,
+                        orange);
+  draw_paddle(rules::player_x(), game.player.y, green);
+  draw_paddle(rules::computer_x(), game.computer.y, orange);
+
+  if rules::is_over(game) {
+    let message string := "The computer wins";
+    if rules::player_won(game) {
+      message := "You win!";
+    }
+    raylib::draw_centered(message, middle, 180, 40, raylib::WHITE);
+    raylib::draw_centered("Press space to play again", middle, 240, 20, grey);
+    return;
+  }
+  DrawCircle(ints::from_float(game.ball.x), ints::from_float(game.ball.y),
+             rules::BALL_RADIUS, raylib::WHITE);
+}
+
+start() int {
+  SetTraceLogLevel(raylib::LOG_WARNING);
+  InitWindow(ints::from_float(rules::WIDTH), ints::from_float(rules::HEIGHT),
+             "Pong in Swa");
+  SetTargetFPS(60);
+
+  let game Game := rules::new_game();
+  while !WindowShouldClose() {
+    if rules::is_over(&game) && IsKeyPressed(raylib::KEY_SPACE) {
+      game := rules::new_game();
+    }
+    rules::update(&game, direction(), GetFrameTime());
+
+    BeginDrawing();
+    rlPushMatrix();
+    raylib::fit_to_window(rules::WIDTH, rules::HEIGHT);
+    draw(&game);
+    rlPopMatrix();
+    EndDrawing();
+  }
+
+  CloseWindow();
+  return 0;
+}

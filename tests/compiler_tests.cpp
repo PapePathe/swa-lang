@@ -13432,6 +13432,85 @@ TEST_F(CliTest, Slice_Of_Structs_Example_Tests) {
                  "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(CliTest, Pong_Example_Rules) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/raylib/rules.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_limit_keeps_a_number_between_the_two_others\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_limit_raises_a_small_number\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_limit_lowers_a_big_number\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_serve_starts_in_the_middle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_new_game_starts_without_points\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_new_game_sends_the_ball_to_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_moves_down\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_stops_at_the_top\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_stops_at_the_bottom\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_follow_ball_goes_down_to_a_low_ball\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_follow_ball_does_not_pass_the_ball\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_ball_uses_the_speed_and_the_time\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_sends_the_ball_down_from_the_top\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_sends_the_ball_up_from_the_bottom\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_does_not_turn_a_ball_that_is_leaving_the_wall\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_a_ball_on_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_nothing_when_the_ball_is_in_front_of_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_nothing_when_the_ball_is_below_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_near_the_top_sends_the_ball_up\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_near_the_bottom_sends_the_ball_down\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_in_the_middle_is_never_flat\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_hit_turns_the_ball_and_makes_it_faster\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_hit_keeps_the_speed_below_the_limit\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_paddles_sends_the_ball_back_from_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_paddles_sends_the_ball_back_from_the_computer\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_gives_a_point_to_the_computer\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_gives_a_point_to_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_serves_again_after_a_point\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_is_over_is_false_at_the_start\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_is_over_when_the_computer_has_enough_points\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_step_moves_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_step_does_nothing_when_the_game_is_over\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_moves_the_ball_for_the_whole_frame\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_does_not_let_a_fast_ball_cross_a_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_ends_the_game_when_the_player_does_not_move\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(CliTest, Postgres_Example_Tests) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +

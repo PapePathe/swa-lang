@@ -1,0 +1,395 @@
+dialect:english;
+
+const WIDTH float := 800.0;
+const HEIGHT float := 450.0;
+
+const PADDLE_WIDTH float := 12.0;
+const PADDLE_HEIGHT float := 80.0;
+const PADDLE_MARGIN float := 30.0;
+const PLAYER_SPEED float := 420.0;
+const COMPUTER_SPEED float := 230.0;
+
+const BALL_RADIUS float := 8.0;
+const SERVE_SPEED float := 320.0;
+const SERVE_SLOPE float := 120.0;
+const HIT_SPEED_UP float := 25.0;
+const MOST_SPEED float := 800.0;
+const LEAST_SLOPE float := 60.0;
+const MOST_SLOPE float := 360.0;
+
+const STEP float := 0.01;
+const LONGEST_FRAME float := 0.25;
+const WINNING_SCORE int := 5;
+
+struct Ball {
+  x float,
+  y float,
+  speed_x float,
+  speed_y float,
+}
+
+struct Paddle {
+  y float,
+  score int,
+}
+
+struct Game {
+  ball Ball,
+  player Paddle,
+  computer Paddle,
+}
+
+func limit(number float, low float, high float) float {
+  if number < low {
+    return low;
+  }
+  if number > high {
+    return high;
+  }
+  return number;
+}
+
+test "limit keeps a number between the two others" {
+  assert_equal limit(5.0, 0.0, 10.0), 5.0;
+}
+
+test "limit raises a small number" {
+  assert_equal limit(-1.0, 0.0, 10.0), 0.0;
+}
+
+test "limit lowers a big number" {
+  assert_equal limit(11.0, 0.0, 10.0), 10.0;
+}
+
+func serve(speed_x float, speed_y float) Ball {
+  return Ball{
+    x: WIDTH / 2.0,
+    y: HEIGHT / 2.0,
+    speed_x: speed_x,
+    speed_y: speed_y
+  };
+}
+
+test "serve starts in the middle" {
+  let ball Ball := serve(100.0, 0.0);
+  assert_equal ball.x, 400.0;
+  assert_equal ball.y, 225.0;
+}
+
+func new_game() Game {
+  let middle float := (HEIGHT - PADDLE_HEIGHT) / 2.0;
+  return Game{
+    ball: serve(-SERVE_SPEED, SERVE_SLOPE),
+    player: Paddle{y: middle},
+    computer: Paddle{y: middle}
+  };
+}
+
+test "new_game starts without points" {
+  let game Game := new_game();
+  assert_equal game.player.score, 0;
+  assert_equal game.computer.score, 0;
+}
+
+test "new_game sends the ball to the player" {
+  let game Game := new_game();
+  assert_true game.ball.speed_x < 0.0;
+}
+
+func move_paddle(paddle *Paddle, distance float) {
+  paddle.y := limit(paddle.y + distance, 0.0, HEIGHT - PADDLE_HEIGHT);
+}
+
+test "move_paddle moves down" {
+  let paddle Paddle := Paddle{y: 100.0};
+  move_paddle(&paddle, 20.0);
+  assert_equal paddle.y, 120.0;
+}
+
+test "move_paddle stops at the top" {
+  let paddle Paddle := Paddle{y: 10.0};
+  move_paddle(&paddle, -50.0);
+  assert_equal paddle.y, 0.0;
+}
+
+test "move_paddle stops at the bottom" {
+  let paddle Paddle := Paddle{y: 360.0};
+  move_paddle(&paddle, 50.0);
+  assert_equal paddle.y, 370.0;
+}
+
+func follow_ball(paddle *Paddle, ball *Ball, seconds float) {
+  let most float := COMPUTER_SPEED * seconds;
+  let distance float := ball.y - (paddle.y + PADDLE_HEIGHT / 2.0);
+  move_paddle(paddle, limit(distance, -most, most));
+}
+
+test "follow_ball goes down to a low ball" {
+  let paddle Paddle := Paddle{y: 100.0};
+  let ball Ball := Ball{y: 400.0};
+  follow_ball(&paddle, &ball, 1.0);
+  assert_equal paddle.y, 330.0;
+}
+
+test "follow_ball does not pass the ball" {
+  let paddle Paddle := Paddle{y: 100.0};
+  let ball Ball := Ball{y: 150.0};
+  follow_ball(&paddle, &ball, 1.0);
+  assert_equal paddle.y, 110.0;
+}
+
+func move_ball(ball *Ball, seconds float) {
+  ball.x := ball.x + ball.speed_x * seconds;
+  ball.y := ball.y + ball.speed_y * seconds;
+}
+
+test "move_ball uses the speed and the time" {
+  let ball Ball := Ball{x: 100.0, y: 50.0, speed_x: 40.0, speed_y: -20.0};
+  move_ball(&ball, 0.5);
+  assert_equal ball.x, 120.0;
+  assert_equal ball.y, 40.0;
+}
+
+func bounce_on_walls(ball *Ball) {
+  if ball.y < BALL_RADIUS && ball.speed_y < 0.0 {
+    ball.speed_y := -ball.speed_y;
+  }
+  if ball.y > HEIGHT - BALL_RADIUS && ball.speed_y > 0.0 {
+    ball.speed_y := -ball.speed_y;
+  }
+}
+
+test "bounce_on_walls sends the ball down from the top" {
+  let ball Ball := Ball{y: 2.0, speed_y: -90.0};
+  bounce_on_walls(&ball);
+  assert_equal ball.speed_y, 90.0;
+}
+
+test "bounce_on_walls sends the ball up from the bottom" {
+  let ball Ball := Ball{y: 448.0, speed_y: 90.0};
+  bounce_on_walls(&ball);
+  assert_equal ball.speed_y, -90.0;
+}
+
+test "bounce_on_walls does not turn a ball that is leaving the wall" {
+  let ball Ball := Ball{y: 2.0, speed_y: 90.0};
+  bounce_on_walls(&ball);
+  assert_equal ball.speed_y, 90.0;
+}
+
+func player_x() float {
+  return PADDLE_MARGIN;
+}
+
+func computer_x() float {
+  return WIDTH - PADDLE_MARGIN - PADDLE_WIDTH;
+}
+
+func touches(ball *Ball, paddle_x float, paddle_y float) bool {
+  return ball.x + BALL_RADIUS >= paddle_x &&
+         ball.x - BALL_RADIUS <= paddle_x + PADDLE_WIDTH &&
+         ball.y + BALL_RADIUS >= paddle_y &&
+         ball.y - BALL_RADIUS <= paddle_y + PADDLE_HEIGHT;
+}
+
+test "touches a ball on the paddle" {
+  let ball Ball := Ball{x: 45.0, y: 140.0};
+  assert_true touches(&ball, 30.0, 100.0);
+}
+
+test "touches nothing when the ball is in front of the paddle" {
+  let ball Ball := Ball{x: 60.0, y: 140.0};
+  assert_false touches(&ball, 30.0, 100.0);
+}
+
+test "touches nothing when the ball is below the paddle" {
+  let ball Ball := Ball{x: 45.0, y: 200.0};
+  assert_false touches(&ball, 30.0, 100.0);
+}
+
+func slope_after_hit(ball *Ball, paddle_y float) float {
+  let half float := PADDLE_HEIGHT / 2.0;
+  let place float := (ball.y - paddle_y - half) / half;
+  let slope float := limit(place, -1.0, 1.0) * MOST_SLOPE;
+  if math::fabs(slope) >= LEAST_SLOPE {
+    return slope;
+  }
+  if ball.speed_y < 0.0 {
+    return -LEAST_SLOPE;
+  }
+  return LEAST_SLOPE;
+}
+
+test "slope_after_hit near the top sends the ball up" {
+  let ball Ball := Ball{y: 120.0};
+  assert_equal slope_after_hit(&ball, 100.0), -180.0;
+}
+
+test "slope_after_hit near the bottom sends the ball down" {
+  let ball Ball := Ball{y: 160.0};
+  assert_equal slope_after_hit(&ball, 100.0), 180.0;
+}
+
+test "slope_after_hit in the middle is never flat" {
+  let ball Ball := Ball{y: 140.0, speed_y: -50.0};
+  assert_equal slope_after_hit(&ball, 100.0), -60.0;
+}
+
+func hit(ball *Ball, paddle_y float) {
+  let speed float := math::fabs(ball.speed_x) + HIT_SPEED_UP;
+  speed := limit(speed, 0.0, MOST_SPEED);
+  if ball.speed_x > 0.0 {
+    speed := -speed;
+  }
+  ball.speed_x := speed;
+  ball.speed_y := slope_after_hit(ball, paddle_y);
+}
+
+test "hit turns the ball and makes it faster" {
+  let ball Ball := Ball{y: 140.0, speed_x: -300.0};
+  hit(&ball, 100.0);
+  assert_equal ball.speed_x, 325.0;
+}
+
+test "hit keeps the speed below the limit" {
+  let ball Ball := Ball{y: 140.0, speed_x: 795.0};
+  hit(&ball, 100.0);
+  assert_equal ball.speed_x, -800.0;
+}
+
+func bounce_on_paddles(game *Game) {
+  if game.ball.speed_x < 0.0 &&
+     touches(&game.ball, player_x(), game.player.y) {
+    hit(&game.ball, game.player.y);
+  }
+  if game.ball.speed_x > 0.0 &&
+     touches(&game.ball, computer_x(), game.computer.y) {
+    hit(&game.ball, game.computer.y);
+  }
+}
+
+test "bounce_on_paddles sends the ball back from the player" {
+  let game Game := new_game();
+  game.ball := Ball{x: 45.0, y: 225.0, speed_x: -320.0};
+  bounce_on_paddles(&game);
+  assert_equal game.ball.speed_x, 345.0;
+}
+
+test "bounce_on_paddles sends the ball back from the computer" {
+  let game Game := new_game();
+  game.ball := Ball{x: 755.0, y: 225.0, speed_x: 320.0};
+  bounce_on_paddles(&game);
+  assert_equal game.ball.speed_x, -345.0;
+}
+
+func count_points(game *Game) {
+  if game.ball.x < -BALL_RADIUS {
+    game.computer.score := game.computer.score + 1;
+    game.ball := serve(SERVE_SPEED, -SERVE_SLOPE);
+  }
+  if game.ball.x > WIDTH + BALL_RADIUS {
+    game.player.score := game.player.score + 1;
+    game.ball := serve(-SERVE_SPEED, SERVE_SLOPE);
+  }
+}
+
+test "count_points gives a point to the computer" {
+  let game Game := new_game();
+  game.ball.x := -20.0;
+  count_points(&game);
+  assert_equal game.computer.score, 1;
+  assert_equal game.player.score, 0;
+}
+
+test "count_points gives a point to the player" {
+  let game Game := new_game();
+  game.ball.x := 820.0;
+  count_points(&game);
+  assert_equal game.player.score, 1;
+  assert_equal game.computer.score, 0;
+}
+
+test "count_points serves again after a point" {
+  let game Game := new_game();
+  game.ball.x := 820.0;
+  count_points(&game);
+  assert_equal game.ball.x, 400.0;
+}
+
+func player_won(game *Game) bool {
+  return game.player.score >= WINNING_SCORE;
+}
+
+func is_over(game *Game) bool {
+  return player_won(game) || game.computer.score >= WINNING_SCORE;
+}
+
+test "is_over is false at the start" {
+  let game Game := new_game();
+  assert_false is_over(&game);
+}
+
+test "is_over when the computer has enough points" {
+  let game Game := new_game();
+  game.computer.score := WINNING_SCORE;
+  assert_true is_over(&game);
+  assert_false player_won(&game);
+}
+
+func step(game *Game, direction float, seconds float) {
+  if is_over(game) {
+    return;
+  }
+  move_paddle(&game.player, direction * PLAYER_SPEED * seconds);
+  follow_ball(&game.computer, &game.ball, seconds);
+  move_ball(&game.ball, seconds);
+  bounce_on_walls(&game.ball);
+  bounce_on_paddles(game);
+  count_points(game);
+}
+
+test "step moves the player" {
+  let game Game := new_game();
+  step(&game, -1.0, 0.01);
+  assert_true game.player.y < 185.0;
+}
+
+test "step does nothing when the game is over" {
+  let game Game := new_game();
+  game.player.score := WINNING_SCORE;
+  step(&game, 1.0, 0.01);
+  assert_equal game.ball.x, 400.0;
+  assert_equal game.player.y, 185.0;
+}
+
+func update(game *Game, direction float, seconds float) {
+  seconds := limit(seconds, 0.0, LONGEST_FRAME);
+  while seconds > STEP {
+    step(game, direction, STEP);
+    seconds := seconds - STEP;
+  }
+  step(game, direction, seconds);
+}
+
+test "update moves the ball for the whole frame" {
+  let game Game := new_game();
+  update(&game, 0.0, 0.1);
+  assert_true math::fabs(game.ball.x - 368.0) < 0.01;
+}
+
+test "update does not let a fast ball cross a paddle" {
+  let game Game := new_game();
+  game.ball := Ball{x: 100.0, y: 225.0, speed_x: -MOST_SPEED};
+  update(&game, 0.0, 0.2);
+  assert_true game.ball.speed_x > 0.0;
+}
+
+test "update ends the game when the player does not move" {
+  let game Game := new_game();
+  let frames int := 0;
+  while !is_over(&game) && frames < 20000 {
+    update(&game, 0.0, 0.016);
+    frames := frames + 1;
+  }
+  assert_true is_over(&game);
+}
