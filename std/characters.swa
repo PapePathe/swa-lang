@@ -11,6 +11,12 @@ const LC_CTYPE int := 0;
 const LAST_CHARACTER int := 1114111;
 const FIRST_SURROGATE int := 55296;
 const LAST_SURROGATE int := 57343;
+const WINDOWS_1252 [32]int := [
+  8364, 0, 8218, 402, 8222, 8230, 8224, 8225,
+  710, 8240, 352, 8249, 338, 0, 381, 0,
+  0, 8216, 8217, 8220, 8221, 8226, 8211, 8212,
+  732, 8482, 353, 8250, 339, 0, 382, 376
+];
 
 let unicode bool;
 
@@ -131,6 +137,25 @@ func from_latin1(bytes []byte) ([]int, error) {
   return letters, zero;
 }
 
+func from_windows1252(bytes []byte) ([]int, error) {
+  let letters []int, err error := from_latin1(bytes);
+  if err != zero {
+    return letters, err;
+  }
+  let i int := 0;
+  while i < size(letters) {
+    if letters[i] >= 128 && letters[i] < 160 {
+      letters[i] := WINDOWS_1252[letters[i] - 128];
+      if letters[i] = 0 {
+        ints::release(&letters);
+        return letters, error("the text is not valid Windows-1252");
+      }
+    }
+    i := i + 1;
+  }
+  return letters, zero;
+}
+
 func to_string(letters []int) (string, error) {
   let bytes []byte;
   let i int := 0;
@@ -241,6 +266,30 @@ test "from_latin1" {
   text, err := to_string(letters);
   assert_equal text, "étÿ";
   ints::release(&letters);
+  bytes::release(&bytes);
+}
+
+test "from_windows1252" {
+  let bytes []byte;
+  bytes::add(&bytes, strings::from_code(128));
+  bytes::add(&bytes, strings::from_code(159));
+  bytes::add(&bytes, strings::from_code(160));
+  bytes::add(&bytes, strings::from_code(233));
+  bytes::add(&bytes, 't');
+  let letters []int, err error := from_windows1252(bytes);
+  assert_equal err, zero;
+  assert_equal size(letters), 5;
+  assert_equal letters[0], 8364;
+  assert_equal letters[1], 376;
+  assert_equal letters[2], 160;
+  assert_equal letters[3], 233;
+  assert_equal letters[4], 116;
+  ints::release(&letters);
+
+  bytes::add(&bytes, strings::from_code(129));
+  letters, err := from_windows1252(bytes);
+  assert_equal string(err), "the text is not valid Windows-1252";
+  assert_equal size(letters), 0;
   bytes::release(&bytes);
 }
 
