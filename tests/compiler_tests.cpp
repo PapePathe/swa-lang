@@ -11046,27 +11046,27 @@ TEST_F(JITOutputTest, Ints_To_String) {
   std::string program = R"(
     dialect:english;
     start() int {
-      let score int := 12;
-      let text string := ints::to_string(score);
-      print(text, ints::to_string(-305));
+      let score int := -305;
+      let text string, err error := ints::to_string(score);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "12 -305");
+  assertSwaOutput(program, "-305 no error");
 }
 
 TEST_F(JITOutputTest, French_Ints_To_String) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
-      variable texte chaine := ints::to_string(2026);
-      afficher(texte, strings::length(texte));
+      variable texte chaine, err erreur := ints::to_string(2026);
+      afficher(texte, strings::length(texte), err);
       retourner 0;
     }
   )";
 
-  assertSwaOutput(program, "2026 4");
+  assertSwaOutput(program, "2026 4 no error");
 }
 
 TEST_F(JITOutputTest, Strings_Release_In_A_Loop) {
@@ -11075,7 +11075,10 @@ TEST_F(JITOutputTest, Strings_Release_In_A_Loop) {
     start() int {
       let i int := 0;
       while i < 3 {
-        let text string := ints::to_string(i * 100);
+        let text string, err error := ints::to_string(i * 100);
+        if err != zero {
+          return 1;
+        }
         print_f("%s ", text);
         strings::release(&text);
         i := i + 1;
@@ -14222,6 +14225,27 @@ TEST_F(CliTest, Bytes_Add_Text_Without_Memory_Keeps_The_List) {
   EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
             0);
   EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 97");
+}
+
+TEST_F(CliTest, Ints_To_String_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let text string, err error := ints::to_string(42);
+      while err = zero {
+        text, err := ints::to_string(42);
+      }
+      print(err, "", strings::length(text));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 50000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  0");
 }
 
 TEST_F(CliTest, Bytes_To_String_Without_Memory_Returns_An_Error) {
