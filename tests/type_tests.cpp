@@ -1,23 +1,6 @@
 #include "support/jit_output_test.h"
-#include "support/cli_test.h"
 
-#include <unistd.h>
-
-#include <compiler/codegen.h>
-#include <cstdlib>
-#include <errors/error.h>
-#include <fcntl.h>
-#include <filesystem>
-#include <fstream>
-#include <gtest/gtest.h>
-#include <iterator>
-#include <lexer/keywords.h>
-#include <regex>
-#include <set>
-#include <stdexcept>
 #include <string>
-#include <sys/wait.h>
-#include <vector>
 
 TEST_F(JITOutputTest, French_Error_Unknown_Name) {
   std::string program = R"(
