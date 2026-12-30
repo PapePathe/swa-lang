@@ -81,7 +81,6 @@ add_executable(compiler_tests
   tests/array_tests.cpp
   tests/byte_tests.cpp
   tests/cli_tests.cpp
-  tests/compiler_tests.cpp
   tests/constant_tests.cpp
   tests/dep_tests.cpp
   tests/dialect_tests.cpp
@@ -101,6 +100,7 @@ add_executable(compiler_tests
   tests/syntax_tests.cpp
   tests/test_block_tests.cpp
   tests/translation_tests.cpp
+  tests/type_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests
