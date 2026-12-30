@@ -776,6 +776,9 @@ std::unique_ptr<Type> Parser::parseType() {
     if (!canBeKey(key.get())) {
       throw UnsupportedMapKey(key->span, key.get());
     }
+    if (!firstMap) {
+      firstMap = span;
+    }
     return std::make_unique<TypeMap>(std::move(key), std::move(value), span);
   }
 

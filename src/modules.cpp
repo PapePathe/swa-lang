@@ -21,11 +21,14 @@ const std::string SHARED_LIBRARY_EXTENSION = ".dylib";
 const std::string SHARED_LIBRARY_EXTENSION = ".so";
 #endif
 
+const std::string MAP_LIBRARY_FILE = "maps";
+
 struct ParsedFile {
   std::unique_ptr<BlockExpr> program;
   std::vector<std::unique_ptr<Test_Expr>> tests;
   std::vector<std::pair<std::string, Span>> references;
   std::vector<IdExpr *> calledNames;
+  std::optional<Span> firstMap;
 };
 
 struct ModuleReference {
@@ -91,6 +94,7 @@ ParsedFile parseFile(const std::string &source, size_t base,
   file.tests = parser.Tests();
   file.references = parser.ModuleReferences();
   file.calledNames = parser.CalledNames();
+  file.firstMap = parser.FirstMap();
   return file;
 }
 
@@ -138,6 +142,9 @@ void addReferences(std::vector<ModuleReference> &pending,
                    const std::filesystem::path &directory) {
   for (const auto &[name, span] : file.references) {
     pending.push_back({name, span, directory});
+  }
+  if (file.firstMap) {
+    pending.push_back({MAP_LIBRARY, *file.firstMap, directory});
   }
 }
 
@@ -201,14 +208,22 @@ LoadedProgram loadProgram(const std::string &source,
   const std::filesystem::path stdDirectory = findStdDirectory();
 
   for (size_t i = 0; i < pending.size(); ++i) {
-    const ModuleReference module = pending[i];
+    ModuleReference module = pending[i];
+    if (module.name == MAP_LIBRARY_FILE &&
+        !std::filesystem::is_regular_file(module.directory /
+                                          (MAP_LIBRARY_FILE + ".swa"))) {
+      module.name = MAP_LIBRARY;
+    }
     if (!loadedModules.insert(module.name).second) {
       continue;
     }
 
-    const std::string fileName = module.name + ".swa";
+    const bool isMapLibrary = module.name == MAP_LIBRARY;
+    const std::string fileName =
+        (isMapLibrary ? MAP_LIBRARY_FILE : module.name) + ".swa";
     auto path = module.directory / fileName;
-    if (!std::filesystem::is_regular_file(path) && !stdDirectory.empty()) {
+    if (!stdDirectory.empty() &&
+        (isMapLibrary || !std::filesystem::is_regular_file(path))) {
       path = stdDirectory / fileName;
     }
 

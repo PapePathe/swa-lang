@@ -88,6 +88,13 @@ private:
   llvm::Value *anyReadError(llvm::Value *kind, AnyKind expected);
   llvm::Value *isZeroAny(Expr *left, Expr *right);
   llvm::Function *printAnyFunction();
+  llvm::Function *mapFunction(const std::string &name);
+  llvm::Constant *mapShape(const TypeMap *map);
+  llvm::Value *mapAddress(Expr *map);
+  llvm::Value *mapKey(Array_Access_Expr *access);
+  void storeInMap(Array_Access_Expr *access, llvm::Value *key,
+                  llvm::Value *value);
+  void readFromMap(Array_Access_Expr *access);
   llvm::Value *makeSlice(llvm::Value *data, llvm::Value *size);
   void emitLoop(uint64_t end, uint64_t step,
                 const std::function<void(llvm::Value *)> &emitBody);

@@ -28,12 +28,14 @@ public:
     return moduleReferences;
   }
   const std::vector<IdExpr *> &CalledNames() const { return calledNames; }
+  const std::optional<Span> &FirstMap() const { return firstMap; }
   std::unique_ptr<BlockExpr> parseProgram();
 
 private:
   std::vector<std::unique_ptr<Test_Expr>> tests;
   std::vector<std::pair<std::string, Span>> moduleReferences;
   std::vector<IdExpr *> calledNames;
+  std::optional<Span> firstMap;
 
   void trace(std::string msg);
   void debug(std::string msg);

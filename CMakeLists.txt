@@ -38,6 +38,7 @@ add_executable(swa
     src/parser.cpp
     src/ast/any.cpp
     src/ast/constant.cpp
+    src/ast/map.cpp
     src/ast/symboltable.cpp
     src/declaration_visitor.cpp
     src/codegen_visitor.cpp
@@ -65,6 +66,7 @@ find_package(GTest REQUIRED)
 add_executable(compiler_tests
   src/ast/any.cpp
   src/ast/constant.cpp
+  src/ast/map.cpp
   src/ast/symboltable.cpp
   src/lexer.cpp
   src/parser.cpp
@@ -93,6 +95,7 @@ add_executable(compiler_tests
   tests/lexer_tests.cpp
   tests/list_tests.cpp
   tests/loop_tests.cpp
+  tests/map_access_tests.cpp
   tests/map_tests.cpp
   tests/multiple_return_tests.cpp
   tests/parser_tests.cpp
