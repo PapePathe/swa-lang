@@ -1,0 +1,111 @@
+dialect:english;
+
+dep "c" {
+  func memcpy(to *int64, from *int, bytes int) *int64;
+  func memmove(to *int, from *int64, bytes int) *int;
+}
+
+func from_int(number int) int64 {
+  let result int64 := 0;
+  memcpy(&result, &number, 4);
+  if number < 0 {
+    result := result - 4294967296;
+  }
+  return result;
+}
+
+test "from_int of zero" {
+  assert_equal from_int(0), 0;
+}
+
+test "from_int of a positive number" {
+  assert_equal from_int(42), 42;
+}
+
+test "from_int of a negative number" {
+  assert_equal from_int(-1), -1;
+  assert_equal from_int(-42), -42;
+}
+
+test "from_int of the biggest int" {
+  assert_equal from_int(2147483647), 2147483647;
+}
+
+test "from_int of the smallest int" {
+  assert_equal from_int(-2147483648), -2147483648;
+}
+
+test "from_int gives a number that can grow" {
+  assert_equal from_int(2147483647) + 1, 2147483648;
+  assert_equal from_int(-2147483648) - 1, -2147483649;
+}
+
+test "from_int does not change its argument" {
+  let number int := -7;
+  let big int64 := from_int(number);
+  assert_equal big, -7;
+  assert_equal number, -7;
+}
+
+func to_int(number int64) (int, error) {
+  if number < -2147483648 || number > 2147483647 {
+    return 0, error("the number does not fit in an int");
+  }
+  let result int := 0;
+  memmove(&result, &number, 4);
+  return result, zero;
+}
+
+test "to_int of zero" {
+  let number int, err error := to_int(0);
+  assert_equal err, zero;
+  assert_equal number, 0;
+}
+
+test "to_int of a positive number" {
+  let number int, err error := to_int(42);
+  assert_equal err, zero;
+  assert_equal number, 42;
+}
+
+test "to_int of a negative number" {
+  let number int, err error := to_int(-42);
+  assert_equal err, zero;
+  assert_equal number, -42;
+}
+
+test "to_int of the biggest int" {
+  let number int, err error := to_int(2147483647);
+  assert_equal err, zero;
+  assert_equal number, 2147483647;
+}
+
+test "to_int of the smallest int" {
+  let number int, err error := to_int(-2147483648);
+  assert_equal err, zero;
+  assert_equal number, -2147483648;
+}
+
+test "to_int of a number just too big" {
+  let number int, err error := to_int(2147483648);
+  assert_equal string(err), "the number does not fit in an int";
+  assert_equal number, 0;
+}
+
+test "to_int of a number just too small" {
+  let number int, err error := to_int(-2147483649);
+  assert_equal string(err), "the number does not fit in an int";
+  assert_equal number, 0;
+}
+
+test "to_int of a number whose lower half is zero" {
+  let number int, err error := to_int(4294967296);
+  assert_equal string(err), "the number does not fit in an int";
+  assert_equal number, 0;
+}
+
+test "to_int gives back an int" {
+  let number int, err error := to_int(from_int(-12345));
+  assert_equal err, zero;
+  assert_equal number, -12345;
+}
