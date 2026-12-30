@@ -19,6 +19,7 @@ enum class TokenType {
   BOOL,
   BYTE,
   ANY,
+  MAP,
   STRUCT,
   PRINT,
   PRINT_F,

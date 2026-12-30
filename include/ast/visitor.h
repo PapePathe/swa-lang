@@ -76,6 +76,7 @@ class TypeVoid;
 class TypeStruct;
 class TypeArray;
 class TypeSlice;
+class TypeMap;
 class TypeTuple;
 class TypePointer;
 
@@ -143,6 +144,7 @@ public:
   virtual void Visit(FloatExpr *expr) = 0;
 
   virtual void Visit(TypeSlice *expr) = 0;
+  virtual void Visit(TypeMap *expr) = 0;
   virtual void Visit(TypeTuple *expr) = 0;
   virtual void Visit(TypeArray *expr) = 0;
   virtual void Visit(TypeInt *expr) = 0;

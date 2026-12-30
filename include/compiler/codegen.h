@@ -213,6 +213,7 @@ public:
   void Visit(FloatExpr *expr);
 
   virtual void Visit(TypeSlice *expr);
+  virtual void Visit(TypeMap *expr);
   virtual void Visit(TypeTuple *expr);
   virtual void Visit(TypeArray *expr);
   virtual void Visit(TypeInt *expr);

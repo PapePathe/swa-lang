@@ -23,6 +23,12 @@ public:
   }
 };
 
+class UnsupportedGlobalMap : public SwaError {
+public:
+  explicit UnsupportedGlobalMap(Span span)
+      : SwaError(ErrorId::UnsupportedGlobalMap, span) {}
+};
+
 class GlobalNotConstant : public SwaError {
 public:
   explicit GlobalNotConstant(Span span)
@@ -350,22 +356,31 @@ public:
       : SwaError(ErrorId::BorrowedSlice, span, {{"name", name}}) {}
 };
 
+class BorrowedMap : public SwaError {
+public:
+  BorrowedMap(Span span, const std::string &name)
+      : SwaError(ErrorId::BorrowedMap, span, {{"name", name}}) {}
+};
+
 class ListGivenAway : public SwaError {
 public:
-  ListGivenAway(Span span, const std::string &name)
-      : SwaError(ErrorId::ListGivenAway, span, {{"name", name}}) {}
+  ListGivenAway(Span span, TypeKind kind, const std::string &name)
+      : SwaError(ErrorId::ListGivenAway, span,
+                 {{"collection", kind}, {"name", name}}) {}
 };
 
 class ListGivenInLoop : public SwaError {
 public:
-  ListGivenInLoop(Span span, const std::string &name)
-      : SwaError(ErrorId::ListGivenInLoop, span, {{"name", name}}) {}
+  ListGivenInLoop(Span span, TypeKind kind, const std::string &name)
+      : SwaError(ErrorId::ListGivenInLoop, span,
+                 {{"collection", kind}, {"name", name}}) {}
 };
 
 class ListReadFromAny : public SwaError {
 public:
-  ListReadFromAny(Span span, const std::string &name)
-      : SwaError(ErrorId::ListReadFromAny, span, {{"name", name}}) {}
+  ListReadFromAny(Span span, TypeKind kind, const std::string &name)
+      : SwaError(ErrorId::ListReadFromAny, span,
+                 {{"collection", kind}, {"name", name}}) {}
 };
 
 class AnyCannotHold : public SwaError {

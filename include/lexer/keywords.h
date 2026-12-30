@@ -26,6 +26,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_ENGLISH = {
     {"int64", TokenType::INT64},
     {"byte", TokenType::BYTE},
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"error", TokenType::ERROR},
     {"float", TokenType::FLOAT},
     {"string", TokenType::STRING},
@@ -68,6 +69,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_FRENCH = {
     {"octet", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"erreur", TokenType::ERROR},
     {"decimal", TokenType::FLOAT},
     {"chaine", TokenType::STRING},
@@ -122,6 +124,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_MALINKE = {
     {"octet", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"yira_f", TokenType::PRINT_F},
     // TODO: find translation for size
     {"size", TokenType::SIZE},
@@ -171,6 +174,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SOUSSOU = {
     {"octet", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"masen_f", TokenType::PRINT_F},
     // TODO: find translation for size
     {"size", TokenType::SIZE},
@@ -219,6 +223,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_WOLOF = {
     {"octet", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"wone_f", TokenType::PRINT_F},
     // TODO: confirm translation for size
     {"dayo", TokenType::SIZE},
@@ -254,6 +259,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_IGBO = {
     {"mkpụrụ", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"ofe", TokenType::FLOAT},
     {"onuogugu", TokenType::INT},
     {"onuogugu64", TokenType::INT64},
@@ -299,6 +305,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_SWAHILI = {
     {"baiti", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"desimali", TokenType::FLOAT},
     {"namba", TokenType::INT},
     {"namba64", TokenType::INT64},
@@ -342,6 +349,7 @@ const std::unordered_map<std::string, TokenType> KEYWORDS_YORUBA = {
     {"byte", TokenType::BYTE},
     // TODO: find translation for any
     {"any", TokenType::ANY},
+    {"map", TokenType::MAP},
     {"float", TokenType::FLOAT},
     {"nọ́mbà", TokenType::INT},
     {"nọ́mbà64", TokenType::INT64},

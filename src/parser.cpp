@@ -35,6 +35,10 @@ Token Parser::expect(TokenType type) {
     return tokens[pos++];
   }
 
+  if (type == TokenType::IDENTIFIER && current().type == TokenType::MAP) {
+    throw ReservedName(current().span, current().value);
+  }
+
   throw UnexpectedToken(current().span, current().value);
 }
 Token Parser::expect(TokenType type,
@@ -744,6 +748,23 @@ std::unique_ptr<Type> Parser::parseType() {
 
   if (tok.type == TokenType::ANY) {
     return std::make_unique<TypeAny>(expect(TokenType::ANY).span);
+  }
+
+  if (tok.type == TokenType::MAP) {
+    auto span = expect(TokenType::MAP).span;
+    if (current().type != TokenType::OPEN_BRACKET) {
+      throw UnsupportedMap(span);
+    }
+    expect(TokenType::OPEN_BRACKET);
+    auto key = parseType();
+    expect(TokenType::CLOSE_BRACKET);
+    auto value = parseType();
+    span.end = value->span.end;
+    if (key->GetKind() != TypeKind::String ||
+        value->GetKind() != TypeKind::Any) {
+      throw UnsupportedMap(span);
+    }
+    return std::make_unique<TypeMap>(span);
   }
 
   if (tok.type == TokenType::OPEN_BRACKET) {

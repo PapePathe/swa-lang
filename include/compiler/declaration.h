@@ -95,6 +95,7 @@ public:
   void Visit(FloatExpr *expr) {};
 
   void Visit(TypeSlice *expr);
+  void Visit(TypeMap *expr);
   void Visit(TypeTuple *expr);
   void Visit(TypeArray *expr);
   void Visit(TypeInt *expr);

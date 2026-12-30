@@ -119,6 +119,10 @@ static const Type *elementType(const Type *type) {
   }
 }
 
+static bool isCollection(const Type *type) {
+  return type->GetKind() == TypeKind::Slice || type->GetKind() == TypeKind::Map;
+}
+
 static bool canAssign(const Type *expected, const Type *actual) {
   return expected->IsEqual(actual) ||
          (expected->GetKind() == TypeKind::Error && isZero(actual));
@@ -275,7 +279,7 @@ bool TypeCheckVisitor::convertTo(const Type *expected,
 
 bool TypeCheckVisitor::passTo(const Type *parameter,
                               std::unique_ptr<Expr> &argument) {
-  if (parameter->GetKind() == TypeKind::Slice) {
+  if (isCollection(parameter)) {
     return canAssign(parameter, argument->datatype.get());
   }
   return convertTo(parameter, argument);
@@ -466,6 +470,8 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     errors.push_back(UnsupportedConstant(expr->T->span, expr->T.get()));
   } else if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Slice) {
     errors.push_back(UnsupportedGlobal(expr->span, expr->T.get()));
+  } else if (functionDepth == 0 && expr->T->GetKind() == TypeKind::Map) {
+    errors.push_back(UnsupportedGlobalMap(expr->span));
   }
 
   auto sym =
@@ -590,8 +596,7 @@ void TypeCheckVisitor::Visit(FromAnyExpr *expr) { expr->Value->Accept(*this); }
 void TypeCheckVisitor::Visit(SizeExpr *expr) {
   expr->Value->Accept(*this);
   const Type *type = expr->Value->datatype.get();
-  if (type->GetKind() == TypeKind::Array ||
-      type->GetKind() == TypeKind::Slice) {
+  if (type->GetKind() == TypeKind::Array || isCollection(type)) {
     expr->datatype = std::make_unique<TypeInt>(expr->span);
     return;
   }
@@ -652,13 +657,17 @@ static const Expr *storageRoot(const Expr *target) {
 
 bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
   auto *variable = dynamic_cast<const IdExpr *>(value);
-  if (!variable || variable->datatype->GetKind() != TypeKind::Slice) {
+  if (!variable || !isCollection(variable->datatype.get())) {
     return true;
   }
 
   const auto *symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
   if (symbol->borrowed) {
-    errors.push_back(BorrowedSlice(span, variable->Name));
+    if (variable->datatype->GetKind() == TypeKind::Map) {
+      errors.push_back(BorrowedMap(span, variable->Name));
+    } else {
+      errors.push_back(BorrowedSlice(span, variable->Name));
+    }
     return false;
   }
   if (!symbol->list) {
@@ -679,21 +688,21 @@ bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
 void TypeCheckVisitor::reportUnavailable(const UnavailableList &list,
                                          Span span) {
   if (list.reason == UnavailableList::GivenAway) {
-    errors.push_back(ListGivenAway(span, list.name));
+    errors.push_back(ListGivenAway(span, list.collection, list.name));
   } else {
-    errors.push_back(ListReadFromAny(span, list.name));
+    errors.push_back(ListReadFromAny(span, list.collection, list.name));
   }
 }
 
 void TypeCheckVisitor::trackList(SwaSymbol &symbol) {
-  if (functionDepth > 0 && symbol.type->GetKind() == TypeKind::Slice) {
+  if (functionDepth > 0 && isCollection(symbol.type.get())) {
     symbol.list = listCount++;
   }
 }
 
 std::optional<size_t> TypeCheckVisitor::ownedList(const Expr *value) const {
   auto *variable = dynamic_cast<const IdExpr *>(value);
-  if (!variable || variable->datatype->GetKind() != TypeKind::Slice) {
+  if (!variable || !isCollection(variable->datatype.get())) {
     return std::nullopt;
   }
   return driver->currentSymbols->lookupSwaSymbol(variable->Name)->list;
@@ -705,10 +714,10 @@ void TypeCheckVisitor::giveAway(const Expr *value) {
   }
   if (auto list = ownedList(value)) {
     lists.unavailable.emplace(
-        *list, UnavailableList{UnavailableList::GivenAway,
-                               static_cast<const IdExpr *>(value)->Name,
-                               value->span,
-                               lists.renewedInLoop.count(*list) > 0});
+        *list,
+        UnavailableList{UnavailableList::GivenAway, value->datatype->GetKind(),
+                        static_cast<const IdExpr *>(value)->Name, value->span,
+                        lists.renewedInLoop.count(*list) > 0});
   }
 }
 
@@ -720,9 +729,10 @@ void TypeCheckVisitor::receiveList(const SwaSymbol &symbol,
   }
   lists.renew(*symbol.list);
   if (fromAny) {
-    lists.unavailable.emplace(
-        *symbol.list,
-        UnavailableList{UnavailableList::ReadFromAny, name, span, true});
+    lists.unavailable.emplace(*symbol.list,
+                              UnavailableList{UnavailableList::ReadFromAny,
+                                              symbol.type->GetKind(), name,
+                                              span, true});
   }
 }
 
@@ -843,7 +853,8 @@ void TypeCheckVisitor::checkLoopLists(const ListOwnership &before,
     auto use = ownedUses.find(list);
     if (unavailable.reason == UnavailableList::GivenAway &&
         !unavailable.renewedInLoop) {
-      errors.push_back(ListGivenInLoop(unavailable.span, unavailable.name));
+      errors.push_back(ListGivenInLoop(unavailable.span, unavailable.collection,
+                                       unavailable.name));
       entry = lists.unavailable.erase(entry);
       continue;
     }
@@ -1162,7 +1173,7 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   for (size_t i = 0; i < proto.Args.size(); ++i) {
     auto symbol = std::make_unique<SwaSymbol>(proto.ArgsTypes[i]->Clone(),
                                               SwaSymbolKind::Variable);
-    symbol->borrowed = proto.ArgsTypes[i]->GetKind() == TypeKind::Slice;
+    symbol->borrowed = isCollection(proto.ArgsTypes[i].get());
     driver->currentSymbols->defineSwaSymbol(proto.Args[i], std::move(symbol));
   }
 
@@ -1240,7 +1251,7 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
     if (type->GetKind() == TypeKind::Tuple) {
       errors.push_back(FormattedValues(value->span, type));
     }
-    if (type->GetKind() == TypeKind::Slice) {
+    if (isCollection(type)) {
       errors.push_back(FormattedSlice(value->span, type));
     }
     if (type->GetKind() == TypeKind::Array &&
@@ -1742,6 +1753,7 @@ void TypeCheckVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
 // Types
 
 void TypeCheckVisitor::Visit(TypeSlice *expr) {}
+void TypeCheckVisitor::Visit(TypeMap *expr) {}
 void TypeCheckVisitor::Visit(TypeArray *expr) {}
 void TypeCheckVisitor::Visit(TypeInt *expr) {}
 void TypeCheckVisitor::Visit(TypeInt64 *expr) {}
