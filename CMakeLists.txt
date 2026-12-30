@@ -96,6 +96,7 @@ add_executable(compiler_tests
   tests/pointer_tests.cpp
   tests/print_tests.cpp
   tests/regression_tests.cpp
+  tests/std_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests
