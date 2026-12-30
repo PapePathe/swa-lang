@@ -99,6 +99,7 @@ add_executable(compiler_tests
   tests/regression_tests.cpp
   tests/std_int64s_tests.cpp
   tests/std_lists_tests.cpp
+  tests/std_maps_tests.cpp
   tests/std_tests.cpp
   tests/struct_tests.cpp
   tests/syntax_tests.cpp
