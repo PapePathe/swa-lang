@@ -24,6 +24,7 @@ struct SwaSymbol {
   bool borrowed = false;
   bool constant = false;
   std::optional<size_t> errorVariable;
+  std::optional<size_t> list;
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind)
       : type(std::move(type)), kind(kind) {}
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind, Expr *initExpr)

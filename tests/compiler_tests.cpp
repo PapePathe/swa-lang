@@ -1859,7 +1859,8 @@ TEST_F(JITOutputTest, Own_Slice_Can_Be_Kept) {
         let s []int;
         let t []int := s;
         let list List := List{items: t};
-        return count(&s, &list);
+        let empty []int;
+        return count(&empty, &list);
       }
       return 1;
     }
@@ -2093,6 +2094,716 @@ TEST_F(JITOutputTest, French_Error_Return_Borrowed_Slice) {
       " 4 |       retourner s;\n"
       "   |                 \x1B[1;31m^\x1B[0m un tel paramètre peut seulement être indexé, mesuré ou passé à une fonction\n"
       "   | \x1B[1;36maide\x1B[0m: pour changer le tableau lui-même, prenez un pointeur en paramètre\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Given_List_Can_Be_Read) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row []int;
+      let other []int := row;
+      print(size(row), size(other));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0");
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Variable) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int := row;
+      grow(&row);
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:8:12\n"
+      "   |\n"
+      " 8 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Any) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]any) {
+    }
+    start() int {
+      let row []any;
+      let x any := row;
+      grow(&row);
+      print(x);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:8:12\n"
+      "   |\n"
+      " 8 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Assigned_Variable) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int;
+      other := row;
+      grow(&row);
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:9:12\n"
+      "   |\n"
+      " 9 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let box Box := Box{items: row};
+      grow(&row);
+      print(size(box.items));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:9:12\n"
+      "   |\n"
+      " 9 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Field) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let box Box;
+      box.items := row;
+      grow(&row);
+      print(size(box.items));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:10:12\n"
+      "   |\n"
+      " 10 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Array) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let rows [1][]int := [row];
+      grow(&row);
+      print(size(rows[0]));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:8:12\n"
+      "   |\n"
+      " 8 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_To_Any_Parameter) {
+  std::string program = R"(
+    dialect:english;
+    func show(x any) {
+      print(x);
+    }
+    func grow(list *[]any) {
+    }
+    start() int {
+      let row []any;
+      show(row);
+      grow(&row);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:11:12\n"
+      "   |\n"
+      " 11 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_List_Stored_In_Itself) {
+  std::string program = R"(
+    dialect:english;
+    func add(list *[]any, value any) {
+    }
+    start() int {
+      let row []any;
+      add(&row, row);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:7:11\n"
+      "   |\n"
+      " 7 |       add(&row, row);\n"
+      "   |           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_List_Given_Twice) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row []int;
+      let first []int := row;
+      let second []int := row;
+      print(size(first), size(second));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:6:27\n"
+      "   |\n"
+      " 6 |       let second []int := row;\n"
+      "   |                           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_List_Returned_Twice) {
+  std::string program = R"(
+    dialect:english;
+    func both() ([]int, []int) {
+      let row []int;
+      return row, row;
+    }
+    start() int {
+      let a []int, b []int := both();
+      print(size(a), size(b));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:5:19\n"
+      "   |\n"
+      " 5 |       return row, row;\n"
+      "   |                   \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, List_Lent_To_Function_Can_Grow) {
+  std::string program = R"(
+    dialect:english;
+    func count(list []int) int {
+      return size(list);
+    }
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      print(count(row));
+      grow(&row);
+      print(size(row));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "00");
+}
+
+TEST_F(JITOutputTest, Given_Variable_With_New_List_Can_Grow) {
+  std::string program = R"(
+    dialect:english;
+    func make() []int {
+      let list []int;
+      return list;
+    }
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int := row;
+      row := make();
+      grow(&row);
+      print(size(row), size(other));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0");
+}
+
+TEST_F(JITOutputTest, Error_List_Given_In_One_Branch) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int;
+      if size(row) = 0 {
+        other := row;
+      }
+      grow(&row);
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:11:12\n"
+      "   |\n"
+      " 11 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, List_Given_In_Branch_That_Returns) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    func pick(early bool) []int {
+      let row []int;
+      if early {
+        return row;
+      }
+      grow(&row);
+      return row;
+    }
+    start() int {
+      print(size(pick(true)), size(pick(false)));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0");
+}
+
+TEST_F(JITOutputTest, Error_List_Given_In_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row []int;
+      let other []int;
+      let i int := 0;
+      while i < 2 {
+        other := row;
+        i := i + 1;
+      }
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row would be given away twice\n"
+      "  --> swa_source:8:18\n"
+      "   |\n"
+      " 8 |         other := row;\n"
+      "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the loop can store the same list again\n"
+      "   | \x1B[1;36mhelp\x1B[0m: declare the list inside the loop, to have a new one each time\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, List_Declared_In_Loop_Can_Be_Given) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let other []int;
+      let i int := 0;
+      while i < 2 {
+        let row []int;
+        grow(&row);
+        other := row;
+        i := i + 1;
+      }
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, List_Given_Before_Break) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row []int;
+      let other []int;
+      while true {
+        other := row;
+        break;
+      }
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Given_Before_Break) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int;
+      while true {
+        other := row;
+        break;
+      }
+      grow(&row);
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:12:12\n"
+      "   |\n"
+      " 12 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_List_Given_Before_Continue) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let row []int;
+      let other []int;
+      let i int := 0;
+      while i < 2 {
+        i := i + 1;
+        if i = 1 {
+          other := row;
+          continue;
+        }
+      }
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row would be given away twice\n"
+      "  --> swa_source:10:20\n"
+      "   |\n"
+      " 10 |           other := row;\n"
+      "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the loop can store the same list again\n"
+      "   | \x1B[1;36mhelp\x1B[0m: declare the list inside the loop, to have a new one each time\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, List_Renewed_In_Loop_Can_Be_Given) {
+  std::string program = R"(
+    dialect:english;
+    func make() []int {
+      let list []int;
+      return list;
+    }
+    func grow(list *[]int) {
+    }
+    start() int {
+      let row []int;
+      let other []int;
+      let i int := 0;
+      while i < 2 {
+        row := make();
+        grow(&row);
+        other := row;
+        i := i + 1;
+      }
+      print(size(other));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, List_Read_From_Any_Can_Be_Read) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let source []any;
+      let x any := source;
+      let row []any, err error := x;
+      print(size(row), err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 no error");
+}
+
+TEST_F(JITOutputTest, Error_Grow_List_Read_From_Any) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]any) {
+    }
+    start() int {
+      let source []any;
+      let x any := source;
+      let row []any, err error := x;
+      grow(&row);
+      print(err);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row is borrowed\n"
+      "  --> swa_source:9:12\n"
+      "   |\n"
+      " 9 |       grow(&row);\n"
+      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it was read from an Any, which still owns it\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the list, make a copy of it first\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Store_List_Read_From_Any) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let source []any;
+      let x any := source;
+      let row []any;
+      let err error;
+      row, err := x;
+      let y any := row;
+      print(y, err);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row is borrowed\n"
+      "  --> swa_source:9:20\n"
+      "   |\n"
+      " 9 |       let y any := row;\n"
+      "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it was read from an Any, which still owns it\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the list, make a copy of it first\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_List_Read_From_Any_Grows_In_Next_Turn) {
+  std::string program = R"(
+    dialect:english;
+    func grow(list *[]any) {
+    }
+    start() int {
+      let source []any;
+      let x any := source;
+      let row []any;
+      let i int := 0;
+      while i < 2 {
+        grow(&row);
+        let err error;
+        row, err := x;
+        print(err);
+        i := i + 1;
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row is borrowed\n"
+      "  --> swa_source:11:14\n"
+      "   |\n"
+      " 11 |         grow(&row);\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it was read from an Any, which still owns it\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change the list, make a copy of it first\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Grow_Given_List) {
+  std::string program = R"(
+    dialecte:french;
+    fonction agrandir(liste *[]entier) {
+    }
+    demarrer() entier {
+      variable notes []entier;
+      variable b []entier := notes;
+      agrandir(&notes);
+      afficher(taille(b));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: la liste notes a été donnée\n"
+      "  --> swa_source:8:16\n"
+      "   |\n"
+      " 8 |       agrandir(&notes);\n"
+      "   |                \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m elle appartient maintenant à ce qui l'a reçue\n"
+      "   | \x1B[1;36maide\x1B[0m: terminez la liste avant de la ranger, ou rangez une copie\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_List_Given_In_Loop) {
+  std::string program = R"(
+    dialecte:french;
+    fonction agrandir(liste *[]entier) {
+    }
+    demarrer() entier {
+      variable notes []entier;
+      variable b []entier;
+      variable i entier := 0;
+      tantque i < 2 {
+        b := notes;
+        i := i + 1;
+      }
+      afficher(taille(b));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: la liste notes serait donnée deux fois\n"
+      "  --> swa_source:10:14\n"
+      "   |\n"
+      " 10 |         b := notes;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m la boucle peut ranger la même liste à nouveau\n"
+      "   | \x1B[1;36maide\x1B[0m: déclarez la liste dans la boucle, pour en avoir une nouvelle à chaque tour\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Grow_List_Read_From_Any) {
+  std::string program = R"(
+    dialecte:french;
+    fonction agrandir(liste *[]any) {
+    }
+    demarrer() entier {
+      variable a []any;
+      variable x any := a;
+      variable b []any, err erreur := x;
+      agrandir(&b);
+      afficher(err);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: la liste b est empruntée\n"
+      "  --> swa_source:9:16\n"
+      "   |\n"
+      " 9 |       agrandir(&b);\n"
+      "   |                \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m elle a été lue dans un any, qui la possède toujours\n"
+      "   | \x1B[1;36maide\x1B[0m: pour changer la liste, faites-en d'abord une copie\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

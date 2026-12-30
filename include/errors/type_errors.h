@@ -345,6 +345,24 @@ public:
       : SwaError(ErrorId::BorrowedSlice, span, {{"name", name}}) {}
 };
 
+class ListGivenAway : public SwaError {
+public:
+  ListGivenAway(Span span, const std::string &name)
+      : SwaError(ErrorId::ListGivenAway, span, {{"name", name}}) {}
+};
+
+class ListGivenInLoop : public SwaError {
+public:
+  ListGivenInLoop(Span span, const std::string &name)
+      : SwaError(ErrorId::ListGivenInLoop, span, {{"name", name}}) {}
+};
+
+class ListReadFromAny : public SwaError {
+public:
+  ListReadFromAny(Span span, const std::string &name)
+      : SwaError(ErrorId::ListReadFromAny, span, {{"name", name}}) {}
+};
+
 class AnyCannotHold : public SwaError {
 public:
   AnyCannotHold(Span span, const Type *type)
