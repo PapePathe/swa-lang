@@ -9,7 +9,7 @@
 #include <string>
 
 struct UnavailableList {
-  enum Reason { GivenAway, ReadFromAny };
+  enum Reason { GivenAway, ReadFromAny, ReadFromMap };
   Reason reason;
   TypeKind collection;
   std::string name;

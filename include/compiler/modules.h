@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+const std::string MAP_LIBRARY = "swa.maps";
+
 struct LoadedProgram {
   std::unique_ptr<BlockExpr> Program;
   std::vector<std::unique_ptr<Test_Expr>> Tests;

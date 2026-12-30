@@ -1,14 +1,15 @@
+#include <algorithm>
 #include <ast/any.h>
 #include <ast/constant.h>
+#include <ast/map.h>
 #include <ast/symboltable.h>
 #include <ast/type.h>
 #include <ast/visitor.h>
-#include <algorithm>
 #include <cmath>
 #include <compiler/compiler.h>
 #include <compiler/typechecker.h>
-#include <errors/operator_errors.h>
 #include <errors/codegen_errors.h>
+#include <errors/operator_errors.h>
 #include <errors/type_errors.h>
 #include <exception>
 
@@ -50,6 +51,7 @@ void TypeCheckVisitor::trackError(SwaSymbol &symbol,
 
 void TypeCheckVisitor::visitTarget(Expr *target) {
   assigning = dynamic_cast<IdExpr *>(target);
+  writtenElement = target;
   target->Accept(*this);
   assigning = false;
 }
@@ -122,6 +124,14 @@ static const Type *elementType(const Type *type) {
 
 static bool isCollection(const Type *type) {
   return type->GetKind() == TypeKind::Slice || type->GetKind() == TypeKind::Map;
+}
+
+static std::optional<UnavailableList::Reason> borrowedFrom(const Expr *value) {
+  const auto *any = dynamic_cast<const FromAnyExpr *>(value);
+  if (mapAccess(any ? any->Value.get() : value)) {
+    return UnavailableList::ReadFromMap;
+  }
+  return any ? std::optional(UnavailableList::ReadFromAny) : std::nullopt;
 }
 
 static bool canAssign(const Type *expected, const Type *actual) {
@@ -622,6 +632,9 @@ void TypeCheckVisitor::Visit(ZeroExpr *expr) {
 static const Expr *storageRoot(const Expr *target) {
   while (true) {
     if (auto *access = dynamic_cast<const Array_Access_Expr *>(target)) {
+      if (access->Array->datatype->GetKind() == TypeKind::Pointer) {
+        return nullptr;
+      }
       target = access->Array.get();
     } else if (auto *access = dynamic_cast<const FieldAccessExpr *>(target)) {
       if (access->Object->datatype->GetKind() == TypeKind::Pointer) {
@@ -668,8 +681,10 @@ void TypeCheckVisitor::reportUnavailable(const UnavailableList &list,
                                          Span span) {
   if (list.reason == UnavailableList::GivenAway) {
     errors.push_back(ListGivenAway(span, list.collection, list.name));
-  } else {
+  } else if (list.reason == UnavailableList::ReadFromAny) {
     errors.push_back(ListReadFromAny(span, list.collection, list.name));
+  } else {
+    errors.push_back(ListReadFromMap(span, list.collection, list.name));
   }
 }
 
@@ -700,25 +715,25 @@ void TypeCheckVisitor::giveAway(const Expr *value) {
   }
 }
 
-void TypeCheckVisitor::receiveList(const SwaSymbol &symbol,
-                                   const std::string &name, Span span,
-                                   bool fromAny) {
+void TypeCheckVisitor::receiveList(
+    const SwaSymbol &symbol, const std::string &name, Span span,
+    std::optional<UnavailableList::Reason> borrowed) {
   if (!symbol.list) {
     return;
   }
   lists.renew(*symbol.list);
-  if (fromAny) {
-    lists.unavailable.emplace(*symbol.list,
-                              UnavailableList{UnavailableList::ReadFromAny,
-                                              symbol.type->GetKind(), name,
-                                              span, true});
+  if (borrowed) {
+    lists.unavailable.emplace(
+        *symbol.list,
+        UnavailableList{*borrowed, symbol.type->GetKind(), name, span, true});
   }
 }
 
-void TypeCheckVisitor::receiveList(const Expr *target, bool fromAny) {
+void TypeCheckVisitor::receiveList(
+    const Expr *target, std::optional<UnavailableList::Reason> borrowed) {
   if (auto *variable = dynamic_cast<const IdExpr *>(target)) {
     receiveList(*driver->currentSymbols->lookupSwaSymbol(variable->Name),
-                variable->Name, variable->span, fromAny);
+                variable->Name, variable->span, borrowed);
   }
 }
 
@@ -906,12 +921,23 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
                                       expr->Value->span));
     return;
   }
-  receiveList(expr->Target.get(), false);
+  if (checkMapChange(expr->Target.get())) {
+    receiveList(expr->Target.get(), std::nullopt);
+  }
+}
+
+bool TypeCheckVisitor::checkMapChange(const Expr *target) {
+  const auto *access = mapAccess(target);
+  return !access || checkNotBorrowed(access->Array.get(), access->Array->span);
 }
 
 bool TypeCheckVisitor::readAny(std::unique_ptr<Expr> &value,
                                const std::vector<const Type *> &expected) {
-  if (value->datatype->GetKind() != TypeKind::Any || expected.size() != 2 ||
+  const Type *type = value->datatype.get();
+  if (mapAccess(value.get())) {
+    type = static_cast<const TypeTuple *>(type)->Types.front().get();
+  }
+  if (type->GetKind() != TypeKind::Any || expected.size() != 2 ||
       expected[0]->GetKind() == TypeKind::Any ||
       expected[1]->GetKind() != TypeKind::Error) {
     return true;
@@ -932,6 +958,7 @@ bool TypeCheckVisitor::readAny(std::unique_ptr<Expr> &value,
 const TypeTuple *TypeCheckVisitor::evaluateTuple(
     std::unique_ptr<Expr> &value, const std::vector<const Type *> &expected) {
   const size_t count = expected.size();
+  checkedRead = value.get();
   value->Accept(*this);
   if (value->datatype->GetKind() == TypeKind::DirtyType ||
       !readAny(value, expected)) {
@@ -977,7 +1004,9 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
       errors.push_back(
           incompatibleType(expected, tuple->Types[i].get(), target->span));
     }
-    receiveList(target, dynamic_cast<FromAnyExpr *>(expr->Value.get()));
+    if (checkMapChange(target)) {
+      receiveList(target, borrowedFrom(expr->Value.get()));
+    }
   }
 }
 
@@ -1008,8 +1037,8 @@ void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
                                               SwaSymbolKind::Variable);
     trackError(*symbol, variable);
     trackList(*symbol);
-    if (dynamic_cast<FromAnyExpr *>(expr->Value.get())) {
-      receiveList(*symbol, variable.Name, variable.span, true);
+    if (auto borrowed = borrowedFrom(expr->Value.get())) {
+      receiveList(*symbol, variable.Name, variable.span, borrowed);
     }
     driver->currentSymbols->defineSwaSymbol(variable.Name, std::move(symbol));
   }
@@ -1824,12 +1853,47 @@ static SwaError outOfBounds(Span span, size_t index, size_t size) {
   return IndexOutOfBounds(span, index, size);
 }
 
-void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
-  log("Array_Access_Expr visiting Index");
+void TypeCheckVisitor::visitMapAccess(Array_Access_Expr *expr) {
+  const auto *map = indexedMap(expr->Array.get());
+  const bool written = expr == writtenElement;
+  const bool checked = expr == checkedRead;
+  expectType(map->Key.get(), expr->Index.get());
   expr->Index->Accept(*this);
 
+  expr->datatype = std::make_unique<TypeDirty>(expr->span);
+  const Type *key = expr->Index->datatype.get();
+  if (key->GetKind() == TypeKind::DirtyType) {
+    return;
+  }
+  if (!canAssign(map->Key.get(), key)) {
+    errors.push_back(incompatibleType(map->Key.get(), key, expr->Index->span));
+    return;
+  }
+  if (written) {
+    expr->datatype = map->Value->Clone();
+    return;
+  }
+  if (!checked) {
+    errors.push_back(MapReadWithoutError(expr->span));
+    return;
+  }
+
+  std::vector<std::unique_ptr<Type>> types;
+  types.push_back(map->Value->Clone());
+  types.push_back(std::make_unique<TypeError>(expr->span));
+  expr->datatype = std::make_unique<TypeTuple>(std::move(types), expr->span);
+}
+
+void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
   log("Array_Access_Expr visiting Array");
   expr->Array->Accept(*this);
+  if (indexedMap(expr->Array.get())) {
+    visitMapAccess(expr);
+    return;
+  }
+
+  log("Array_Access_Expr visiting Index");
+  expr->Index->Accept(*this);
 
   if (expr->Index->datatype->GetKind() == TypeKind::DirtyType ||
       expr->Array->datatype->GetKind() == TypeKind::DirtyType) {

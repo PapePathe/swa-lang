@@ -74,8 +74,9 @@ private:
   std::optional<size_t> ownedList(const Expr *value) const;
   void giveAway(const Expr *value);
   void receiveList(const SwaSymbol &symbol, const std::string &name, Span span,
-                   bool fromAny);
-  void receiveList(const Expr *target, bool fromAny);
+                   std::optional<UnavailableList::Reason> borrowed);
+  void receiveList(const Expr *target,
+                   std::optional<UnavailableList::Reason> borrowed);
   void reportUnavailable(const UnavailableList &list, Span span);
   void checkLoopLists(const ListOwnership &before, size_t firstInnerList);
   const StructDefExpr *findStruct(const std::string &name, Span span);
@@ -88,6 +89,10 @@ private:
   bool checkAnyRead(const Expr *value);
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);
+  void visitMapAccess(Array_Access_Expr *expr);
+  bool checkMapChange(const Expr *target);
+  const Expr *writtenElement = nullptr;
+  const Expr *checkedRead = nullptr;
   void checkNotThrownAway(const CallExpr *call);
   void checkErrorIsLast(const Type *returned);
   void reportUncheckedErrors();

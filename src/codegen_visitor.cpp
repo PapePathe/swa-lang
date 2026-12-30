@@ -1,14 +1,17 @@
 #include "ast/type.h"
 #include <ast/constant.h>
+#include <ast/map.h>
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
 #include <compiler/declaration.h>
+#include <compiler/modules.h>
 #include <cstddef>
 #include <errors/codegen_errors.h>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <llvm/IR/Constant.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
@@ -20,8 +23,8 @@
 #include <llvm/IR/Value.h>
 #include <llvm/Support/Casting.h>
 #include <llvm/Support/raw_ostream.h>
-#include <memory>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -490,6 +493,109 @@ llvm::Value *CodeGenVisitor::anyReadError(llvm::Value *kind,
       builder.CreateInBoundsGEP(type, errors, {builder.getInt32(0), kind}));
 }
 
+llvm::Function *CodeGenVisitor::mapFunction(const std::string &name) {
+  auto *function = driver->Module->getFunction(MAP_LIBRARY + "::" + name);
+  if (!function) {
+    throw std::logic_error("function " + name + " of maps was not declared");
+  }
+  return function;
+}
+
+llvm::Constant *CodeGenVisitor::mapShape(const TypeMap *map) {
+  auto &builder = driver->Builder;
+  const std::string name = "swa.map_shape." + map->GetName();
+  if (auto *existing = driver->Module->getNamedGlobal(name)) {
+    return existing;
+  }
+
+  auto *key = evaluate(map->Key.get());
+  auto *value = evaluate(map->Value.get());
+  auto *pair = llvm::StructType::get(driver->Context, {key, value});
+  const auto &layout = driver->Module->getDataLayout();
+  const auto length = [&](uint64_t bytes) {
+    const uint64_t longest = std::numeric_limits<int32_t>::max() - 8;
+    return builder.getInt32(std::min(bytes, longest));
+  };
+  auto *shape = llvm::ConstantStruct::getAnon(
+      {length(driver->GetTypeSize(key)),
+       builder.getInt1(map->Key->GetKind() == TypeKind::String),
+       length(layout.getStructLayout(pair)->getElementOffset(1)),
+       length(driver->GetTypeSize(value)), length(driver->GetTypeSize(pair))});
+  return new llvm::GlobalVariable(*driver->Module, shape->getType(), true,
+                                  llvm::GlobalValue::PrivateLinkage, shape,
+                                  name);
+}
+
+llvm::Value *CodeGenVisitor::mapAddress(Expr *map) {
+  auto *address = evaluate(map);
+  if (map->datatype->GetKind() == TypeKind::Pointer) {
+    return loadIfAddress(address);
+  }
+  if (address->getType()->isPointerTy()) {
+    return address;
+  }
+  auto *storage = createEntryAlloca(address->getType(), "map");
+  driver->Builder.CreateStore(address, storage);
+  return storage;
+}
+
+llvm::Value *CodeGenVisitor::mapKey(Array_Access_Expr *access) {
+  auto *type = evaluate(access->Index->datatype.get());
+  auto *storage = createEntryAlloca(type, "map_key");
+  initializeStorage(storage, type, access->Index.get());
+  return storage;
+}
+
+void CodeGenVisitor::storeInMap(Array_Access_Expr *access, llvm::Value *key,
+                                llvm::Value *value) {
+  auto *map = mapAddress(access->Array.get());
+  driver->Builder.CreateCall(
+      mapFunction("store"),
+      {map, mapShape(indexedMap(access->Array.get())), key, value});
+}
+
+void CodeGenVisitor::readFromMap(Array_Access_Expr *access) {
+  auto &builder = driver->Builder;
+  const auto *map = indexedMap(access->Array.get());
+  auto *valueType = evaluate(map->Value.get());
+  auto *type = evaluate(access->datatype.get());
+  auto *result = createExpressionStorage(type, "map_read");
+  auto *key = mapKey(access);
+  auto *place =
+      builder.CreateCall(mapFunction("find"),
+                         {mapAddress(access->Array.get()), mapShape(map), key});
+
+  auto *function = builder.GetInsertBlock()->getParent();
+  auto *found =
+      llvm::BasicBlock::Create(driver->Context, "key_found", function);
+  auto *missing =
+      llvm::BasicBlock::Create(driver->Context, "key_missing", function);
+  auto *end = llvm::BasicBlock::Create(driver->Context, "key_end", function);
+  auto *value = builder.CreateStructGEP(type, result, 0);
+  auto *error = builder.CreateStructGEP(type, result, 1);
+  builder.CreateCondBr(builder.CreateIsNull(place), missing, found);
+
+  builder.SetInsertPoint(found);
+  copyInto(value, place, valueType);
+  builder.CreateStore(llvm::ConstantPointerNull::get(builder.getPtrTy()),
+                      error);
+  builder.CreateBr(end);
+
+  builder.SetInsertPoint(missing);
+  if (map->Value->GetKind() == TypeKind::String) {
+    builder.CreateStore(builder.CreateGlobalString("", "empty"), value);
+  } else {
+    initializeStorage(value, valueType, nullptr);
+  }
+  builder.CreateStore(builder.CreateGlobalString(
+                          "the map does not have this key", "missing_key"),
+                      error);
+  builder.CreateBr(end);
+
+  builder.SetInsertPoint(end);
+  setLastValue(result);
+}
+
 void CodeGenVisitor::Visit(ToAnyExpr *expr) {
   setLastValue(toAny(evaluateOperand(expr->Value.get()),
                      expr->Value->datatype.get()));
@@ -499,6 +605,11 @@ void CodeGenVisitor::Visit(FromAnyExpr *expr) {
   auto &builder = driver->Builder;
   const AnyKind expected = *anyKind(expr->T.get());
   auto *any = evaluateOperand(expr->Value.get());
+  llvm::Value *missingKey = nullptr;
+  if (mapAccess(expr->Value.get())) {
+    missingKey = builder.CreateExtractValue(any, 1);
+    any = builder.CreateExtractValue(any, 0);
+  }
   auto *kind = builder.CreateExtractValue(any, 0);
   auto *matches = builder.CreateICmpEQ(
       kind, builder.getInt32(static_cast<uint32_t>(expected)));
@@ -512,8 +623,12 @@ void CodeGenVisitor::Visit(FromAnyExpr *expr) {
       llvm::PoisonValue::get(evaluate(expr->datatype.get()));
   result = builder.CreateInsertValue(
       result, builder.CreateSelect(matches, found, missing), 0);
-  setLastValue(
-      builder.CreateInsertValue(result, anyReadError(kind, expected), 1));
+  auto *error = anyReadError(kind, expected);
+  if (missingKey) {
+    error = builder.CreateSelect(builder.CreateIsNull(missingKey), error,
+                                 missingKey);
+  }
+  setLastValue(builder.CreateInsertValue(result, error, 1));
 }
 
 llvm::Value *CodeGenVisitor::isZeroAny(Expr *left, Expr *right) {
@@ -832,7 +947,8 @@ void CodeGenVisitor::Visit(MultiDeclarationExpr *expr) {
 void CodeGenVisitor::Visit(MultiAssignExpr *expr) {
   std::vector<llvm::Value *> storages;
   for (auto &target : expr->Targets) {
-    storages.push_back(evaluate(target.get()));
+    auto *access = mapAccess(target.get());
+    storages.push_back(access ? mapKey(access) : evaluate(target.get()));
   }
 
   auto *type =
@@ -841,8 +957,12 @@ void CodeGenVisitor::Visit(MultiAssignExpr *expr) {
   initializeStorage(values, type, expr->Value.get());
 
   for (unsigned i = 0; i < storages.size(); ++i) {
-    copyInto(storages[i], driver->Builder.CreateStructGEP(type, values, i),
-             type->getElementType(i));
+    auto *value = driver->Builder.CreateStructGEP(type, values, i);
+    if (auto *access = mapAccess(expr->Targets[i].get())) {
+      storeInMap(access, storages[i], value);
+    } else {
+      copyInto(storages[i], value, type->getElementType(i));
+    }
   }
   releaseTemporary(values, type);
 }
@@ -1269,6 +1389,15 @@ void CodeGenVisitor::Visit(ContinueExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(AssignExpr *expr) {
+  if (auto *access = mapAccess(expr->Target.get())) {
+    auto *valueType = evaluate(expr->Target->datatype.get());
+    auto *key = mapKey(access);
+    auto *value = createExpressionStorage(valueType, "map_value");
+    initializeStorage(value, valueType, expr->Value.get());
+    storeInMap(access, key, value);
+    return;
+  }
+
   auto *storage = evaluate(expr->Target.get());
   auto *type = evaluate(expr->Target->datatype.get());
 
@@ -2022,6 +2151,11 @@ void CodeGenVisitor::generateTestEntrypoint(
 }
 
 void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
+  if (mapAccess(expr)) {
+    readFromMap(expr);
+    return;
+  }
+
   llvm::Value *seqPtr = evaluate(expr->Array.get());
   llvm::Value *idxVal = loadIfAddress(evaluate(expr->Index.get()));
 

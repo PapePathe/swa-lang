@@ -115,6 +115,8 @@ enum class ErrorId {
   ListGivenAway,
   ListGivenInLoop,
   ListReadFromAny,
+  ListReadFromMap,
+  MapReadWithoutError,
   AnyCannotHold,
   AnyReadWithoutError,
   AnyNotRead,

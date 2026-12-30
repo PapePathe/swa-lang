@@ -383,6 +383,19 @@ public:
                  {{"collection", kind}, {"name", name}}) {}
 };
 
+class ListReadFromMap : public SwaError {
+public:
+  ListReadFromMap(Span span, TypeKind kind, const std::string &name)
+      : SwaError(ErrorId::ListReadFromMap, span,
+                 {{"collection", kind}, {"name", name}}) {}
+};
+
+class MapReadWithoutError : public SwaError {
+public:
+  explicit MapReadWithoutError(Span span)
+      : SwaError(ErrorId::MapReadWithoutError, span) {}
+};
+
 class AnyCannotHold : public SwaError {
 public:
   AnyCannotHold(Span span, const Type *type)
