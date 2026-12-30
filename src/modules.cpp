@@ -111,8 +111,11 @@ void qualifyNames(ParsedFile &file, const std::string &module) {
       if (function->Proto->Name == "main") {
         throw StartInModule(function->Proto->span);
       }
+      function->Module = module;
       functions.insert(function->Proto->Name);
       function->Proto->Name = module + "::" + function->Proto->Name;
+    } else if (auto global = dynamic_cast<DeclarationExpr *>(stmt.get())) {
+      global->Name = module + "::" + global->Name;
     }
   }
 

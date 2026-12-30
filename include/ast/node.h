@@ -321,6 +321,7 @@ class FuncExpr : public Expr {
 public:
   std::unique_ptr<ProtoExpr> Proto;
   std::unique_ptr<BlockExpr> Body;
+  std::string Module = "";
   FuncExpr(std::unique_ptr<ProtoExpr> p, std::unique_ptr<BlockExpr> b, Span s)
       : Proto(std::move(p)), Body(std::move(b)), Expr(s) {}
 

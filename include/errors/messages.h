@@ -89,6 +89,7 @@ enum class ErrorId {
   UndefinedStruct,
   RecursiveStruct,
   StructDefinedTwice,
+  GlobalDefinedTwice,
   FieldDefinedTwice,
   UnknownField,
   FieldOfNonStruct,

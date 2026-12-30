@@ -276,6 +276,9 @@ static const Messages ENGLISH = {
          {"Compile Error: Invalid recursive type. Struct '{name}' cannot "
           "directly contain itself without a pointer.",
           "", ""}},
+        {ErrorId::GlobalDefinedTwice,
+         {"Global variable defined twice",
+          "there is already a global variable named {name}", ""}},
         {ErrorId::StructDefinedTwice, {"Struct defined twice", "there is already a struct named {name}", ""}},
         {ErrorId::FieldDefinedTwice, {"Field defined twice", "there is already a field named {name}", ""}},
         {ErrorId::UnknownField, {"Unknown field", "{name} does not have a field named {field}", ""}},
@@ -568,6 +571,9 @@ static const Messages FRENCH = {
          {"la structure '{name}' ne peut pas se contenir elle-même sans "
           "pointeur",
           "", ""}},
+        {ErrorId::GlobalDefinedTwice,
+         {"variable globale définie deux fois",
+          "il y a déjà une variable globale nommée {name}", ""}},
         {ErrorId::StructDefinedTwice, {"structure définie deux fois", "il y a déjà une structure nommée {name}", ""}},
         {ErrorId::FieldDefinedTwice, {"champ défini deux fois", "il y a déjà un champ nommé {name}", ""}},
         {ErrorId::UnknownField, {"champ inconnu", "{name} n'a pas de champ nommé {field}", ""}},
