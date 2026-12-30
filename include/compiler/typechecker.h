@@ -14,6 +14,8 @@
 #include <llvm/IR/Value.h>
 
 #include <fstream>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -34,6 +36,9 @@ private:
   const Type *currentReturnType = nullptr;
   SymbolTable *globals = nullptr;
   std::string currentModule;
+  std::map<std::string, DeclarationExpr *> uncheckedConstants;
+  std::set<std::string> constantsInProgress;
+  std::vector<const Expr *> checkedGlobals;
   int functionDepth = 0;
   int loopDepth = 0;
   void ValidateInsideLoop(const Span &span, TokenType keyword);
@@ -43,6 +48,10 @@ private:
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
   SwaSymbol *resolve(IdExpr *name);
+  void checkGlobals(BlockExpr *program);
+  void checkGlobal(DeclarationExpr *global);
+  bool checkConstantFirst(const IdExpr *name);
+  bool checkNotShared(const Expr *value, Span span);
   bool checkAssignable(const Expr *target);
   void declareStruct(StructDefExpr *definition);
   bool checkNotBorrowed(const Expr *value, Span span);

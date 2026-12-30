@@ -83,6 +83,12 @@ public:
       : SwaError(ErrorId::DeclarationWithoutSemicolon, span) {}
 };
 
+class ConstantWithoutValue : public SwaError {
+public:
+  ConstantWithoutValue(Span span, const std::string &name)
+      : SwaError(ErrorId::ConstantWithoutValue, span, {{"name", name}}) {}
+};
+
 class EmptyPrint : public SwaError {
 public:
   explicit EmptyPrint(Span span) : SwaError(ErrorId::EmptyPrint, span) {}

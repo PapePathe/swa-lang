@@ -115,6 +115,7 @@ void qualifyNames(ParsedFile &file, const std::string &module) {
       functions.insert(function->Proto->Name);
       function->Proto->Name = module + "::" + function->Proto->Name;
     } else if (auto global = dynamic_cast<DeclarationExpr *>(stmt.get())) {
+      global->Module = module;
       global->Name = module + "::" + global->Name;
     }
   }

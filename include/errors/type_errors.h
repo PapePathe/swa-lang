@@ -24,6 +24,36 @@ public:
       : SwaError(ErrorId::GlobalNotConstant, span) {}
 };
 
+class ConstantNotKnown : public SwaError {
+public:
+  explicit ConstantNotKnown(Span span)
+      : SwaError(ErrorId::ConstantNotKnown, span) {}
+};
+
+class UnsupportedConstant : public SwaError {
+public:
+  UnsupportedConstant(Span span, const Type *type)
+      : SwaError(ErrorId::UnsupportedConstant, span, {{"type", typeFact(type)}}) {}
+};
+
+class ConstantNeedsItself : public SwaError {
+public:
+  ConstantNeedsItself(Span span, const std::string &name)
+      : SwaError(ErrorId::ConstantNeedsItself, span, {{"name", name}}) {}
+};
+
+class ConstantChanged : public SwaError {
+public:
+  ConstantChanged(Span span, const std::string &name)
+      : SwaError(ErrorId::ConstantChanged, span, {{"name", name}}) {}
+};
+
+class ConstantShared : public SwaError {
+public:
+  ConstantShared(Span span, const std::string &name)
+      : SwaError(ErrorId::ConstantShared, span, {{"name", name}}) {}
+};
+
 class IncompatibleType : public SwaError {
 public:
   IncompatibleType(Span span, const Type *expected, const Type *actual)
