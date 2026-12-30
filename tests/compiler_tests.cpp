@@ -11000,6 +11000,61 @@ TEST_F(JITOutputTest, String_Carriage_Return) {
   assertSwaOutput(program, "a\rb");
 }
 
+TEST_F(JITOutputTest, Floats_From_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let width int := 1280;
+      print(floats::from_int(width) / 2.0);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "640.0");
+}
+
+TEST_F(JITOutputTest, Ints_From_Float) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(2.9), ints::from_float(-2.9));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 -2");
+}
+
+TEST_F(JITOutputTest, Int_And_Float_Conversions_With_Every_List_Module) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers []float;
+      if floats::add(&numbers, floats::from_int(7)) != zero {
+        return 1;
+      }
+      let letter byte := strings::from_code(65);
+      print(numbers[0], ints::sum([1, 2]), strings::code(letter));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7.0 3 65");
+}
+
+TEST_F(JITOutputTest, French_Int_And_Float_Conversions) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable moitie decimal := floats::from_int(5) / 2.0;
+      afficher(moitie, ints::from_float(moitie));
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2.5 2");
+}
+
 TEST_F(JITOutputTest, Ints_Sum) {
   std::string program = R"(
     dialect:english;
@@ -13691,6 +13746,57 @@ TEST_F(CliTest, Error_Before_The_Result_In_Another_File) {
   EXPECT_NE(out.find("The error must be the last value"), std::string::npos)
       << out;
   EXPECT_NE(out.find("box.swa:3:18"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Ints_From_Float_Too_Big_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(2147483648.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
+}
+
+TEST_F(CliTest, Ints_From_Float_Too_Small_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(-2147483904.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
+}
+
+TEST_F(CliTest, Ints_From_Not_A_Number_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(0.0 / 0.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
 }
 
 TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {

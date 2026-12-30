@@ -7,6 +7,11 @@ dep "c" {
   func free(data *int);
 }
 
+dep "m" {
+  func truncf(number float) float;
+  func lroundf(number float) int;
+}
+
 struct IntParts {
   data *int,
   count int,
@@ -14,6 +19,51 @@ struct IntParts {
 
 struct IntBox {
   all []int,
+}
+
+func from_float(number float) int {
+  if number != number || number < -2147483648.0 || number >= 2147483648.0 {
+    io::die("ints::from_float: the number does not fit in an int");
+  }
+  return lroundf(truncf(number));
+}
+
+test "from_float of zero" {
+  assert_equal from_float(0.0), 0;
+  assert_equal from_float(-0.0), 0;
+}
+
+test "from_float of whole numbers" {
+  assert_equal from_float(42.0), 42;
+  assert_equal from_float(-42.0), -42;
+}
+
+test "from_float drops the decimals" {
+  assert_equal from_float(2.1), 2;
+  assert_equal from_float(2.9), 2;
+}
+
+test "from_float drops the decimals of negative numbers" {
+  assert_equal from_float(-2.1), -2;
+  assert_equal from_float(-2.9), -2;
+}
+
+test "from_float between minus one and one" {
+  assert_equal from_float(0.99), 0;
+  assert_equal from_float(-0.99), 0;
+}
+
+test "from_float of the biggest float that fits" {
+  assert_equal from_float(2147483520.0), 2147483520;
+}
+
+test "from_float of the smallest int" {
+  assert_equal from_float(-2147483648.0), -2147483647 - 1;
+}
+
+test "from_float gives back an int" {
+  assert_equal from_float(floats::from_int(12345)), 12345;
+  assert_equal from_float(floats::from_int(-12345)), -12345;
 }
 
 func sum(numbers []int) int {
