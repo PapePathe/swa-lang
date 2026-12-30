@@ -13,6 +13,7 @@
 #include <vector>
 
 bool passedByAddress(const Type *type);
+llvm::StructType *anyStorage(llvm::LLVMContext &context);
 llvm::Function *createFunction(SwaCompilerDriver &driver,
                                const ProtoExpr &proto,
                                std::vector<llvm::Type *> argTypes,
@@ -47,6 +48,8 @@ public:
   void Visit(ContinueExpr *expr) {}
   void Visit(ZeroExpr *expr) {}
   void Visit(ByteExpr *expr) {}
+  void Visit(ToAnyExpr *expr) {}
+  void Visit(FromAnyExpr *expr) {}
   void Visit(SizeExpr *expr) {}
   void Visit(ErrorExpr *expr) {}
   void Visit(ToStringExpr *expr) {}
@@ -97,6 +100,7 @@ public:
   void Visit(TypeInt *expr);
   void Visit(TypeFloat *expr);
   void Visit(TypeString *expr);
+  void Visit(TypeAny *expr);
   void Visit(TypeError *expr);
   void Visit(TypeVoid *expr);
   void Visit(TypeBool *expr);

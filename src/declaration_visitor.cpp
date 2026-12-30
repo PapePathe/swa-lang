@@ -25,6 +25,12 @@ bool passedByAddress(const Type *type) {
          type->GetKind() == TypeKind::Struct;
 }
 
+llvm::StructType *anyStorage(llvm::LLVMContext &context) {
+  auto *int32 = llvm::Type::getInt32Ty(context);
+  return llvm::StructType::get(
+      context, {int32, int32, llvm::Type::getInt64Ty(context)});
+}
+
 llvm::Function *createFunction(SwaCompilerDriver &driver,
                                const ProtoExpr &proto,
                                std::vector<llvm::Type *> argTypes,
@@ -168,6 +174,9 @@ void DeclarationVisitor::Visit(TypeInt *expr) {
 void DeclarationVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);
   setLastType(t);
+}
+void DeclarationVisitor::Visit(TypeAny *expr) {
+  setLastType(anyStorage(driver->Context));
 }
 void DeclarationVisitor::Visit(TypeError *expr) {
   setLastType(driver->Builder.getPtrTy());

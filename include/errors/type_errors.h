@@ -344,3 +344,21 @@ public:
   BorrowedSlice(Span span, const std::string &name)
       : SwaError(ErrorId::BorrowedSlice, span, {{"name", name}}) {}
 };
+
+class AnyCannotHold : public SwaError {
+public:
+  AnyCannotHold(Span span, const Type *type)
+      : SwaError(ErrorId::AnyCannotHold, span, {{"type", typeFact(type)}}) {}
+};
+
+class AnyReadWithoutError : public SwaError {
+public:
+  AnyReadWithoutError(Span span, const Type *type)
+      : SwaError(ErrorId::AnyReadWithoutError, span,
+                 {{"type", typeFact(type)}}) {}
+};
+
+class AnyNotRead : public SwaError {
+public:
+  explicit AnyNotRead(Span span) : SwaError(ErrorId::AnyNotRead, span) {}
+};

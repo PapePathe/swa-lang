@@ -106,6 +106,26 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
              member("size", type(&size), pointerBits)}));
     break;
   }
+  case TypeKind::Any: {
+    const uint64_t halfWord = pointerBits / 2;
+    auto *number = builder.createBasicType("int", halfWord,
+                                           llvm::dwarf::DW_ATE_signed);
+    auto *data = builder.createBasicType("data", pointerBits,
+                                         llvm::dwarf::DW_ATE_unsigned);
+    auto member = [&](const char *name, llvm::DIType *memberType,
+                      uint64_t offset) {
+      return builder.createMemberType(compileUnit, name, nullptr, 0,
+                                      memberType->getSizeInBits(), 0, offset,
+                                      llvm::DINode::FlagZero, memberType);
+    };
+    created = builder.createStructType(
+        compileUnit, "any", nullptr, 0, 2 * pointerBits, 0,
+        llvm::DINode::FlagZero, nullptr,
+        builder.getOrCreateArray({member("kind", number, 0),
+                                  member("size", number, halfWord),
+                                  member("data", data, pointerBits)}));
+    break;
+  }
   case TypeKind::Tuple:
     created = builder.createUnspecifiedType(key);
     break;

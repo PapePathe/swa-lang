@@ -31,6 +31,7 @@ add_executable(swa
     src/errors/error.cpp
     src/errors/messages.cpp
     src/parser.cpp
+    src/ast/any.cpp
     src/ast/symboltable.cpp
     src/declaration_visitor.cpp
     src/codegen_visitor.cpp
@@ -52,6 +53,7 @@ target_link_libraries(swa LLVM)
 find_package(GTest REQUIRED)
 
 add_executable(compiler_tests
+  src/ast/any.cpp
   src/ast/symboltable.cpp
   src/lexer.cpp
   src/parser.cpp

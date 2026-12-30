@@ -1,3 +1,4 @@
+#include <ast/any.h>
 #include <ast/symboltable.h>
 #include <ast/type.h>
 #include <ast/visitor.h>
@@ -22,6 +23,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -52,22 +54,69 @@ static const Type *elementType(const Type *type) {
   }
 }
 
-static bool isZero(const Type *type) {
-  return type->GetKind() == TypeKind::Pointer &&
-         static_cast<const TypePointer *>(type)->T->GetKind() == TypeKind::Void;
-}
-
 static bool canAssign(const Type *expected, const Type *actual) {
   return expected->IsEqual(actual) ||
          (expected->GetKind() == TypeKind::Error && isZero(actual));
 }
 
+static std::optional<SwaError>
+incompatibleAny(const Type *expected, const Type *actual, Span span) {
+  if (expected->GetKind() == TypeKind::Any &&
+      actual->GetKind() != TypeKind::Tuple) {
+    return AnyCannotHold(span, actual);
+  }
+  if (actual->GetKind() == TypeKind::Any && anyKind(expected)) {
+    return AnyReadWithoutError(span, expected);
+  }
+  return std::nullopt;
+}
+
 static SwaError incompatibleType(const Type *expected, const Type *actual,
                                  Span span) {
+  if (auto error = incompatibleAny(expected, actual, span)) {
+    return *error;
+  }
   if (actual->GetKind() == TypeKind::Tuple) {
     return IncompatibleValues(span, expected, actual);
   }
   return IncompatibleType(span, expected, actual);
+}
+
+static bool containsAny(const Type *type) {
+  while (elementType(type) != type) {
+    type = elementType(type);
+  }
+  return type->GetKind() == TypeKind::Any;
+}
+
+static void expectAnyElements(const Type *expected, Expr *value) {
+  auto *literal = dynamic_cast<Array_Init_Expr *>(value);
+  const Type *element = elementType(expected);
+  if (!literal || element == expected || !containsAny(element)) {
+    return;
+  }
+
+  literal->ElementType = element->Clone();
+  for (auto &nested : literal->Elements) {
+    expectAnyElements(element, nested.get());
+  }
+}
+
+bool TypeCheckVisitor::convertTo(const Type *expected,
+                                 std::unique_ptr<Expr> &value) {
+  if (expected->GetKind() == TypeKind::Any && anyKind(value->datatype.get())) {
+    checkNotBorrowed(value.get(), value->span);
+    value = std::make_unique<ToAnyExpr>(std::move(value));
+  }
+  return canAssign(expected, value->datatype.get());
+}
+
+bool TypeCheckVisitor::checkAnyRead(const Expr *value) {
+  if (value->datatype->GetKind() != TypeKind::Any) {
+    return true;
+  }
+  errors.push_back(AnyNotRead(value->span));
+  return false;
 }
 
 static bool canCombine(const Type *left, const Type *right) {
@@ -255,6 +304,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     return;
   }
 
+  expectAnyElements(expr->T.get(), expr->Value.get());
   expr->Value->Accept(*this);
   const bool owned = checkNotBorrowed(expr->Value.get(), expr->Value->span);
   driver->currentSymbols->defineSwaSymbol(expr->Name, std::move(sym));
@@ -267,7 +317,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     return;
   }
 
-  if (!canAssign(expr->T.get(), expr->Value->datatype.get())) {
+  if (!convertTo(expr->T.get(), expr->Value)) {
     log("Visit DeclarationExpr types are not equal");
     log("Visit DeclarationExpr Value type = " +
         expr->Value->datatype->GetName());
@@ -355,6 +405,9 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
 void TypeCheckVisitor::Visit(ByteExpr *expr) {
   expr->datatype = std::make_unique<TypeByte>(expr->span);
 }
+
+void TypeCheckVisitor::Visit(ToAnyExpr *expr) { expr->Value->Accept(*this); }
+void TypeCheckVisitor::Visit(FromAnyExpr *expr) { expr->Value->Accept(*this); }
 
 void TypeCheckVisitor::Visit(SizeExpr *expr) {
   expr->Value->Accept(*this);
@@ -529,28 +582,52 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
   log("Visit AssignExpr");
   expr->datatype = std::make_unique<TypeVoid>(expr->span);
   expr->Target->Accept(*this);
+  expectAnyElements(expr->Target->datatype.get(), expr->Value.get());
   expr->Value->Accept(*this);
 
   const Type *expected = expr->Target->datatype.get();
-  const Type *actual = expr->Value->datatype.get();
   if (expected->GetKind() == TypeKind::DirtyType ||
-      actual->GetKind() == TypeKind::DirtyType ||
+      expr->Value->datatype->GetKind() == TypeKind::DirtyType ||
       !checkNotBorrowed(expr->Value.get(), expr->Value->span) ||
       !checkAssignable(expr->Target.get())) {
     return;
   }
 
-  if (!canAssign(expected, actual)) {
-    errors.push_back(incompatibleType(expected, actual, expr->Value->span));
+  if (!convertTo(expected, expr->Value)) {
+    errors.push_back(incompatibleType(expected, expr->Value->datatype.get(),
+                                      expr->Value->span));
   }
 }
 
-const TypeTuple *TypeCheckVisitor::evaluateTuple(Expr *value, size_t count) {
+bool TypeCheckVisitor::readAny(std::unique_ptr<Expr> &value,
+                               const std::vector<const Type *> &expected) {
+  if (value->datatype->GetKind() != TypeKind::Any || expected.size() != 2 ||
+      expected[0]->GetKind() == TypeKind::Any ||
+      expected[1]->GetKind() != TypeKind::Error) {
+    return true;
+  }
+  if (expected[0]->GetKind() == TypeKind::DirtyType) {
+    return false;
+  }
+  if (!anyKind(expected[0])) {
+    errors.push_back(AnyCannotHold(value->span, expected[0]));
+    return false;
+  }
+
+  value =
+      std::make_unique<FromAnyExpr>(std::move(value), expected[0]->Clone());
+  return true;
+}
+
+const TypeTuple *TypeCheckVisitor::evaluateTuple(
+    std::unique_ptr<Expr> &value, const std::vector<const Type *> &expected) {
+  const size_t count = expected.size();
   value->Accept(*this);
-  const Type *type = value->datatype.get();
-  if (type->GetKind() == TypeKind::DirtyType) {
+  if (value->datatype->GetKind() == TypeKind::DirtyType ||
+      !readAny(value, expected)) {
     return nullptr;
   }
+  const Type *type = value->datatype.get();
 
   if (type->GetKind() != TypeKind::Tuple) {
     errors.push_back(OneValueForSeveralVariables(value->span, count, type));
@@ -572,7 +649,11 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
   for (auto &target : expr->Targets) {
     target->Accept(*this);
   }
-  auto *tuple = evaluateTuple(expr->Value.get(), expr->Targets.size());
+  std::vector<const Type *> types;
+  for (const auto &target : expr->Targets) {
+    types.push_back(target->datatype.get());
+  }
+  auto *tuple = evaluateTuple(expr->Value, types);
 
   for (size_t i = 0; i < expr->Targets.size(); ++i) {
     const Expr *target = expr->Targets[i].get();
@@ -595,7 +676,11 @@ void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
     errors.push_back(GlobalNotConstant(expr->Value->span));
   }
 
-  auto *tuple = evaluateTuple(expr->Value.get(), expr->Variables.size());
+  std::vector<const Type *> types;
+  for (const auto &variable : expr->Variables) {
+    types.push_back(variable->T.get());
+  }
+  auto *tuple = evaluateTuple(expr->Value, types);
   std::set<std::string> names;
 
   for (size_t i = 0; i < expr->Variables.size(); ++i) {
@@ -801,6 +886,7 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     case TypeKind::Bool:
     case TypeKind::Int:
     case TypeKind::Byte:
+    case TypeKind::Any:
     case TypeKind::Float:
     case TypeKind::String:
     case TypeKind::Error:
@@ -816,6 +902,7 @@ void TypeCheckVisitor::Visit(Formatted_Print_Expr *expr) {
   for (auto &value : expr->Values) {
     value->Accept(*this);
 
+    checkAnyRead(value.get());
     const Type *type = value->datatype.get();
     if (type->GetKind() == TypeKind::Error) {
       errors.push_back(FormattedError(value->span, type));
@@ -874,6 +961,28 @@ void TypeCheckVisitor::Visit(DepExpr *expr) {
                                     SwaSymbolKind::Function, function.get()));
   }
 }
+static void expectReturnedAny(const Type *expected, Expr *value) {
+  auto *values = dynamic_cast<TupleExpr *>(value);
+  if (!values || expected->GetKind() != TypeKind::Tuple) {
+    expectAnyElements(expected, value);
+    return;
+  }
+
+  const auto &types = static_cast<const TypeTuple *>(expected)->Types;
+  const size_t count = std::min(types.size(), values->Values.size());
+  for (size_t i = 0; i < count; ++i) {
+    expectAnyElements(types[i].get(), values->Values[i].get());
+  }
+}
+
+static SwaError incompatibleReturn(const Type *expected, const Expr *value) {
+  const Type *actual = value->datatype.get();
+  if (auto error = incompatibleAny(expected, actual, value->span)) {
+    return *error;
+  }
+  return IncompatibleReturnType(value->span, expected, actual);
+}
+
 void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   log("Visit ReturnExpr");
   if (!expr->Value) {
@@ -883,10 +992,12 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
     return;
   }
 
+  if (currentReturnType) {
+    expectReturnedAny(currentReturnType, expr->Value.get());
+  }
   expr->Value->Accept(*this);
-  const Type *valueType = expr->Value->datatype.get();
 
-  if (!currentReturnType || valueType->GetKind() == TypeKind::DirtyType ||
+  if (!currentReturnType || expr->Value->datatype->GetKind() == TypeKind::DirtyType ||
       !checkNotBorrowed(expr->Value.get(), expr->Value->span)) {
     return;
   }
@@ -903,18 +1014,16 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
 
     const auto &types = tuple->Types;
     for (size_t i = 0; i < types.size(); ++i) {
-      const Expr *value = values->Values[i].get();
-      if (!canAssign(types[i].get(), value->datatype.get())) {
-        errors.push_back(IncompatibleReturnType(value->span, types[i].get(),
-                                                value->datatype.get()));
+      auto &value = values->Values[i];
+      if (!convertTo(types[i].get(), value)) {
+        errors.push_back(incompatibleReturn(types[i].get(), value.get()));
       }
     }
     return;
   }
 
-  if (!canAssign(currentReturnType, valueType)) {
-    errors.push_back(IncompatibleReturnType(expr->Value->span,
-                                            currentReturnType, valueType));
+  if (!convertTo(currentReturnType, expr->Value)) {
+    errors.push_back(incompatibleReturn(currentReturnType, expr->Value.get()));
   }
 }
 void TypeCheckVisitor::Visit(StrExpr *expr) {
@@ -986,7 +1095,14 @@ void TypeCheckVisitor::Visit(FieldAccessExpr *expr) {
 
 void TypeCheckVisitor::Visit(StructLiteralExpr *expr) {
   expr->datatype = std::make_unique<TypeStruct>(expr->Name, expr->span);
+  auto known = driver->Structs.find(expr->Name);
   for (auto &field : expr->Fields) {
+    if (known != driver->Structs.end()) {
+      if (auto index = known->second->FindField(field.Name)) {
+        expectAnyElements(known->second->FieldTypes[*index].get(),
+                          field.Value.get());
+      }
+    }
     field.Value->Accept(*this);
   }
 
@@ -1008,11 +1124,11 @@ void TypeCheckVisitor::Visit(StructLiteralExpr *expr) {
     }
 
     const Type *expected = definition->FieldTypes[*field].get();
-    const Type *actual = value.Value->datatype.get();
-    if (actual->GetKind() != TypeKind::DirtyType &&
+    if (value.Value->datatype->GetKind() != TypeKind::DirtyType &&
         checkNotBorrowed(value.Value.get(), value.Value->span) &&
-        !canAssign(expected, actual)) {
-      errors.push_back(incompatibleType(expected, actual, value.Value->span));
+        !convertTo(expected, value.Value)) {
+      errors.push_back(incompatibleType(
+          expected, value.Value->datatype.get(), value.Value->span));
     }
   }
 }
@@ -1024,6 +1140,11 @@ void TypeCheckVisitor::Visit(SubExpr *expr) {
 void TypeCheckVisitor::Visit(UnaryMinusExpr *expr) {
   log("Visit UnaryMinusExpr");
   expr->Right->Accept(*this);
+
+  if (!checkAnyRead(expr->Right.get())) {
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
+    return;
+  }
 
   if (!supportsArrayMaths(expr->Right->datatype.get())) {
     errors.push_back(
@@ -1082,8 +1203,16 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
   expr->Callee->Accept(*this);
 
-  for (auto &arg : expr->Args) {
-    arg->Accept(*this);
+  auto *callee = dynamic_cast<IdExpr *>(expr->Callee.get());
+  auto *function =
+      callee ? driver->currentSymbols->findFunction(callee->Name) : nullptr;
+  for (size_t i = 0; i < expr->Args.size(); ++i) {
+    if (function && function->proto &&
+        i < function->proto->ArgsTypes.size()) {
+      expectAnyElements(function->proto->ArgsTypes[i].get(),
+                        expr->Args[i].get());
+    }
+    expr->Args[i]->Accept(*this);
   }
 
   if (auto id = dynamic_cast<IdExpr *>(expr->Callee.get())) {
@@ -1102,16 +1231,18 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
       if (sym->proto) {
         for (size_t i = 0; i < expr->Args.size(); ++i) {
           const Type *expected = sym->proto->ArgsTypes[i].get();
+          if (!expr->Args[i]->datatype ||
+              expr->Args[i]->datatype->GetKind() == TypeKind::DirtyType ||
+              convertTo(expected, expr->Args[i])) {
+            continue;
+          }
           const Type *actual = expr->Args[i]->datatype.get();
-          if (!actual || actual->GetKind() == TypeKind::DirtyType) {
-            continue;
-          }
-          if (canAssign(expected, actual)) {
-            continue;
-          }
           if (arrayDecaysTo(expected, actual) ||
               arrayToSlice(expected, actual)) {
             checkNotShared(expr->Args[i].get(), expr->Args[i]->span);
+          } else if (auto error = incompatibleAny(expected, actual,
+                                                  expr->Args[i]->span)) {
+            errors.push_back(*error);
           } else {
             errors.push_back(IncompatibleArgument(expr->Args[i]->span, i + 1,
                                                   id->Name, expected, actual));
@@ -1169,6 +1300,10 @@ void TypeCheckVisitor::Visit(Test_Expr *expr) {
 }
 
 bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
+  if (auto *any = dynamic_cast<const ToAnyExpr *>(expr)) {
+    return IsConstantExpression(any->Value.get());
+  }
+
   const bool isArray =
       expr->datatype && expr->datatype->GetKind() == TypeKind::Array;
   if (auto *name = dynamic_cast<const IdExpr *>(expr)) {
@@ -1265,6 +1400,7 @@ void TypeCheckVisitor::Visit(TypeArray *expr) {}
 void TypeCheckVisitor::Visit(TypeInt *expr) {}
 void TypeCheckVisitor::Visit(TypeFloat *expr) {}
 void TypeCheckVisitor::Visit(TypeString *expr) {}
+void TypeCheckVisitor::Visit(TypeAny *expr) {}
 void TypeCheckVisitor::Visit(TypeError *expr) {}
 void TypeCheckVisitor::Visit(TypeTuple *expr) {}
 void TypeCheckVisitor::Visit(TypeVoid *expr) {}
@@ -1292,6 +1428,11 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
                                           const std::string &opName) {
   left->Accept(*this);
   right->Accept(*this);
+
+  if (!checkAnyRead(left.get()) || !checkAnyRead(right.get())) {
+    left->datatype = std::make_unique<TypeDirty>(left->span);
+    right->datatype = std::make_unique<TypeDirty>(right->span);
+  }
 
   if (!canCombine(left->datatype.get(), right->datatype.get())) {
     errors.push_back(MismatchedArithmetic(span, arithmeticToken(opName), opName,
@@ -1355,6 +1496,14 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
 
   const Type *leftType = left->datatype.get();
   const Type *rightType = right->datatype.get();
+  if ((opName == "=" || opName == "!=") &&
+      ((leftType->GetKind() == TypeKind::Any && isZero(rightType)) ||
+       (rightType->GetKind() == TypeKind::Any && isZero(leftType)))) {
+    return true;
+  }
+  if (!checkAnyRead(left.get()) || !checkAnyRead(right.get())) {
+    return false;
+  }
   if (leftType->GetKind() == TypeKind::Error ||
       rightType->GetKind() == TypeKind::Error) {
     if ((opName == "=" || opName == "!=") &&
@@ -1489,7 +1638,9 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
 
   expr->Elements[0]->Accept(*this);
 
-  std::unique_ptr<Type> datatype = expr->Elements[0]->datatype->Clone();
+  std::unique_ptr<Type> datatype = expr->ElementType
+                                       ? expr->ElementType->Clone()
+                                       : expr->Elements[0]->datatype->Clone();
 
   for (auto &e : expr->Elements) {
     e->Accept(*this);
@@ -1499,8 +1650,13 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
       return;
     }
 
-    if (!canAssign(datatype.get(), e->datatype.get())) {
-      errors.push_back(MixedArrayLiteral(e->span));
+    if (!convertTo(datatype.get(), e)) {
+      if (!expr->ElementType) {
+        errors.push_back(MixedArrayLiteral(e->span));
+      } else if (e->datatype->GetKind() != TypeKind::DirtyType) {
+        errors.push_back(
+            incompatibleType(datatype.get(), e->datatype.get(), e->span));
+      }
 
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;

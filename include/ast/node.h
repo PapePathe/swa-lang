@@ -197,6 +197,30 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class ToAnyExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Value;
+  explicit ToAnyExpr(std::unique_ptr<Expr> value)
+      : Expr(value->span), Value(std::move(value)) {
+    datatype = std::make_unique<TypeAny>(span);
+  }
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
+class FromAnyExpr : public Expr {
+public:
+  std::unique_ptr<Expr> Value;
+  std::unique_ptr<Type> T;
+  FromAnyExpr(std::unique_ptr<Expr> value, std::unique_ptr<Type> type)
+      : Expr(value->span), Value(std::move(value)), T(std::move(type)) {
+    std::vector<std::unique_ptr<Type>> types;
+    types.push_back(T->Clone());
+    types.push_back(std::make_unique<TypeError>(span));
+    datatype = std::make_unique<TypeTuple>(std::move(types), span);
+  }
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class SizeExpr : public Expr {
 public:
   std::unique_ptr<Expr> Value;
@@ -546,6 +570,7 @@ public:
 
 struct Array_Init_Expr : public Expr {
   std::vector<std::unique_ptr<Expr>> Elements;
+  std::unique_ptr<Type> ElementType;
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
   Array_Init_Expr(std::vector<std::unique_ptr<Expr>> e, Span s)
       : Elements(std::move(e)), Expr(s) {}

@@ -18,6 +18,7 @@ enum class TokenType {
   BYTE_LITERAL,
   BOOL,
   BYTE,
+  ANY,
   STRUCT,
   PRINT,
   PRINT_F,
