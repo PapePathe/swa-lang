@@ -898,3 +898,228 @@ TEST_F(JITOutputTest, Assign_To_Call_Result) {
   EXPECT_NE(output.find("Cannot assign to this expression"), std::string::npos)
       << output;
 }
+
+TEST_F(JITOutputTest, Int_Smallest_And_Biggest) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let low int := -2147483648;
+      let high int := 2147483647;
+      print(low, high);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "-2147483648 2147483647");
+}
+
+TEST_F(JITOutputTest, Int_Minus_Literal_In_Subtraction) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(5 -3, 5 - -3, -2 * 3);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2 8 -6");
+}
+
+TEST_F(JITOutputTest, Index_Variable_That_Starts_Negative) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers [2]int := [10, 20];
+      let i int := -1;
+      i := i + 1;
+      print(numbers[i]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "10");
+}
+
+TEST_F(JITOutputTest, Error_Int_Too_Big) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let number int := 2147483648;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: This number does not fit in an int\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       let number int := 2147483648;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Int_Too_Small) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let number int := -2147483649;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: This number does not fit in an int\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       let number int := -2147483649;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Int_With_Many_Digits) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let number int := 99999999999999999999;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: This number does not fit in an int\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       let number int := 99999999999999999999;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_First_Array_Element_Too_Big) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers [2]int := [5000000000, 1];
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: This number does not fit in an int\n"
+      "  --> swa_source:4:30\n"
+      "   |\n"
+      " 4 |       let numbers [2]int := [5000000000, 1];\n"
+      "   |                              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Array_Size_Too_Big) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let numbers [5000000000]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: This array is too big\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       let numbers [5000000000]int;\n"
+      "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an array has at most 2147483647 elements\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a smaller size\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Float_Too_Big) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let number float := 1000000000000000000000000000000000000000.0;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: This number does not fit in a float\n"
+      "  --> swa_source:4:27\n"
+      "   |\n"
+      " 4 |       let number float := 1000000000000000000000000000000000000000.0;\n"
+      "   |                           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the biggest float is about 340 followed by 36 zeros\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a smaller number\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Int_Too_Big) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable nombre entier := 5000000000;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: ce nombre ne tient pas dans un entier\n"
+      "  --> swa_source:4:33\n"
+      "   |\n"
+      " 4 |       variable nombre entier := 5000000000;\n"
+      "   |                                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m un entier va de -2147483648 à 2147483647\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Array_Size_Too_Big) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable nombres [5000000000]entier;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: ce tableau est trop grand\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       variable nombres [5000000000]entier;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m un tableau a au plus 2147483647 éléments\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez une taille plus petite\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Float_Too_Big) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable nombre decimal := 1000000000000000000000000000000000000000.0;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: ce nombre ne tient pas dans un decimal\n"
+      "  --> swa_source:4:34\n"
+      "   |\n"
+      " 4 |       variable nombre decimal := 1000000000000000000000000000000000000000.0;\n"
+      "   |                                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m le plus grand decimal vaut environ 340 suivi de 36 zéros\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez un nombre plus petit\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}

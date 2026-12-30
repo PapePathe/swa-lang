@@ -21,6 +21,7 @@
 #include <llvm/IR/Value.h>
 #include <llvm/Support/Casting.h>
 
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1266,6 +1267,10 @@ void TypeCheckVisitor::Visit(StrExpr *expr) {
 }
 void TypeCheckVisitor::Visit(NumberExpr *expr) {
   log("Visit NumberExpr");
+  if (expr->Value < std::numeric_limits<int32_t>::min() ||
+      expr->Value > std::numeric_limits<int32_t>::max()) {
+    errors.push_back(IntOutOfRange(expr->span));
+  }
   expr->datatype = std::make_unique<TypeInt>(expr->span);
 }
 void TypeCheckVisitor::Visit(StructDefExpr *expr) {
@@ -1851,7 +1856,7 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
       if (auto num = dynamic_cast<NumberExpr *>(sym->initExpr)) {
         auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
 
-        if (arr && num->Value >= arr->Size) {
+        if (arr && num->Value >= 0 && num->Value >= arr->Size) {
           errors.push_back(
               outOfBounds(expr->Index->span, num->Value, arr->Size));
           expr->datatype = std::make_unique<TypeDirty>(expr->span);
@@ -1883,8 +1888,11 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
                                        ? expr->ElementType->Clone()
                                        : expr->Elements[0]->datatype->Clone();
 
-  for (auto &e : expr->Elements) {
-    e->Accept(*this);
+  for (size_t i = 0; i < expr->Elements.size(); ++i) {
+    auto &e = expr->Elements[i];
+    if (i > 0) {
+      e->Accept(*this);
+    }
 
     if (!convertTo(datatype.get(), e)) {
       if (!expr->ElementType) {

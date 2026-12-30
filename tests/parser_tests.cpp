@@ -443,10 +443,16 @@ TEST_F(ParserTests, ParsePrintStatement2) {
 TEST_F(ParserTests, ParsePrintStatement3) {
   std::string input = R"( -5)";
   auto stmts = PARSE_PROGRAM(input, 1);
+  ASSERT_EXPR_NUMBER(stmts[0].get(), -5);
+}
+
+TEST_F(ParserTests, ParseMinusVariable) {
+  std::string input = "-x";
+  auto stmts = PARSE_PROGRAM(input, 1);
   auto node = dynamic_cast<UnaryMinusExpr *>(stmts[0].get());
   ASSERT_NE(node, nullptr);
 
-  ASSERT_EXPR_NUMBER(node->Right.get(), 5);
+  ASSERT_EXPR_ID(node->Right.get(), "x");
 }
 
 TEST_F(ParserTests, AddExpr) {

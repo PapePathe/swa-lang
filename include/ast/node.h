@@ -8,6 +8,7 @@
 #include <llvm/Support/Casting.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,8 +21,8 @@
 
 class NumberExpr : public Expr {
 public:
-  int Value;
-  NumberExpr(int value, Span s) : Value(value), Expr(s) {}
+  int64_t Value;
+  NumberExpr(int64_t value, Span s) : Value(value), Expr(s) {}
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
