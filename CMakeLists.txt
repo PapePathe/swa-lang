@@ -101,6 +101,7 @@ add_executable(compiler_tests
   tests/test_block_tests.cpp
   tests/translation_tests.cpp
   tests/type_tests.cpp
+  tests/typechecker_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests
