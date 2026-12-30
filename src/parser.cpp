@@ -339,6 +339,13 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
   } else if (current().type == TokenType::ZERO) {
     expr = std::make_unique<ZeroExpr>(expect(TokenType::ZERO).span);
 
+  } else if (current().type == TokenType::BYTE_LITERAL) {
+    auto tok = expect(TokenType::BYTE_LITERAL);
+    if (tok.value.size() != 1) {
+      throw ByteLiteralSize(tok.span, tok.value.size());
+    }
+    expr = std::make_unique<ByteExpr>(tok.value[0], tok.span);
+
   } else if (current().type == TokenType::SIZE) {
     expr = parseSize();
 

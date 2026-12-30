@@ -1,6 +1,7 @@
 #include "lexer/lexer.h"
 #include <cctype>
 #include <cstddef>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -21,6 +22,57 @@ char Lexer::get() {
   }
 
   return c;
+}
+
+static std::optional<char> escapedCharacter(char escaped) {
+  switch (escaped) {
+  case 'n':
+    return '\n';
+  case 't':
+    return '\t';
+  case 'r':
+    return '\r';
+  case '"':
+  case '\\':
+    return escaped;
+  default:
+    return std::nullopt;
+  }
+}
+
+static std::optional<char> escapedByte(char escaped) {
+  if (escaped == '\'') {
+    return '\'';
+  }
+  if (escaped == '0') {
+    return '\0';
+  }
+  return escapedCharacter(escaped);
+}
+
+Token Lexer::readByte() {
+  const size_t start = pos;
+  get();
+  std::string bytes;
+  while (pos < src.length() && peek() != '\'' && peek() != '\n') {
+    bytes += get();
+    if (bytes.back() != '\\' || pos >= src.length() || peek() == '\n') {
+      continue;
+    }
+    const char escaped = get();
+    if (auto byte = escapedByte(escaped)) {
+      bytes.back() = *byte;
+    } else {
+      bytes += escaped;
+    }
+  }
+
+  if (pos >= src.length() || peek() != '\'') {
+    return Token(TokenType::UNKNOWN, src.substr(start, pos - start), {start},
+                 {pos});
+  }
+  get();
+  return Token(TokenType::BYTE_LITERAL, bytes, {start}, {pos});
 }
 
 std::vector<Token> Lexer::tokenize() {
@@ -46,26 +98,7 @@ std::vector<Token> Lexer::tokenize() {
         if (peek() == '\\') {
           get(); // Consume backslash
           char escaped = get();
-          switch (escaped) {
-          case 'n':
-            literal += '\n';
-            break;
-          case 't':
-            literal += '\t';
-            break;
-          case 'r':
-            literal += '\r';
-            break;
-          case '\"':
-            literal += '\"';
-            break;
-          case '\\':
-            literal += '\\';
-            break;
-          default:
-            literal += escaped;
-            break;
-          }
+          literal += escapedCharacter(escaped).value_or(escaped);
         } else {
           literal += get();
         }
@@ -80,6 +113,11 @@ std::vector<Token> Lexer::tokenize() {
             Token(TokenType::STRING_LITERAL, literal, {startPosition}, {pos});
         tokens.push_back(tok);
       }
+      continue;
+    }
+
+    if (c == '\'') {
+      tokens.push_back(readByte());
       continue;
     }
 

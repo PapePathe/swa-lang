@@ -15,6 +15,7 @@ enum class TokenType {
   FLOAT,
   STRING,
   STRING_LITERAL,
+  BYTE_LITERAL,
   BOOL,
   BYTE,
   STRUCT,

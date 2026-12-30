@@ -32,6 +32,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "FLOAT";
   case TokenType::STRING:
     return "STRING";
+  case TokenType::BYTE_LITERAL:
+    return "BYTE_LITERAL";
   case TokenType::STRING_LITERAL:
     return "STRING_LITERAL";
   case TokenType::BOOL:
