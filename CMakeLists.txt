@@ -94,6 +94,7 @@ add_executable(compiler_tests
   tests/multiple_return_tests.cpp
   tests/parser_tests.cpp
   tests/pointer_tests.cpp
+  tests/print_tests.cpp
   tests/regression_tests.cpp
   tests/main.cpp
 )
