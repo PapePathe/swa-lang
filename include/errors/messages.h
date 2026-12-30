@@ -30,6 +30,7 @@ enum class ErrorId {
   ConstantWithoutValue,
   ByteLiteralSize,
   IntOutOfRange,
+  Int64OutOfRange,
   FloatOutOfRange,
   ArraySizeOutOfRange,
   EmptyPrint,

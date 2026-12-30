@@ -777,7 +777,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType) {
       }
   )";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int\n  "
+      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int or int64\n  "
       "--> swa_source:5:21\n   |\n 5 |           print(arr[1.5]);\n   |        "
       "             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
@@ -795,7 +795,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType_Expression) {
       }
   )";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int\n  "
+      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int or int64\n  "
       "--> swa_source:6:21\n   |\n 6 |           print(arr[idx]);\n   |        "
       "             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
@@ -813,7 +813,7 @@ TEST_F(JITOutputTest, Error_Array_InvalidIndexType_Function) {
       }
   )";
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int\n  "
+      "\x1B[1;31mtype check error\x1B[0m: Array index must be of type int or int64\n  "
       "--> swa_source:6:21\n   |\n 6 |           print(arr[get_index()]);\n   "
       "|                     "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["

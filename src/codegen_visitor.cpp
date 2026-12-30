@@ -128,6 +128,9 @@ void CodeGenVisitor::emitPrintValue(llvm::Value *value, Type *type,
   case TypeKind::Int:
     emitPrintf("%d", {value});
     return;
+  case TypeKind::Int64:
+    emitPrintf("%lld", {value});
+    return;
   case TypeKind::Byte:
     emitPrintf("%d", {builder.CreateZExt(value, builder.getInt32Ty())});
     return;
@@ -1549,7 +1552,8 @@ void CodeGenVisitor::Visit(MulExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(NumberExpr *expr) {
-  lastValue = driver->Builder.getInt32(expr->Value);
+  lastValue = expr->IsInt64 ? driver->Builder.getInt64(expr->Value)
+                            : driver->Builder.getInt32(expr->Value);
 }
 
 void CodeGenVisitor::Visit(PrintExpr *expr) {
@@ -1886,6 +1890,9 @@ CodeGenVisitor::compareForAssertion(Expr *left, Expr *right,
     };
     return {passed, name(l), name(r), "%s"};
   }
+  if (l->getType()->isIntegerTy(64)) {
+    return {passed, l, r, "%lld"};
+  }
   return {passed, b.CreateIntCast(l, b.getInt32Ty(), !isByte(l)),
           b.CreateIntCast(r, b.getInt32Ty(), !isByte(r)), "%d"};
 }
@@ -2087,6 +2094,9 @@ void CodeGenVisitor::Visit(TypeArray *expr) {
 void CodeGenVisitor::Visit(TypeInt *expr) {
   auto t = llvm::Type::getInt32Ty(driver->Context);
   setLastType(t);
+}
+void CodeGenVisitor::Visit(TypeInt64 *expr) {
+  setLastType(llvm::Type::getInt64Ty(driver->Context));
 }
 void CodeGenVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);

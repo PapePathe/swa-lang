@@ -59,6 +59,9 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
   case TypeKind::Int:
     created = builder.createBasicType("int", 32, llvm::dwarf::DW_ATE_signed);
     break;
+  case TypeKind::Int64:
+    created = builder.createBasicType("int64", 64, llvm::dwarf::DW_ATE_signed);
+    break;
   case TypeKind::Float:
     created = builder.createBasicType("float", 32, llvm::dwarf::DW_ATE_float);
     break;

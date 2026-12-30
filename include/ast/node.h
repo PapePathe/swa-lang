@@ -22,6 +22,7 @@
 class NumberExpr : public Expr {
 public:
   int64_t Value;
+  bool IsInt64 = false;
   NumberExpr(int64_t value, Span s) : Value(value), Expr(s) {}
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }

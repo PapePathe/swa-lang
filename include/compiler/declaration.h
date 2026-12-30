@@ -98,6 +98,7 @@ public:
   void Visit(TypeTuple *expr);
   void Visit(TypeArray *expr);
   void Visit(TypeInt *expr);
+  void Visit(TypeInt64 *expr);
   void Visit(TypeFloat *expr);
   void Visit(TypeString *expr);
   void Visit(TypeAny *expr);

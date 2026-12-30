@@ -17,6 +17,7 @@
 
 enum class TypeKind {
   Int,
+  Int64,
   Float,
   Bool,
   Byte,
@@ -59,6 +60,24 @@ public:
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeInt>(span));
+  };
+};
+
+class TypeInt64 : public Type {
+public:
+  explicit TypeInt64(Span s) : Type(s) {}
+  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  TypeKind GetKind() const override { return TypeKind::Int64; }
+  std::string GetName() const override { return "Int64"; };
+  bool IsEqual(const Type *other) const override {
+    if (other->GetKind() != TypeKind::Int64) {
+      return false;
+    }
+
+    return true;
+  }
+  std::unique_ptr<Type> Clone() const override {
+    return std::move(std::make_unique<TypeInt64>(span));
   };
 };
 

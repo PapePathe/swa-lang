@@ -65,6 +65,7 @@ class Array_Init_Expr;
 class FloatExpr;
 
 class TypeInt;
+class TypeInt64;
 class TypeFloat;
 class TypeBool;
 class TypeByte;
@@ -145,6 +146,7 @@ public:
   virtual void Visit(TypeTuple *expr) = 0;
   virtual void Visit(TypeArray *expr) = 0;
   virtual void Visit(TypeInt *expr) = 0;
+  virtual void Visit(TypeInt64 *expr) = 0;
   virtual void Visit(TypeFloat *expr) = 0;
   virtual void Visit(TypeString *expr) = 0;
   virtual void Visit(TypeAny *expr) = 0;

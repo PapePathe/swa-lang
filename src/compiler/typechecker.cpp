@@ -167,6 +167,98 @@ static void expectAnyElements(const Type *expected, Expr *value) {
   }
 }
 
+static bool isNumberLiteral(const Expr *expr) {
+  if (dynamic_cast<const NumberExpr *>(expr)) {
+    return true;
+  }
+  if (auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr)) {
+    return isNumberLiteral(minus->Right.get());
+  }
+  if (auto *add = dynamic_cast<const AddExpr *>(expr)) {
+    return isNumberLiteral(add->Left.get()) &&
+           isNumberLiteral(add->Right.get());
+  }
+  if (auto *sub = dynamic_cast<const SubExpr *>(expr)) {
+    return isNumberLiteral(sub->Left.get()) &&
+           isNumberLiteral(sub->Right.get());
+  }
+  if (auto *mul = dynamic_cast<const MulExpr *>(expr)) {
+    return isNumberLiteral(mul->Left.get()) &&
+           isNumberLiteral(mul->Right.get());
+  }
+  if (auto *div = dynamic_cast<const DivExpr *>(expr)) {
+    return isNumberLiteral(div->Left.get()) &&
+           isNumberLiteral(div->Right.get());
+  }
+  if (auto *array = dynamic_cast<const Array_Init_Expr *>(expr)) {
+    return std::all_of(
+        array->Elements.begin(), array->Elements.end(),
+        [](const auto &element) { return isNumberLiteral(element.get()); });
+  }
+  return false;
+}
+
+static void makeInt64(Expr *literal) {
+  if (auto *number = dynamic_cast<NumberExpr *>(literal)) {
+    number->IsInt64 = true;
+  } else if (auto *minus = dynamic_cast<UnaryMinusExpr *>(literal)) {
+    makeInt64(minus->Right.get());
+  } else if (auto *add = dynamic_cast<AddExpr *>(literal)) {
+    makeInt64(add->Left.get());
+    makeInt64(add->Right.get());
+  } else if (auto *sub = dynamic_cast<SubExpr *>(literal)) {
+    makeInt64(sub->Left.get());
+    makeInt64(sub->Right.get());
+  } else if (auto *mul = dynamic_cast<MulExpr *>(literal)) {
+    makeInt64(mul->Left.get());
+    makeInt64(mul->Right.get());
+  } else if (auto *div = dynamic_cast<DivExpr *>(literal)) {
+    makeInt64(div->Left.get());
+    makeInt64(div->Right.get());
+  } else if (auto *array = dynamic_cast<Array_Init_Expr *>(literal)) {
+    for (auto &element : array->Elements) {
+      makeInt64(element.get());
+    }
+  }
+}
+
+static bool containsInt64(const Type *type) {
+  while (elementType(type) != type) {
+    type = elementType(type);
+  }
+  return type->GetKind() == TypeKind::Int64;
+}
+
+static void expectInt64(const Type *expected, Expr *value) {
+  if (!containsInt64(expected)) {
+    return;
+  }
+  if (isNumberLiteral(value)) {
+    makeInt64(value);
+  } else if (auto *array = dynamic_cast<Array_Init_Expr *>(value)) {
+    for (auto &element : array->Elements) {
+      expectInt64(elementType(expected), element.get());
+    }
+  }
+}
+
+static void expectType(const Type *expected, Expr *value) {
+  expectAnyElements(expected, value);
+  expectInt64(expected, value);
+}
+
+void TypeCheckVisitor::visitOperands(Expr *left, Expr *right) {
+  if (isNumberLiteral(left) && !isNumberLiteral(right)) {
+    right->Accept(*this);
+    expectInt64(right->datatype.get(), left);
+    left->Accept(*this);
+    return;
+  }
+  left->Accept(*this);
+  expectInt64(left->datatype.get(), right);
+  right->Accept(*this);
+}
+
 bool TypeCheckVisitor::convertTo(const Type *expected,
                                  std::unique_ptr<Expr> &value) {
   if (expected->GetKind() == TypeKind::Any && anyKind(value->datatype.get())) {
@@ -220,7 +312,8 @@ static bool supportsArrayMaths(const Type *type) {
     return false;
   }
   return type->GetKind() != TypeKind::Array || element == TypeKind::Int ||
-         element == TypeKind::Float || element == TypeKind::Byte;
+         element == TypeKind::Int64 || element == TypeKind::Float ||
+         element == TypeKind::Byte;
 }
 
 void TypeCheckVisitor::Visit(AddExpr *expr) {
@@ -353,6 +446,7 @@ bool TypeCheckVisitor::checkConstantFirst(const IdExpr *name) {
 static bool canBeConstant(const Type *type) {
   switch (type->GetKind()) {
   case TypeKind::Int:
+  case TypeKind::Int64:
   case TypeKind::Float:
   case TypeKind::Byte:
   case TypeKind::Bool:
@@ -387,7 +481,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
     return;
   }
 
-  expectAnyElements(expr->T.get(), expr->Value.get());
+  expectType(expr->T.get(), expr->Value.get());
   expr->Value->Accept(*this);
   const bool dirty = expr->Value->datatype->GetKind() == TypeKind::DirtyType;
   const bool converted = !dirty && convertTo(expr->T.get(), expr->Value);
@@ -807,7 +901,7 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
   log("Visit AssignExpr");
   expr->datatype = std::make_unique<TypeVoid>(expr->span);
   visitTarget(expr->Target.get());
-  expectAnyElements(expr->Target->datatype.get(), expr->Value.get());
+  expectType(expr->Target->datatype.get(), expr->Value.get());
   expr->Value->Accept(*this);
 
   const Type *expected = expr->Target->datatype.get();
@@ -1120,6 +1214,7 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     switch (printed->GetKind()) {
     case TypeKind::Bool:
     case TypeKind::Int:
+    case TypeKind::Int64:
     case TypeKind::Byte:
     case TypeKind::Any:
     case TypeKind::Float:
@@ -1159,6 +1254,7 @@ void TypeCheckVisitor::Visit(ProtoExpr *expr) {}
 static bool isCType(const Type *type) {
   switch (type->GetKind()) {
   case TypeKind::Int:
+  case TypeKind::Int64:
   case TypeKind::Float:
   case TypeKind::String:
   case TypeKind::Byte:
@@ -1196,17 +1292,17 @@ void TypeCheckVisitor::Visit(DepExpr *expr) {
                                     SwaSymbolKind::Function, function.get()));
   }
 }
-static void expectReturnedAny(const Type *expected, Expr *value) {
+static void expectReturned(const Type *expected, Expr *value) {
   auto *values = dynamic_cast<TupleExpr *>(value);
   if (!values || expected->GetKind() != TypeKind::Tuple) {
-    expectAnyElements(expected, value);
+    expectType(expected, value);
     return;
   }
 
   const auto &types = static_cast<const TypeTuple *>(expected)->Types;
   const size_t count = std::min(types.size(), values->Values.size());
   for (size_t i = 0; i < count; ++i) {
-    expectAnyElements(types[i].get(), values->Values[i].get());
+    expectType(types[i].get(), values->Values[i].get());
   }
 }
 
@@ -1229,7 +1325,7 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   }
 
   if (currentReturnType) {
-    expectReturnedAny(currentReturnType, expr->Value.get());
+    expectReturned(currentReturnType, expr->Value.get());
   }
   expr->Value->Accept(*this);
 
@@ -1267,6 +1363,10 @@ void TypeCheckVisitor::Visit(StrExpr *expr) {
 }
 void TypeCheckVisitor::Visit(NumberExpr *expr) {
   log("Visit NumberExpr");
+  if (expr->IsInt64) {
+    expr->datatype = std::make_unique<TypeInt64>(expr->span);
+    return;
+  }
   if (expr->Value < std::numeric_limits<int32_t>::min() ||
       expr->Value > std::numeric_limits<int32_t>::max()) {
     errors.push_back(IntOutOfRange(expr->span));
@@ -1339,7 +1439,7 @@ void TypeCheckVisitor::Visit(StructLiteralExpr *expr) {
   for (auto &field : expr->Fields) {
     if (known != driver->Structs.end()) {
       if (auto index = known->second->FindField(field.Name)) {
-        expectAnyElements(known->second->FieldTypes[*index].get(),
+        expectType(known->second->FieldTypes[*index].get(),
                           field.Value.get());
       }
     }
@@ -1448,7 +1548,7 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
   for (size_t i = 0; i < expr->Args.size(); ++i) {
     if (function && function->proto &&
         i < function->proto->ArgsTypes.size()) {
-      expectAnyElements(function->proto->ArgsTypes[i].get(),
+      expectType(function->proto->ArgsTypes[i].get(),
                         expr->Args[i].get());
     }
     expr->Args[i]->Accept(*this);
@@ -1644,6 +1744,7 @@ void TypeCheckVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
 void TypeCheckVisitor::Visit(TypeSlice *expr) {}
 void TypeCheckVisitor::Visit(TypeArray *expr) {}
 void TypeCheckVisitor::Visit(TypeInt *expr) {}
+void TypeCheckVisitor::Visit(TypeInt64 *expr) {}
 void TypeCheckVisitor::Visit(TypeFloat *expr) {}
 void TypeCheckVisitor::Visit(TypeString *expr) {}
 void TypeCheckVisitor::Visit(TypeAny *expr) {}
@@ -1672,8 +1773,7 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
                                           std::unique_ptr<Expr> &right,
                                           const Span &span,
                                           const std::string &opName) {
-  left->Accept(*this);
-  right->Accept(*this);
+  visitOperands(left.get(), right.get());
 
   if (!checkAnyRead(left.get()) || !checkAnyRead(right.get())) {
     left->datatype = std::make_unique<TypeDirty>(left->span);
@@ -1716,6 +1816,7 @@ void TypeCheckVisitor::ValidateArithmetic(std::unique_ptr<Expr> &left,
 static bool supportsComparison(TypeKind kind, const std::string &opName) {
   switch (kind) {
   case TypeKind::Int:
+  case TypeKind::Int64:
   case TypeKind::Float:
   case TypeKind::Byte:
     return true;
@@ -1732,8 +1833,7 @@ bool TypeCheckVisitor::ValidateComparison(std::unique_ptr<Expr> &left,
                                           const Span &span,
                                           const std::string &opName,
                                           bool allowStrings) {
-  left->Accept(*this);
-  right->Accept(*this);
+  visitOperands(left.get(), right.get());
 
   if (left->datatype->GetKind() == TypeKind::DirtyType ||
       right->datatype->GetKind() == TypeKind::DirtyType) {
@@ -1817,7 +1917,8 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     return;
   }
 
-  if (expr->Index->datatype->GetKind() != TypeKind::Int) {
+  if (expr->Index->datatype->GetKind() != TypeKind::Int &&
+      expr->Index->datatype->GetKind() != TypeKind::Int64) {
     log("Array_Access_Expr Index is not a number");
     errors.push_back(IndexNotInt(expr->Index->span));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
@@ -1891,6 +1992,7 @@ void TypeCheckVisitor::Visit(Array_Init_Expr *expr) {
   for (size_t i = 0; i < expr->Elements.size(); ++i) {
     auto &e = expr->Elements[i];
     if (i > 0) {
+      expectInt64(datatype.get(), e.get());
       e->Accept(*this);
     }
 

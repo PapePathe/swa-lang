@@ -87,6 +87,7 @@ add_executable(compiler_tests
   tests/error_value_tests.cpp
   tests/function_tests.cpp
   tests/global_tests.cpp
+  tests/int64_tests.cpp
   tests/lexer_tests.cpp
   tests/list_tests.cpp
   tests/loop_tests.cpp
