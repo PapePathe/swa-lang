@@ -979,21 +979,9 @@ static bool isConstantElement(Expr *expr) {
     return isConstantElement(minus->Right.get());
   }
 
-  if (auto *add = dynamic_cast<AddExpr *>(expr)) {
-    return isConstantElement(add->Left.get()) &&
-           isConstantElement(add->Right.get());
-  }
-  if (auto *sub = dynamic_cast<SubExpr *>(expr)) {
-    return isConstantElement(sub->Left.get()) &&
-           isConstantElement(sub->Right.get());
-  }
-  if (auto *mul = dynamic_cast<MulExpr *>(expr)) {
-    return isConstantElement(mul->Left.get()) &&
-           isConstantElement(mul->Right.get());
-  }
-  if (auto *div = dynamic_cast<DivExpr *>(expr)) {
-    return isConstantElement(div->Left.get()) &&
-           isConstantElement(div->Right.get());
+  if (auto *arithmetic = dynamic_cast<ArithmeticExpr *>(expr)) {
+    return isConstantElement(arithmetic->Left.get()) &&
+           isConstantElement(arithmetic->Right.get());
   }
 
   return false;

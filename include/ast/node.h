@@ -81,12 +81,18 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
-class DivExpr : public Expr {
+class ArithmeticExpr : public Expr {
 public:
   std::unique_ptr<Expr> Left;
   std::unique_ptr<Expr> Right;
-  DivExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right, Span s)
+  ArithmeticExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right,
+                 Span s)
       : Left(std::move(left)), Right(std::move(right)), Expr(s) {}
+};
+
+class DivExpr : public ArithmeticExpr {
+public:
+  using ArithmeticExpr::ArithmeticExpr;
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
@@ -108,31 +114,21 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
-class MulExpr : public Expr {
+class MulExpr : public ArithmeticExpr {
 public:
-  std::unique_ptr<Expr> Left;
-  std::unique_ptr<Expr> Right;
-  MulExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right, Span s)
-      : Left(std::move(left)), Right(std::move(right)), Expr(s) {}
+  using ArithmeticExpr::ArithmeticExpr;
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
-class SubExpr : public Expr {
+class SubExpr : public ArithmeticExpr {
 public:
-  std::unique_ptr<Expr> Left;
-  std::unique_ptr<Expr> Right;
-  SubExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right, Span s)
-      : Left(std::move(left)), Right(std::move(right)), Expr(s) {}
-
+  using ArithmeticExpr::ArithmeticExpr;
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
-class AddExpr : public Expr {
+class AddExpr : public ArithmeticExpr {
 public:
-  std::unique_ptr<Expr> Left;
-  std::unique_ptr<Expr> Right;
-  AddExpr(std::unique_ptr<Expr> left, std::unique_ptr<Expr> right, Span s)
-      : Left(std::move(left)), Right(std::move(right)), Expr(s) {}
+  using ArithmeticExpr::ArithmeticExpr;
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 

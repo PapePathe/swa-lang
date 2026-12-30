@@ -178,21 +178,9 @@ static bool isNumberLiteral(const Expr *expr) {
   if (auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr)) {
     return isNumberLiteral(minus->Right.get());
   }
-  if (auto *add = dynamic_cast<const AddExpr *>(expr)) {
-    return isNumberLiteral(add->Left.get()) &&
-           isNumberLiteral(add->Right.get());
-  }
-  if (auto *sub = dynamic_cast<const SubExpr *>(expr)) {
-    return isNumberLiteral(sub->Left.get()) &&
-           isNumberLiteral(sub->Right.get());
-  }
-  if (auto *mul = dynamic_cast<const MulExpr *>(expr)) {
-    return isNumberLiteral(mul->Left.get()) &&
-           isNumberLiteral(mul->Right.get());
-  }
-  if (auto *div = dynamic_cast<const DivExpr *>(expr)) {
-    return isNumberLiteral(div->Left.get()) &&
-           isNumberLiteral(div->Right.get());
+  if (const auto *arithmetic = dynamic_cast<const ArithmeticExpr *>(expr)) {
+    return isNumberLiteral(arithmetic->Left.get()) &&
+           isNumberLiteral(arithmetic->Right.get());
   }
   if (auto *array = dynamic_cast<const Array_Init_Expr *>(expr)) {
     return std::all_of(
@@ -207,18 +195,9 @@ static void makeInt64(Expr *literal) {
     number->IsInt64 = true;
   } else if (auto *minus = dynamic_cast<UnaryMinusExpr *>(literal)) {
     makeInt64(minus->Right.get());
-  } else if (auto *add = dynamic_cast<AddExpr *>(literal)) {
-    makeInt64(add->Left.get());
-    makeInt64(add->Right.get());
-  } else if (auto *sub = dynamic_cast<SubExpr *>(literal)) {
-    makeInt64(sub->Left.get());
-    makeInt64(sub->Right.get());
-  } else if (auto *mul = dynamic_cast<MulExpr *>(literal)) {
-    makeInt64(mul->Left.get());
-    makeInt64(mul->Right.get());
-  } else if (auto *div = dynamic_cast<DivExpr *>(literal)) {
-    makeInt64(div->Left.get());
-    makeInt64(div->Right.get());
+  } else if (auto *arithmetic = dynamic_cast<ArithmeticExpr *>(literal)) {
+    makeInt64(arithmetic->Left.get());
+    makeInt64(arithmetic->Right.get());
   } else if (auto *array = dynamic_cast<Array_Init_Expr *>(literal)) {
     for (auto &element : array->Elements) {
       makeInt64(element.get());
@@ -1687,21 +1666,9 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
     return IsConstantExpression(minus->Right.get());
   }
 
-  if (auto *add = dynamic_cast<const AddExpr *>(expr)) {
-    return IsConstantExpression(add->Left.get()) &&
-           IsConstantExpression(add->Right.get());
-  }
-  if (auto *sub = dynamic_cast<const SubExpr *>(expr)) {
-    return IsConstantExpression(sub->Left.get()) &&
-           IsConstantExpression(sub->Right.get());
-  }
-  if (auto *mul = dynamic_cast<const MulExpr *>(expr)) {
-    return IsConstantExpression(mul->Left.get()) &&
-           IsConstantExpression(mul->Right.get());
-  }
-  if (auto *div = dynamic_cast<const DivExpr *>(expr)) {
-    return IsConstantExpression(div->Left.get()) &&
-           IsConstantExpression(div->Right.get());
+  if (const auto *arithmetic = dynamic_cast<const ArithmeticExpr *>(expr)) {
+    return IsConstantExpression(arithmetic->Left.get()) &&
+           IsConstantExpression(arithmetic->Right.get());
   }
 
   if (auto *array = dynamic_cast<const Array_Init_Expr *>(expr)) {
