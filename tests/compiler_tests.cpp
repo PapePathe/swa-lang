@@ -9169,6 +9169,25 @@ TEST_F(CliTest, Slice_Of_Structs_Example) {
                  "after release: the list is empty\n");
 }
 
+TEST_F(CliTest, Slice_Of_Structs_Example_Tests) {
+  std::string out, err;
+  EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
+                             "/examples/structs/people.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_add\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_add_many_people\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_release\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_oldest\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_oldest_of_an_empty_list\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(CliTest, Postgres_Example_Tests) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
