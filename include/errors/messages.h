@@ -13,6 +13,7 @@ enum class ErrorId {
   WrongDialectKeyword,
   StartInModule,
   UnknownModule,
+  UnknownLibrary,
   UnexpectedEndOfFile,
   UnexpectedToken,
   UnexpectedType,

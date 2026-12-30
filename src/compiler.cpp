@@ -31,6 +31,8 @@
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
 #include <iostream>
 
 #include <optional>
@@ -46,7 +48,13 @@ std::unique_ptr<llvm::TargetMachine> createHostTargetMachine(
 static void loadDepLibraries(const SwaCompilerDriver &driver) {
   llvm::sys::DynamicLibrary::LoadLibraryPermanently(nullptr);
   for (const auto &library : driver.DepLibraries) {
-    if (library != "c") {
+    if (isLibraryPath(library)) {
+      std::string reason;
+      if (llvm::sys::DynamicLibrary::LoadLibraryPermanently(library.c_str(),
+                                                            &reason)) {
+        throw std::runtime_error("cannot load the library " + reason);
+      }
+    } else if (library != "c") {
       llvm::sys::DynamicLibrary::LoadLibraryPermanently(
           ("lib" + library + ".so").c_str());
     }
@@ -285,12 +293,35 @@ std::string findLinker() {
   throw std::runtime_error("cannot find clang, cc or gcc to link with");
 }
 
+static void linkLibraryFile(std::vector<std::string> &args,
+                            const std::filesystem::path &library,
+                            const std::string &executableName) {
+#ifdef __APPLE__
+  const std::string executableFolder = "@executable_path";
+#else
+  const std::string executableFolder = "$ORIGIN";
+#endif
+
+  const auto folder = library.parent_path();
+  const auto executable = std::filesystem::weakly_canonical(
+      std::filesystem::absolute(executableName));
+  const auto relativeFolder =
+      folder.lexically_relative(executable.parent_path()).string();
+  const std::string name = library.stem().string().substr(strlen("lib"));
+
+  args.insert(args.end(),
+              {"-L" + folder.string(), "-l" + name, "-Xlinker", "-rpath",
+               "-Xlinker", executableFolder + "/" + relativeFolder});
+}
+
 void link(const std::string &objectFile, const std::string &executableName,
           const std::set<std::string> &libraries) {
   const std::string linker = findLinker();
   std::vector<std::string> args = {linker, objectFile, "-o", executableName};
   for (const auto &library : libraries) {
-    if (library != "c") {
+    if (isLibraryPath(library)) {
+      linkLibraryFile(args, library, executableName);
+    } else if (library != "c") {
       args.push_back("-l" + library);
     }
   }

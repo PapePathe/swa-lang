@@ -12037,6 +12037,25 @@ protected:
     return path.string();
   }
 
+  void buildTripleLibrary() {
+    const auto vendor = dir / "examples" / "vendor";
+    std::filesystem::create_directories(vendor);
+    std::ofstream(vendor / "triple.c")
+        << "int triple(int x) { return 3 * x; }\n";
+    const std::string command = "cc -shared -fPIC " +
+                                (vendor / "triple.c").string() + " -o " +
+                                (vendor / "libtriple.so").string();
+    ASSERT_EQ(std::system(command.c_str()), 0);
+  }
+
+  std::string underline(size_t width) {
+    std::string line;
+    for (size_t i = 0; i < width; ++i) {
+      line += "\x1B[1;31m^\x1B[0m";
+    }
+    return line;
+  }
+
   void copyPostgresExample() {
     std::filesystem::copy_file(std::string(SWA_SOURCE_DIR) +
                                    "/examples/postgres/postgres.swa",
@@ -13936,6 +13955,143 @@ TEST_F(CliTest, Build_With_Missing_Dep_Library) {
   std::string out, err;
   EXPECT_EQ(run({"build", path}, out, err), 1);
   EXPECT_FALSE(std::filesystem::exists(dir / "nolib"));
+}
+
+TEST_F(CliTest, Run_And_Test_With_Local_Dep_Library) {
+  buildTripleLibrary();
+  auto path = writeSource("local.swa", R"(
+    dialect:english;
+    dep "./vendor/triple" {
+      func triple(x int) int;
+    }
+    start() int {
+      print(triple(14));
+      return 0;
+    }
+    test "triple" {
+      assert_equal triple(2), 6;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0);
+  EXPECT_EQ(out, "42");
+  EXPECT_EQ(err, "");
+  EXPECT_EQ(run({"test", path}, out, err), 0);
+}
+
+TEST_F(CliTest, Build_With_Local_Dep_Library_Can_Be_Moved) {
+  buildTripleLibrary();
+  auto path = writeSource("local.swa", R"(
+    dialect:english;
+    dep "./vendor/triple" {
+      func triple(x int) int;
+    }
+    start() int {
+      return triple(14);
+    }
+  )");
+  std::filesystem::current_path(dir);
+  std::filesystem::create_directories(dir / "examples" / "bin");
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "examples/bin/local"}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("examples/bin/local")), 42);
+
+  std::filesystem::rename(dir / "examples", dir / "moved");
+  EXPECT_EQ(WEXITSTATUS(std::system("moved/bin/local")), 42);
+}
+
+TEST_F(CliTest, Local_Dep_Library_Is_Relative_To_Its_Module) {
+  buildTripleLibrary();
+  std::filesystem::create_directories(dir / "other");
+  std::filesystem::current_path(dir / "other");
+  writeSource("maths.swa", R"(
+    dialect:english;
+    dep "vendor/triple" {
+      func triple(x int) int;
+    }
+    func nine(x int) int {
+      return triple(triple(x));
+    }
+  )");
+  writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(maths::nine(2));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "../examples/main.swa"}, out, err), 0);
+  EXPECT_EQ(out, "18");
+}
+
+TEST_F(CliTest, Missing_Local_Dep_Library) {
+  writeSource("missing.swa", R"(dialect:english;
+dep "./vendor/nothing" {
+  func triple(x int) int;
+}
+start() int {
+  return 0;
+}
+)");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(
+      out,
+      "\x1B[1;31merror\x1B[0m: cannot find the library './vendor/nothing'\n"
+      "  --> missing.swa:2:5\n"
+      "   |\n"
+      " 2 | dep \"./vendor/nothing\" {\n"
+      "   |     " +
+          underline(18) +
+          " there is no vendor/libnothing.so\n"
+          "   | \x1B[1;36mhelp\x1B[0m: a shared library is needed, a .a file does not work\n"
+          "\n");
+}
+
+TEST_F(CliTest, Missing_Local_Dep_Library_In_French) {
+  writeSource("missing.swa", R"(dialecte:french;
+dep "./vendor/nothing" {
+}
+)");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(
+      out,
+      "\x1B[1;31merreur\x1B[0m: bibliothèque introuvable './vendor/nothing'\n"
+      "  --> missing.swa:2:5\n"
+      "   |\n"
+      " 2 | dep \"./vendor/nothing\" {\n"
+      "   |     " +
+          underline(18) +
+          " vendor/libnothing.so n'existe pas\n"
+          "   | \x1B[1;36maide\x1B[0m: il faut une bibliothèque partagée, un fichier .a ne convient pas\n"
+          "\n");
+}
+
+TEST_F(CliTest, Local_Dep_Library_That_Cannot_Be_Loaded) {
+  std::filesystem::create_directories(dir / "examples" / "vendor");
+  std::ofstream(dir / "examples" / "vendor" / "libbroken.so") << "not a library";
+  auto path = writeSource("broken.swa", R"(
+    dialect:english;
+    dep "./vendor/broken" {
+      func triple(x int) int;
+    }
+    start() int {
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_EQ(err.find("error: cannot load the library "), 0u) << err;
 }
 
 TEST_F(CliTest, Run_With_Missing_C_Function) {

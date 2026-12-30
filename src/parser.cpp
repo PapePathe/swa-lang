@@ -833,7 +833,7 @@ std::unique_ptr<ProtoExpr> Parser::parsePrototype(const std::string &name,
 
 std::unique_ptr<Expr> Parser::parseDep() {
   auto span = expect(TokenType::DEP).span;
-  auto library = expect(TokenType::STRING_LITERAL).value;
+  auto library = expect(TokenType::STRING_LITERAL);
   expect(TokenType::OPEN_CURLY);
 
   std::vector<std::unique_ptr<ProtoExpr>> functions;
@@ -846,7 +846,8 @@ std::unique_ptr<Expr> Parser::parseDep() {
 
   auto lasttok = expect(TokenType::CLOSE_CURLY);
   span.end = lasttok.span.end;
-  return std::make_unique<DepExpr>(library, std::move(functions), span);
+  return std::make_unique<DepExpr>(library.value, library.span,
+                                   std::move(functions), span);
 }
 
 std::unique_ptr<BlockExpr> Parser::parseBlock() {

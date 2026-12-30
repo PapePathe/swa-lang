@@ -35,3 +35,10 @@ public:
       : SwaError(ErrorId::UnknownModule, span,
                  {{"module", module}, {"file", file}}) {}
 };
+
+class UnknownLibrary : public SwaError {
+public:
+  UnknownLibrary(Span span, const std::string &library, const std::string &file)
+      : SwaError(ErrorId::UnknownLibrary, span,
+                 {{"library", library}, {"file", file}}) {}
+};
