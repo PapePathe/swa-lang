@@ -709,6 +709,19 @@ std::unique_ptr<Expr> Parser::parseStruct() {
                                          std::move(argstypes), span);
 }
 
+static bool canBeKey(const Type *type) {
+  switch (type->GetKind()) {
+  case TypeKind::Bool:
+  case TypeKind::Byte:
+  case TypeKind::Int:
+  case TypeKind::Int64:
+  case TypeKind::String:
+    return true;
+  default:
+    return false;
+  }
+}
+
 std::unique_ptr<Type> Parser::parseType() {
   auto tok = current();
 
@@ -753,18 +766,17 @@ std::unique_ptr<Type> Parser::parseType() {
   if (tok.type == TokenType::MAP) {
     auto span = expect(TokenType::MAP).span;
     if (current().type != TokenType::OPEN_BRACKET) {
-      throw UnsupportedMap(span);
+      throw IncompleteMap(span);
     }
     expect(TokenType::OPEN_BRACKET);
     auto key = parseType();
     expect(TokenType::CLOSE_BRACKET);
     auto value = parseType();
     span.end = value->span.end;
-    if (key->GetKind() != TypeKind::String ||
-        value->GetKind() != TypeKind::Any) {
-      throw UnsupportedMap(span);
+    if (!canBeKey(key.get())) {
+      throw UnsupportedMapKey(key->span, key.get());
     }
-    return std::make_unique<TypeMap>(span);
+    return std::make_unique<TypeMap>(std::move(key), std::move(value), span);
   }
 
   if (tok.type == TokenType::OPEN_BRACKET) {

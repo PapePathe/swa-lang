@@ -54,5 +54,7 @@ private:
   unsigned column(Location location) const;
   llvm::DIType *type(const Type *type);
   llvm::DIType *structType(const TypeStruct *type);
+  llvm::DIType *pairType(const Type *key, const Type *value);
+  uint64_t alignment(const Type *type) const;
   llvm::DISubroutineType *functionType(const ProtoExpr *proto);
 };

@@ -358,15 +358,26 @@ public:
 
 class TypeMap : public Type {
 public:
-  explicit TypeMap(Span s) : Type(s) {}
+  std::unique_ptr<Type> Key;
+  std::unique_ptr<Type> Value;
+  TypeMap(std::unique_ptr<Type> key, std::unique_ptr<Type> value, Span s)
+      : Type(s), Key(std::move(key)), Value(std::move(value)) {}
   void Accept(ASTVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Map; }
-  std::string GetName() const override { return "Map[String, Any]"; };
+  std::string GetName() const override {
+    return "Map[" + Key->GetName() + ", " + Value->GetName() + "]";
+  };
   bool IsEqual(const Type *other) const override {
-    return other->GetKind() == TypeKind::Map;
+    if (other->GetKind() != TypeKind::Map) {
+      return false;
+    }
+
+    const auto *otherMap = static_cast<const TypeMap *>(other);
+    return Key->IsEqual(otherMap->Key.get()) &&
+           Value->IsEqual(otherMap->Value.get());
   }
 
   std::unique_ptr<Type> Clone() const override {
-    return std::make_unique<TypeMap>(span);
+    return std::make_unique<TypeMap>(Key->Clone(), Value->Clone(), span);
   };
 };

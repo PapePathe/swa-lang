@@ -3,6 +3,7 @@
 #include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/IR/DebugInfoMetadata.h>
 
+#include <algorithm>
 #include <filesystem>
 
 DebugInfoEmitter::DebugInfoEmitter(llvm::Module &module,
@@ -104,13 +105,8 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
     if (swaType->GetKind() == TypeKind::Slice) {
       element = type(static_cast<const TypeSlice *>(swaType)->T.get());
     } else {
-      TypeString text(swaType->span);
-      TypeAny any(swaType->span);
-      element = builder.createStructType(
-          compileUnit, "pair", nullptr, 0, uint64_t{3} * pointerBits, 0,
-          llvm::DINode::FlagZero, nullptr,
-          builder.getOrCreateArray({member("key", type(&text), 0),
-                                    member("value", type(&any), pointerBits)}));
+      const auto *map = static_cast<const TypeMap *>(swaType);
+      element = pairType(map->Key.get(), map->Value.get());
     }
     created = builder.createStructType(
         compileUnit, key, nullptr, 0, 2 * pointerBits, 0,
@@ -161,6 +157,50 @@ llvm::DIType *DebugInfoEmitter::type(const Type *swaType) {
 
   types[key] = created;
   return created;
+}
+
+uint64_t DebugInfoEmitter::alignment(const Type *swaType) const {
+  switch (swaType->GetKind()) {
+  case TypeKind::Bool:
+  case TypeKind::Byte:
+    return 8;
+  case TypeKind::Int:
+  case TypeKind::Float:
+    return 32;
+  case TypeKind::Array:
+    return alignment(static_cast<const TypeArray *>(swaType)->T.get());
+  case TypeKind::Struct: {
+    auto *layout = llvm::StructType::getTypeByName(
+        module.getContext(), static_cast<const TypeStruct *>(swaType)->Name);
+    return module.getDataLayout().getABITypeAlign(layout).value() * 8;
+  }
+  default:
+    return module.getDataLayout().getPointerSizeInBits();
+  }
+}
+
+llvm::DIType *DebugInfoEmitter::pairType(const Type *key, const Type *value) {
+  llvm::DIType *keyType = type(key);
+  llvm::DIType *valueType = type(value);
+  if (!valueType || valueType->getSizeInBits() == 0) {
+    return nullptr;
+  }
+
+  const uint64_t valueAlignment = alignment(value);
+  const uint64_t valueOffset =
+      llvm::alignTo(keyType->getSizeInBits(), valueAlignment);
+  const uint64_t size = llvm::alignTo(valueOffset + valueType->getSizeInBits(),
+                                      std::max(alignment(key), valueAlignment));
+  auto member = [&](const char *name, llvm::DIType *memberType,
+                    uint64_t offset) {
+    return builder.createMemberType(compileUnit, name, nullptr, 0,
+                                    memberType->getSizeInBits(), 0, offset,
+                                    llvm::DINode::FlagZero, memberType);
+  };
+  return builder.createStructType(
+      compileUnit, "pair", nullptr, 0, size, 0, llvm::DINode::FlagZero, nullptr,
+      builder.getOrCreateArray({member("key", keyType, 0),
+                                member("value", valueType, valueOffset)}));
 }
 
 llvm::DIType *DebugInfoEmitter::structType(const TypeStruct *swaType) {

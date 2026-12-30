@@ -638,7 +638,7 @@ TEST_F(JITOutputTest, Error_Any_From_Struct) {
       "   |\n"
       " 8 |       let a any := p;\n"
       "   |                    \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -662,7 +662,7 @@ TEST_F(JITOutputTest, Error_Any_From_Array_Argument) {
       "   |\n"
       " 7 |       show([1, 2]);\n"
       "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a value of type Array[2 * Int] cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -684,7 +684,7 @@ TEST_F(JITOutputTest, Error_Any_From_Error) {
       "   |\n"
       " 5 |       let x any := err;\n"
       "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a value of type Error cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -709,7 +709,7 @@ TEST_F(JITOutputTest, Error_Any_Array_With_Struct) {
       "   |\n"
       " 8 |       let row [2]any := [1, p];\n"
       "   |                             \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -734,7 +734,7 @@ TEST_F(JITOutputTest, Error_Any_Read_As_Struct) {
       "   |\n"
       " 8 |       let p Point, err error := x;\n"
       "   |                                 \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -890,7 +890,7 @@ TEST_F(JITOutputTest, French_Error_Any_From_Array) {
       "   |\n"
       " 5 |       variable x any := t;\n"
       "   |                         \x1B[1;31m^\x1B[0m une valeur de type tableau[2 * entier] n'entre pas dans any\n"
-      "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un entier, un decimal, une chaine, zero ou un tableau de any\n"
+      "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un entier, un decimal, une chaine, zero, un tableau de any ou une map[chaine]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
