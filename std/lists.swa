@@ -123,6 +123,16 @@ test "add a float" {
   release(&values);
 }
 
+test "add an int64" {
+  let values []any;
+  let big int64 := 5000000000;
+  assert_equal add(&values, big), zero;
+  let number int64, err error := values[0];
+  assert_equal err, zero;
+  assert_equal number, 5000000000;
+  release(&values);
+}
+
 test "add zero" {
   let values []any;
   assert_equal add(&values, zero), zero;
