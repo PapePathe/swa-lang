@@ -82,6 +82,7 @@ add_executable(compiler_tests
   tests/byte_tests.cpp
   tests/cli_tests.cpp
   tests/compiler_tests.cpp
+  tests/constant_tests.cpp
   tests/lexer_tests.cpp
   tests/parser_tests.cpp
   tests/regression_tests.cpp
