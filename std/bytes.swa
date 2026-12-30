@@ -146,7 +146,7 @@ test "add and remove_last" {
   last, err := remove_last(&bytes);
   assert_equal last, 'a';
   assert_equal size(bytes), 0;
-  add(&bytes, 'c');
+  assert_equal add(&bytes, 'c'), zero;
   assert_equal bytes[0], 'c';
   release(&bytes);
   assert_equal size(bytes), 0;
@@ -161,20 +161,20 @@ test "remove_last from an empty list" {
 
 test "resize" {
   let bytes []byte;
-  add(&bytes, 'a');
+  assert_equal add(&bytes, 'a'), zero;
   assert_equal resize(&bytes, 3), zero;
   assert_equal bytes[0], 'a';
   assert_equal bytes[1], '\0';
   assert_equal bytes[2], '\0';
-  resize(&bytes, 1);
+  assert_equal resize(&bytes, 1), zero;
   assert_equal size(bytes), 1;
-  resize(&bytes, 0);
+  assert_equal resize(&bytes, 0), zero;
   assert_equal size(bytes), 0;
 }
 
 test "resize to a negative size" {
   let bytes []byte;
-  add(&bytes, 'a');
+  assert_equal add(&bytes, 'a'), zero;
   let err error := resize(&bytes, -1);
   assert_equal string(err), "the size cannot be negative";
   assert_equal size(bytes), 1;
@@ -187,7 +187,7 @@ test "copy" {
   let bytes []byte, err error := copy(fixed);
   assert_equal err, zero;
   bytes[0] := 'c';
-  add(&bytes, 'c');
+  assert_equal add(&bytes, 'c'), zero;
   assert_equal size(bytes), 3;
   assert_equal bytes[1], 'b';
   assert_equal fixed[0], 'a';
@@ -200,7 +200,7 @@ test "add_text and to_string" {
   assert_equal add_text(&bytes, "Awa é"), zero;
   assert_equal add_text(&bytes, ""), zero;
   assert_equal add_text(&bytes, unset), zero;
-  add(&bytes, '!');
+  assert_equal add(&bytes, '!'), zero;
   assert_equal size(bytes), 7;
   let text string, err error := to_string(bytes);
   assert_equal text, "Awa é!";

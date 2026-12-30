@@ -221,7 +221,7 @@ test "add and remove_last" {
   last, err := remove_last(&numbers);
   assert_equal last, 10;
   assert_equal size(numbers), 0;
-  add(&numbers, 30);
+  assert_equal add(&numbers, 30), zero;
   assert_equal numbers[0], 30;
   release(&numbers);
   assert_equal size(numbers), 0;
@@ -236,20 +236,20 @@ test "remove_last from an empty list" {
 
 test "resize" {
   let numbers []int;
-  add(&numbers, 10);
+  assert_equal add(&numbers, 10), zero;
   assert_equal resize(&numbers, 3), zero;
   assert_equal numbers[0], 10;
   assert_equal numbers[1], 0;
   assert_equal numbers[2], 0;
-  resize(&numbers, 1);
+  assert_equal resize(&numbers, 1), zero;
   assert_equal size(numbers), 1;
-  resize(&numbers, 0);
+  assert_equal resize(&numbers, 0), zero;
   assert_equal size(numbers), 0;
 }
 
 test "resize to a negative size" {
   let numbers []int;
-  add(&numbers, 10);
+  assert_equal add(&numbers, 10), zero;
   let err error := resize(&numbers, -1);
   assert_equal string(err), "the size cannot be negative";
   assert_equal size(numbers), 1;
@@ -262,7 +262,7 @@ test "copy" {
   let numbers []int, err error := copy(fixed);
   assert_equal err, zero;
   numbers[0] := 30;
-  add(&numbers, 30);
+  assert_equal add(&numbers, 30), zero;
   assert_equal size(numbers), 3;
   assert_equal numbers[1], 20;
   assert_equal fixed[0], 10;

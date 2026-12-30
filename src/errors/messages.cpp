@@ -325,6 +325,15 @@ static const Messages ENGLISH = {
         {ErrorId::ErrorNeverChecked,
          {"The error {name} is never checked", "a failure would go unnoticed",
           "check it, such as: if {name} != zero { ... }"}},
+        {ErrorId::ErrorThrownAway,
+         {"The error of {function} is never checked",
+          "a failure would go unnoticed",
+          "check it, such as: if {function}(...) != zero { ... }"}},
+        {ErrorId::ErrorThrownAwayWithValues,
+         {"The error of {function} is never checked",
+          "a failure would go unnoticed",
+          "store the results and check the error, such as: let value int, err "
+          "error := {function}(...);"}},
     }};
 
 static const Messages FRENCH = {
@@ -664,6 +673,15 @@ static const Messages FRENCH = {
          {"l'erreur {name} n'est jamais vérifiée",
           "un échec passerait inaperçu",
           "vérifiez-la, comme : si {name} != zero { ... }"}},
+        {ErrorId::ErrorThrownAway,
+         {"l'erreur de {function} n'est jamais vérifiée",
+          "un échec passerait inaperçu",
+          "vérifiez-la, comme : si {function}(...) != zero { ... }"}},
+        {ErrorId::ErrorThrownAwayWithValues,
+         {"l'erreur de {function} n'est jamais vérifiée",
+          "un échec passerait inaperçu",
+          "gardez les résultats et vérifiez l'erreur, comme : variable valeur "
+          "entier, err erreur := {function}(...);"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {
