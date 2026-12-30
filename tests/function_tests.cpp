@@ -1,0 +1,684 @@
+#include "support/jit_output_test.h"
+
+#include <string>
+
+TEST_F(JITOutputTest, French_Error_Wrong_Argument_Count) {
+  std::string program = R"(
+    dialecte:french;
+    fonction f(a octet, b []chaine) (entier, decimal) {
+      retourner 1, 2.0;
+    }
+    demarrer() entier {
+      f(1);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: mauvais nombre d'arguments\n"
+      "  --> swa_source:7:7\n"
+      "   |\n"
+      " 7 |       f(1);\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m la fonction 'f' attend 2 argument(s), mais en reçoit "
+      "1\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Missing_Return) {
+  std::string program = R"(
+    dialecte:french;
+    fonction notes() [3]decimal {
+    }
+    demarrer() entier { retourner 0; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: il manque un retour\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m chaque chemin doit retourner tableau[3 * decimal]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Call_Of_A_Variable) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let age int := 7; age();
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot call age\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       let age int := 7; age();\n"
+      "   |                         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m only functions "
+      "can be called\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Call_Of_A_Variable_That_Hides_A_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func abs(x int) int; }
+    start() int {
+      let abs int := 1; print(abs(2));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Cannot call abs\n"
+      "  --> swa_source:5:31\n"
+      "   |\n"
+      " 5 |       let abs int := 1; print(abs(2));\n"
+      "   |                               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m only functions "
+      "can be called\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Call_Of_A_Variable) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable age entier := 7; age();
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: impossible d'appeler age\n"
+      "  --> swa_source:4:33\n"
+      "   |\n"
+      " 4 |       variable age entier := 7; age();\n"
+      "   |                                 "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m seule une "
+      "fonction peut être appelée\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, MainReturnZero) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      start() int {
+        return 0;
+      }
+    )";
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+
+  // FIXME assert exit code is success
+  ASSERT_EQ(output, "");
+}
+
+TEST_F(JITOutputTest, MainReturnNonZero) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      start() int {
+        return 1;
+      }
+    )";
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+
+  // FIXME assert exit code is error
+  ASSERT_EQ(output, "");
+}
+
+TEST_F(JITOutputTest, MainReturnInvalidStatus) {
+  std::string output = runAndCapture([&]() {
+    std::string program = R"(
+      dialect:english;
+      start() int {
+        return 404;
+      }
+    )";
+    SwaCompiler swa;
+    swa.Run(program);
+  });
+
+  // FIXME assert exit code is error
+  ASSERT_EQ(output, "");
+}
+
+TEST_F(JITOutputTest, Call_Function_That_Does_Not_Exist) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("Result", my_func());
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: my_func does not exist\n  --> "
+      "swa_source:4:23\n   |\n 4 |       print(\"Result\", my_func());\n   |   "
+      "                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Call_Function_With_Wrong_Argument_Type) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int {
+      return a + b;
+    }
+    start() int {
+      print(add(1, "x"));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:7:20\n"
+      "   |\n"
+      " 7 |       print(add(1, \"x\"));\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Argument 2 of "
+      "'add' expects Int but got String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, FunctionCalls1) {
+  std::string program = R"(
+    dialect:english;
+    func my_func()int {
+      return 21;
+    }
+    start() int {
+      print("Result", my_func());
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Result 21");
+}
+
+TEST_F(JITOutputTest, FunctionCalls2) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int)int {
+      return a + b;
+    }
+    func sub(a int, b int)int {
+      return a - b;
+    }
+    func mul(a int, b int)int {
+      return a * b;
+    }
+    func div(a int, b int)int {
+      return a / b;
+    }
+    start() int {
+      print("Add", add(4,2), "\n");
+      print("Sub", sub(4,2), "\n");
+      print("Mul", mul(4,2), "\n");
+      print("Div", div(4,2), "\n");
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Add 6 \nSub 2 \nMul 8 \nDiv 2 \n");
+}
+
+TEST_F(JITOutputTest, FunctionCalls3) {
+  std::string program = R"(
+    dialect:english;
+    func mul_three(a int)int {
+      return 3 * a;
+    }
+    func mul_two(a int)int {
+      return 2 * a;
+    }
+    func add(a int, b int)int {
+      return a + b;
+    }
+    start() int {
+      print("Result", mul_three(mul_two(add(2, 3))));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Result 30");
+}
+
+TEST_F(JITOutputTest, FunctionCallsVoid) {
+  std::string program = R"(
+    dialect:english;
+    func greet(n int) {
+      print("Hello", n);
+    }
+    start() int {
+      greet(7);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Hello 7");
+}
+
+TEST_F(JITOutputTest, FunctionCallsVoidEarlyReturn) {
+  std::string program = R"(
+    dialect:english;
+    func maybe(x int) {
+      if x > 0 {
+        return;
+      }
+      print("non-positive");
+    }
+    start() int {
+      maybe(1);
+      maybe(0);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "non-positive");
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_After_If) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      if x > 0 {
+        return 1;
+      }
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:7:5\n"
+      "   |\n"
+      " 7 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Else) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) string {
+      if x > 0 {
+        return "positive";
+      } else {
+        print("other");
+      }
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:9:5\n"
+      "   |\n"
+      " 9 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return String\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Empty_Function) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Return_In_Start) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print("hello");
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return\n"
+      "  --> swa_source:5:5\n"
+      "   |\n"
+      " 5 |     }\n"
+      "   |     \x1B[1;31m^\x1B[0m Every path must return Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Return_In_If_And_Else) {
+  std::string program = R"(
+    dialect:english;
+    func f(x int) int {
+      if x > 0 {
+        return 1;
+      } else {
+        if x < 0 {
+          return 2;
+        } else {
+          return 3;
+        }
+      }
+    }
+    start() int {
+      print(f(0));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Return_Not_Needed_In_Void_Function) {
+  std::string program = R"(
+    dialect:english;
+    func greet() {
+      print("hello");
+    }
+    start() int {
+      greet();
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "hello");
+}
+
+TEST_F(JITOutputTest, Return_Without_Value_In_Function_With_Return_Type) {
+  std::string program = R"(
+    dialect:english;
+    func answer() int {
+      return;
+    }
+    start() int {
+      print(answer());
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Missing return value\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       return;\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected Int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Call_Functions_That_Are_Defined_After_Main) {
+  std::string program = R"(
+    dialect:english;
+
+    func add(a int, b int)int {
+      return a + b;
+    }
+
+    func mul_two(a int)int {
+      return 2 * a;
+    }
+    start() int {
+      print("Result", mul_three(mul_two(add(2, 3))));
+      return 0;
+    }
+
+    func mul_three(a int)int {
+      return 3 * a;
+    }
+
+  )";
+
+  assertSwaOutput(program, "Result 30");
+}
+
+TEST_F(JITOutputTest, Call_Inner_Functions_That_Are_Defined_After_Main) {
+  std::string program = R"(
+     dialect:english;
+
+     func mul_two_add(a int, b int)int {
+       return 2 * add(a,b);
+     }
+
+     start() int {
+       print("Result", mul_three(mul_two_add(2, 3)));
+       return 0;
+     }
+
+     func mul_three(a int)int {
+       return 3 * a;
+     }
+
+     func add(a int, b int)int {
+       return a + b;
+     }
+   )";
+
+  assertSwaOutput(program, "Result 30");
+}
+
+TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature) {
+  std::string input = R"(dialect:english;
+    start(argc int, argv int) int {
+      return 0;
+    }
+  )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: second argument of main should "
+      "be a slice of strings\n  --> swa_source:2:26\n   |\n 2 |     start(argc "
+      "int, argv int) int {\n   |                          "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+
+  assertSwaOutput(input, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature2) {
+  std::string input = R"(dialect:english;
+    start(argc string) int {
+      return 0;
+    }
+  )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: first argument of main should "
+      "be of TypeInt\n  --> swa_source:2:16\n   |\n 2 |     start(argc string) "
+      "int {\n   |                "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+
+  assertSwaOutput(input, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature3) {
+  std::string input = R"(dialect:english;
+    start(a int, b []string, c []string) int {
+      return 0;
+    }
+  )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: main should have at most 2 "
+      "arguments\n"
+      "  --> swa_source:2:5\n"
+      "   |\n"
+      " 2 |     start(a int, b []string, c []string) int {\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\n\n";
+
+  assertSwaOutput(input, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature4) {
+  std::string input = R"(dialect:english;
+    start(a int, b []string, c []string, d int) int {
+      return 0;
+    }
+  )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: main should have at most 2 "
+      "arguments\n"
+      "  --> swa_source:2:5\n"
+      "   |\n"
+      " 2 |     start(a int, b []string, c []string, d int) int {\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      "\n\n";
+
+  assertSwaOutput(input, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature5) {
+  std::string input = R"(dialect:english;
+    start() string{
+      return 0;
+    }
+  )";
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: return value of main should be "
+      "TypeInt\n  --> swa_source:2:13\n   |\n 2 |     start() string{\n   |    "
+      "         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n"
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible return type\n  --> "
+      "swa_source:3:14\n   |\n 3 |       return 0;\n   |              "
+      "\x1B[1;31m^\x1B[0m Expected String but got Int\n\n";
+
+  assertSwaOutput(input, expected_diagnostic);
+}
