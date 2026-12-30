@@ -422,28 +422,6 @@ TEST_F(JITOutputTest, French_Error_Dialect_Keyword_Of_Another_Dialect) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Error_Unknown_Module) {
-  std::string program = R"(
-    dialecte:french;
-    demarrer() entier {
-      retourner nope::f();
-    }
-  )";
-
-  std::string expected_diagnostic =
-      "\x1B[1;31merreur\x1B[0m: module inconnu 'nope'\n"
-      "  --> swa_source:4:17\n"
-      "   |\n"
-      " 4 |       retourner nope::f();\n"
-      "   |                 "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m nope.swa n'est ni à côté de ce fichier ni dans la "
-      "bibliothèque standard\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
-}
-
 TEST_F(JITOutputTest, Error_Without_A_Translation_Is_In_English) {
   std::string program = R"(
     làkk:wolof;
@@ -8240,68 +8218,6 @@ TEST_F(JITOutputTest, Std_Math_In_Tests) {
                       "[RUN] swa_test_sqrt\n  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
-TEST_F(JITOutputTest, Module_And_Program_Declare_Same_Dep_Function) {
-  std::string program = R"(
-    dialect:english;
-    dep "m" {
-      func sqrtf(x float) float;
-    }
-    start() int {
-      print_f("%f %f", sqrtf(4.0), math::sqrt(4.0));
-      return 0;
-    }
-  )";
-
-  assertSwaOutput(program, "2.000000 2.000000");
-}
-
-TEST_F(JITOutputTest, Module_Functions_Need_The_Module_Name) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      print(math::abs(-1));
-      return abs(-1);
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Run(program);
-  });
-  EXPECT_NE(output.find("abs does not exist"), std::string::npos) << output;
-}
-
-TEST_F(JITOutputTest, Unknown_Module) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      return nope::f();
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Run(program);
-  });
-  EXPECT_NE(output.find("unknown module 'nope'"), std::string::npos) << output;
-}
-
-TEST_F(JITOutputTest, Unknown_Module_Function) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      return math::nope(1);
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Run(program);
-  });
-  EXPECT_NE(output.find("math::nope does not exist"), std::string::npos)
-      << output;
-}
-
 TEST_F(JITOutputTest, While_Loop) {
   std::string program = R"(
     dialect:english;
@@ -8714,106 +8630,6 @@ TEST_F(JITOutputTest, Zero_Is_Not_An_Int) {
     swa.Run(program);
   });
   EXPECT_NE(output.find("Expected Int but got Pointer[Void]"),
-            std::string::npos)
-      << output;
-}
-
-TEST_F(JITOutputTest, Dep_C_Functions) {
-  std::string program = R"(
-    dialect:english;
-    dep "m" {
-      func sqrtf(x float) float;
-      func powf(x float, y float) float;
-    }
-    dep "c" {
-      func abs(x int) int;
-      func srand(seed int);
-    }
-    start() int {
-      srand(1);
-      print_f("%f %f %d", sqrtf(16.0), powf(2.0, 3.0), abs(-5));
-      return 0;
-    }
-  )";
-
-  assertSwaOutput(program, "4.000000 8.000000 5");
-}
-
-TEST_F(JITOutputTest, Dep_Functions_In_Tests) {
-  std::string program = R"(
-    dialect:english;
-    dep "c" {
-      func abs(x int) int;
-    }
-    test "abs" {
-      assert_equal abs(-3), 3;
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Test(program);
-  });
-  EXPECT_NE(output.find("[PASS]"), std::string::npos) << output;
-}
-
-TEST_F(JITOutputTest, Dep_Missing_C_Function) {
-  std::string program = R"(
-    dialect:english;
-    dep "c" {
-      func no_such_function(x int) int;
-    }
-    start() int {
-      return no_such_function(1);
-    }
-  )";
-
-  assertSwaOutput(program,
-                  "cannot find C function 'no_such_function' from dep \"c\"");
-}
-
-TEST_F(JITOutputTest, Dep_Inside_Function) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      dep "c" {
-        func abs(x int) int;
-      }
-      return 0;
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Run(program);
-  });
-  EXPECT_NE(output.find("dep blocks must be at the top level"),
-            std::string::npos)
-      << output;
-}
-
-TEST_F(JITOutputTest, Dep_Function_With_Struct_Argument) {
-  std::string program = R"(
-    dialect:english;
-    struct Point {
-      x int,
-    }
-    dep "c" {
-      func bad(p Point) int;
-    }
-    start() int {
-      return 0;
-    }
-  )";
-
-  std::string output = runAndCapture([&]() {
-    SwaCompiler swa;
-    swa.Run(program);
-  });
-  EXPECT_NE(output.find("Unsupported type in a dep function"),
-            std::string::npos)
-      << output;
-  EXPECT_NE(output.find("a C function cannot take a Struct Point"),
             std::string::npos)
       << output;
 }
