@@ -362,3 +362,9 @@ class AnyNotRead : public SwaError {
 public:
   explicit AnyNotRead(Span span) : SwaError(ErrorId::AnyNotRead, span) {}
 };
+
+class ErrorNeverChecked : public SwaError {
+public:
+  ErrorNeverChecked(Span span, const std::string &name)
+      : SwaError(ErrorId::ErrorNeverChecked, span, {{"name", name}}) {}
+};

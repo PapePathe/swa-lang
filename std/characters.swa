@@ -309,6 +309,7 @@ test "a text that is not UTF-8" {
   bytes::add(&bytes, 'a');
   bytes::add(&bytes, strings::from_code(233));
   let text string, err error := bytes::to_string(bytes);
+  assert_equal err, zero;
   let letters []int, problem error := from_string(text);
   assert_equal string(problem), "the text is not valid UTF-8";
   assert_equal size(letters), 0;
@@ -341,8 +342,10 @@ test "upper and lower" {
 
 test "upper_text and lower_text" {
   let text string, err error := upper_text("élan ŋ ọṣ ɛɔɲ 36");
+  assert_equal err, zero;
   assert_equal text, "ÉLAN Ŋ ỌṢ ƐƆƝ 36";
   text, err := lower_text("ÉLAN Ŋ ỌṢ ƐƆƝ 36");
+  assert_equal err, zero;
   assert_equal text, "élan ŋ ọṣ ɛɔɲ 36";
 }
 

@@ -142,9 +142,11 @@ test "insert and query" {
 
 test "text, null and reset" {
   let db *byte, err error := open(":memory:");
+  assert_equal err, zero;
   assert_equal exec(db, "create table notes(body text)"), zero;
 
   let insert *byte, err error := prepare(db, "insert into notes values (?)");
+  assert_equal err, zero;
   assert_equal bind_text(insert, 1, "first"), zero;
   let found bool, err error := step(insert);
   assert_false found;
@@ -156,12 +158,14 @@ test "text, null and reset" {
   finalize(insert);
 
   let query *byte, err error := prepare(db, "select body from notes order by rowid");
+  assert_equal err, zero;
   assert_equal column_count(query), 1;
   found, err := step(query);
   assert_true found;
   assert_false is_null(query, 0);
 
   let same *byte, err error := prepare(db, "select ? = 'first', ? = 'body'");
+  assert_equal err, zero;
   assert_equal bind_text(same, 1, column_text(query, 0)), zero;
   assert_equal bind_text(same, 2, column_name(query, 0)), zero;
   found, err := step(same);
@@ -185,6 +189,7 @@ test "errors" {
   assert_equal string(err), "unable to open database file";
 
   let db *byte, err error := open(":memory:");
+  assert_equal err, zero;
   assert_equal string(exec(db, "select nope")), "no such column: nope";
 
   let query *byte, err error := prepare(db, "selec 1");
@@ -194,6 +199,7 @@ test "errors" {
   assert_equal exec(db, "create table people(name text unique)"), zero;
   assert_equal exec(db, "insert into people values ('ada')"), zero;
   let insert *byte, err error := prepare(db, "insert into people values (?)");
+  assert_equal err, zero;
   assert_equal string(bind_int(insert, 2, 1)), "column index out of range";
   assert_equal bind_text(insert, 1, "ada"), zero;
   let found bool, err error := step(insert);

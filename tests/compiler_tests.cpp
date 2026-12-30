@@ -3643,6 +3643,9 @@ TEST_F(JITOutputTest, Any_Holds_A_List) {
         return n;
       }
       let items []any, not_list error := value;
+      if not_list != zero {
+        return 0;
+      }
       let sum int := 0;
       let i int := 0;
       while i < size(items) {
@@ -3702,6 +3705,7 @@ TEST_F(JITOutputTest, Any_In_A_Loop) {
       while i < 3 {
         let n int, err error := x;
         x := n + i;
+        print(err, "");
         i := i + 1;
       }
       print(x);
@@ -3709,7 +3713,7 @@ TEST_F(JITOutputTest, Any_In_A_Loop) {
     }
   )swa";
 
-  assertSwaOutput(program, "3");
+  assertSwaOutput(program, "no error no error no error 3");
 }
 
 TEST_F(JITOutputTest, Any_From_French) {
@@ -3719,13 +3723,13 @@ TEST_F(JITOutputTest, Any_From_French) {
       variable x any := 36;
       variable n entier, err erreur := x;
       si x != zero {
-        afficher(n, x);
+        afficher(n, x, err);
       }
       retourner 0;
     }
   )swa";
 
-  assertSwaOutput(program, "36 36");
+  assertSwaOutput(program, "36 36 no error");
 }
 
 TEST_F(JITOutputTest, Any_From_Wolof) {
@@ -4238,6 +4242,252 @@ TEST_F(JITOutputTest, Any_In_Test_Block) {
   assertSwaTestOutput(program, "[RUN] swa_test_nothing\n"
                                "  -> \x1B[31m[FAIL]\x1B[0m Expected zero, but got "
                                "another value\n");
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let x any := "36";
+      let age int, err error := x;
+      print(age + 1);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error err is never checked\n"
+      "  --> swa_source:5:20\n"
+      "   |\n"
+      " 5 |       let age int, err error := x;\n"
+      "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a failure would go unnoticed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it, such as: if err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked_After_One_Value) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let numbers []int;
+      let err error := ints::add(&numbers, 1);
+      print(size(numbers));
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error err is never checked\n"
+      "  --> swa_source:5:7\n"
+      "   |\n"
+      " 5 |       let err error := ints::add(&numbers, 1);\n"
+      "   |       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a failure would go unnoticed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it, such as: if err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked_After_A_Second_Assignment) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let x any := 36;
+      let age int, err error := x;
+      age, err := x;
+      err := zero;
+      print(age);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error err is never checked\n"
+      "  --> swa_source:5:20\n"
+      "   |\n"
+      " 5 |       let age int, err error := x;\n"
+      "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a failure would go unnoticed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it, such as: if err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked_With_The_Same_Name) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let x any := 36;
+      let first int, err error := x;
+      let second int, err error := x;
+      print(first, second, err);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error err is never checked\n"
+      "  --> swa_source:5:22\n"
+      "   |\n"
+      " 5 |       let first int, err error := x;\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a failure would go unnoticed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it, such as: if err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked_In_An_Inner_Block) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let x any := 36;
+      let age int, err error := x;
+      if age > 1 {
+        let other int, err error := x;
+        print(other);
+      }
+      print(err);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error err is never checked\n"
+      "  --> swa_source:7:24\n"
+      "   |\n"
+      " 7 |         let other int, err error := x;\n"
+      "   |                        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a failure would go unnoticed\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it, such as: if err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Never_Checked_Waits_For_The_Other_Errors) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let x any := 36;
+      let age int, err error := x;
+      print(agee);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: agee does not exist\n"
+      "  --> swa_source:6:13\n"
+      "   |\n"
+      " 6 |       print(agee);\n"
+      "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Never_Checked) {
+  std::string program = R"swa(
+    dialecte:french;
+    demarrer() entier {
+      variable x any := "36";
+      variable age entier, err erreur := x;
+      afficher(age);
+      retourner 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: l'erreur err n'est jamais vérifiée\n"
+      "  --> swa_source:5:28\n"
+      "   |\n"
+      " 5 |       variable age entier, err erreur := x;\n"
+      "   |                            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m un échec passerait inaperçu\n"
+      "   | \x1B[1;36maide\x1B[0m: vérifiez-la, comme : si err != zero { ... }\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Checked_In_Each_Way) {
+  std::string program = R"swa(
+    dialect:english;
+    struct Answer {
+      problem error
+    }
+    func read(x any) (int, error) {
+      let n int, err error := x;
+      return n, err;
+    }
+    func show(err error) {
+      print(err, "");
+    }
+    func forget(err error) {
+      print("forgotten", "");
+    }
+    func change(err *error) {
+      print("address", "");
+    }
+    start() int {
+      let a int, err1 error := read("a");
+      if err1 != zero {
+        print("compared", "");
+      }
+      let b int, err2 error := read("a");
+      show(err2);
+      let c int, err3 error := read(1);
+      let answer Answer := Answer{problem: err3};
+      print(answer.problem, "");
+      let d int, err4 error := read(1);
+      print(string(err4), "");
+      let e int, err5 error := read(1);
+      change(&err5);
+      forget(err1);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+                  "compared the value is a string, not an int no error no "
+                  "error address forgotten ");
+}
+
+TEST_F(JITOutputTest, Error_Checked_By_A_Loop) {
+  std::string program = R"swa(
+    dialect:english;
+    func next(n int) (int, error) {
+      if n = 3 {
+        return n, error("the end");
+      }
+      return n + 1, zero;
+    }
+    start() int {
+      let n int, err error := next(0);
+      while err = zero {
+        n, err := next(n);
+      }
+      print(n);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Error_Constant_Without_Use) {
+  std::string program = R"swa(
+    dialect:english;
+    let last error := zero;
+    start() int {
+      const FULL error := error("full");
+      print("ok");
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "ok");
 }
 
 TEST_F(JITOutputTest, Array_Maths_Add) {
@@ -8660,13 +8910,14 @@ TEST_F(JITOutputTest, Multiple_Returns_Error_Name_Used_Again) {
     }
     start() int {
       let share int, err error := divide(10, 2);
+      print(share, err, "");
       let half int, err error := divide(8, 0);
-      print(share, err);
+      print(half, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "5 cannot divide by zero");
+  assertSwaOutput(program, "5 no error 0 cannot divide by zero");
 }
 
 TEST_F(JITOutputTest, Multiple_Returns_Passed_On) {
@@ -9724,14 +9975,14 @@ TEST_F(JITOutputTest, Ints_Add) {
       add_twice(&prices, 50);
       print(size(prices), prices[2], ints::sum(prices));
       let last int, err error := ints::remove_last(&prices);
-      print("", last, size(prices));
+      print("", last, size(prices), err);
       ints::release(&prices);
       print("", size(prices));
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "3 50 300 50 2 0");
+  assertSwaOutput(program, "3 50 300 50 2 no error 0");
 }
 
 TEST_F(JITOutputTest, Ints_Add_In_A_Struct) {
@@ -9788,12 +10039,12 @@ TEST_F(JITOutputTest, Ints_Copy_Can_Grow) {
       let fixed [3]int := [200, 50, 100];
       let prices []int, err error := with_bonus(fixed);
       prices[0] := 1;
-      print(size(prices), ints::sum(prices), fixed);
+      print(size(prices), ints::sum(prices), fixed, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "4 651 [200, 50, 100]");
+  assertSwaOutput(program, "4 651 [200, 50, 100] no error");
 }
 
 TEST_F(JITOutputTest, Floats_Add) {
@@ -9804,12 +10055,12 @@ TEST_F(JITOutputTest, Floats_Add) {
       floats::add(&prices, 1.5);
       floats::add(&prices, 2.0);
       let last float, err error := floats::remove_last(&prices);
-      print(size(prices), floats::sum(prices), last);
+      print(size(prices), floats::sum(prices), last, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "1 1.5 2.0");
+  assertSwaOutput(program, "1 1.5 2.0 no error");
 }
 
 TEST_F(JITOutputTest, String_Lists_Add) {
@@ -9863,13 +10114,13 @@ TEST_F(JITOutputTest, Characters_Change_The_First_Letter) {
       letters[0] := characters::upper(letters[0]);
       let text string := "";
       text, err := characters::to_string(letters);
-      print(text, size(letters), letters[0]);
+      print(text, size(letters), letters[0], err);
       ints::release(&letters);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "Élan ọṣ 7 201");
+  assertSwaOutput(program, "Élan ọṣ 7 201 no error");
 }
 
 TEST_F(JITOutputTest, Characters_Added_With_Ints) {
@@ -9880,12 +10131,12 @@ TEST_F(JITOutputTest, Characters_Added_With_Ints) {
       ints::add(&letters, 331);
       let text string := "";
       text, err := characters::to_string(letters);
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "éŋ");
+  assertSwaOutput(program, "éŋ no error");
 }
 
 TEST_F(JITOutputTest, Characters_Length) {
@@ -9906,12 +10157,12 @@ TEST_F(JITOutputTest, Characters_Upper_Text_In_French) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("garçon être œuf");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "GARÇON ÊTRE ŒUF");
+  assertSwaOutput(program, "GARÇON ÊTRE ŒUF no error");
 }
 
 TEST_F(JITOutputTest, Characters_Upper_Text_In_Wolof) {
@@ -9919,12 +10170,12 @@ TEST_F(JITOutputTest, Characters_Upper_Text_In_Wolof) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("làkk ñaar ŋaam");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "LÀKK ÑAAR ŊAAM");
+  assertSwaOutput(program, "LÀKK ÑAAR ŊAAM no error");
 }
 
 TEST_F(JITOutputTest, Characters_Upper_Text_In_Igbo) {
@@ -9932,12 +10183,12 @@ TEST_F(JITOutputTest, Characters_Upper_Text_In_Igbo) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("ọkụ ịnyịnya ṅụọ");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "ỌKỤ ỊNYỊNYA ṄỤỌ");
+  assertSwaOutput(program, "ỌKỤ ỊNYỊNYA ṄỤỌ no error");
 }
 
 TEST_F(JITOutputTest, Characters_Upper_Text_In_Yoruba) {
@@ -9945,12 +10196,12 @@ TEST_F(JITOutputTest, Characters_Upper_Text_In_Yoruba) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("ẹ́ ọ̀ṣun èdè");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "Ẹ́ Ọ̀ṢUN ÈDÈ");
+  assertSwaOutput(program, "Ẹ́ Ọ̀ṢUN ÈDÈ no error");
 }
 
 TEST_F(JITOutputTest, Characters_Upper_Text_In_Malinke) {
@@ -9958,12 +10209,12 @@ TEST_F(JITOutputTest, Characters_Upper_Text_In_Malinke) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("ɛ ɔ ɲ ɓ ɗ");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "Ɛ Ɔ Ɲ Ɓ Ɗ");
+  assertSwaOutput(program, "Ɛ Ɔ Ɲ Ɓ Ɗ no error");
 }
 
 TEST_F(JITOutputTest, Characters_Lower_Text) {
@@ -9971,12 +10222,12 @@ TEST_F(JITOutputTest, Characters_Lower_Text) {
     dialect:english;
     start() int {
       let text string, err error := characters::lower_text("ÉLAN ŊỌṢ 36");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "élan ŋọṣ 36");
+  assertSwaOutput(program, "élan ŋọṣ 36 no error");
 }
 
 TEST_F(JITOutputTest, Characters_Is_Letter) {
@@ -9989,11 +10240,12 @@ TEST_F(JITOutputTest, Characters_Is_Letter) {
         print(characters::is_letter(letters[i]), "");
         i := i + 1;
       }
+      print(err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "true true false false false ");
+  assertSwaOutput(program, "true true false false false no error");
 }
 
 TEST_F(JITOutputTest, Characters_From_Latin1) {
@@ -10088,12 +10340,12 @@ TEST_F(JITOutputTest, Characters_From_French) {
     demarrer() entier {
       variable texte chaine, err erreur := characters::upper_text("été");
       variable nombre entier, probleme erreur := characters::length(texte);
-      afficher(texte, nombre);
+      afficher(texte, err, nombre, probleme);
       retourner 0;
     }
   )";
 
-  assertSwaOutput(program, "ÉTÉ 3");
+  assertSwaOutput(program, "ÉTÉ no error 3 no error");
 }
 
 TEST_F(JITOutputTest, Bytes_Build_A_Text) {
@@ -10137,12 +10389,12 @@ TEST_F(JITOutputTest, Bytes_Change_A_Text) {
     }
     start() int {
       let text string, err error := with_commas("Awa 36 é");
-      print(text);
+      print(text, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "Awa,36,é");
+  assertSwaOutput(program, "Awa,36,é no error");
 }
 
 TEST_F(JITOutputTest, Bytes_Copy_Can_Grow) {
@@ -10153,12 +10405,12 @@ TEST_F(JITOutputTest, Bytes_Copy_Can_Grow) {
       let copy []byte, err error := bytes::copy(fixed);
       bytes::add(&copy, 'c');
       copy[0] := 'z';
-      print(size(copy), copy[0], copy[2], fixed);
+      print(size(copy), copy[0], copy[2], fixed, err);
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "3 122 99 [97, 98]");
+  assertSwaOutput(program, "3 122 99 [97, 98] no error");
 }
 
 TEST_F(JITOutputTest, Bytes_Zero_Byte_In_A_Text) {
@@ -10211,12 +10463,12 @@ TEST_F(JITOutputTest, Bytes_From_French) {
       bytes::add_text(&ligne, "Awa");
       bytes::add(&ligne, '!');
       variable texte chaine, err erreur := bytes::to_string(ligne);
-      afficher(texte);
+      afficher(texte, err);
       retourner 0;
     }
   )";
 
-  assertSwaOutput(program, "Awa!");
+  assertSwaOutput(program, "Awa! no error");
 }
 
 TEST_F(JITOutputTest, Ints_Add_From_French) {
@@ -10349,8 +10601,14 @@ TEST_F(JITOutputTest, Std_Sqlite) {
     dialect:english;
     start() int {
       let db *byte, err error := sqlite::open(":memory:");
+      if err != zero {
+        print(err);
+      }
       sqlite::exec(db, "create table notes(id integer primary key, body text)");
       let insert *byte, err error := sqlite::prepare(db, "insert into notes(body) values (?)");
+      if err != zero {
+        print(err);
+      }
       sqlite::bind_text(insert, 1, "first");
       sqlite::step(insert);
       sqlite::reset(insert);
@@ -10359,6 +10617,9 @@ TEST_F(JITOutputTest, Std_Sqlite) {
       sqlite::finalize(insert);
 
       let query *byte, err error := sqlite::prepare(db, "select id, body from notes order by id");
+      if err != zero {
+        print(err);
+      }
       print_f("%d columns\n", sqlite::column_count(query));
       let found bool, err error := sqlite::step(query);
       while found {
@@ -10366,9 +10627,15 @@ TEST_F(JITOutputTest, Std_Sqlite) {
                 sqlite::column_name(query, 1), sqlite::is_null(query, 1));
         found, err := sqlite::step(query);
       }
+      if err != zero {
+        print(err);
+      }
       sqlite::finalize(query);
 
       let first *byte, err error := sqlite::prepare(db, "select body from notes where id = 1");
+      if err != zero {
+        print(err);
+      }
       sqlite::step(first);
       print_f("%s %d\n", sqlite::column_text(first, 0), sqlite::changes(db));
       sqlite::finalize(first);
@@ -10386,6 +10653,9 @@ TEST_F(JITOutputTest, Std_Sqlite_Errors) {
     dialect:english;
     start() int {
       let db *byte, err error := sqlite::open(":memory:");
+      if err != zero {
+        print(err);
+      }
       print(sqlite::exec(db, "insert into nope values (1)"));
       let query *byte, err error := sqlite::prepare(db, "select nope");
       print_f("\n%d ", query = zero);
@@ -11835,9 +12105,15 @@ TEST_F(CliTest, Build_With_Std_Sqlite) {
     dialect:english;
     start() int {
       let db *byte, err error := sqlite::open("notes.db");
+      if err != zero {
+        print(err);
+      }
       sqlite::exec(db, "create table if not exists notes(body text)");
       sqlite::exec(db, "insert into notes values ('hi')");
       let query *byte, err error := sqlite::prepare(db, "select count(*) from notes");
+      if err != zero {
+        print(err);
+      }
       sqlite::step(query);
       print(sqlite::column_int(query, 0));
       sqlite::finalize(query);
@@ -11931,7 +12207,7 @@ TEST_F(CliTest, Postgres_Example_Connection_Failure) {
       let conn *byte, err error := postgres::connect("host=/nonexistent port=1");
       print(err);
       let result *byte, err error := postgres::query(conn, "select 1");
-      print_f("%d %d\n", conn = zero, result = zero);
+      print_f("%d %d %d\n", conn = zero, result = zero, err = zero);
       print(postgres::exec(conn, "select 1"));
       return 0;
     }
@@ -11943,7 +12219,7 @@ TEST_F(CliTest, Postgres_Example_Connection_Failure) {
                      "\"/nonexistent/.s.PGSQL.1\" failed"),
             0)
       << out;
-  EXPECT_NE(out.find("1 1\nconnection pointer is NULL\n"), std::string::npos)
+  EXPECT_NE(out.find("1 1 0\nconnection pointer is NULL\n"), std::string::npos)
       << out;
 }
 
@@ -12142,6 +12418,29 @@ TEST_F(CliTest, Build_Emits_Debug_Info_For_Any) {
   EXPECT_NE(ir.find("!DICompositeType(tag: DW_TAG_structure_type, name: "
                     "\"any\""),
             std::string::npos);
+}
+
+TEST_F(CliTest, Error_Never_Checked_In_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialect:english;
+    func open(x any) int {
+      let n int, err error := x;
+      return n;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(box::open(1));
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("The error err is never checked"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find("box.swa:4:18"), std::string::npos) << out;
 }
 
 TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {
@@ -12441,7 +12740,7 @@ TEST_F(CliTest, Characters_In_A_Release_Build) {
     dialect:english;
     start() int {
       let text string, err error := characters::upper_text("élan ọṣ");
-      print(text);
+      print(text, err);
       return 0;
     }
   )swa");
@@ -12451,7 +12750,7 @@ TEST_F(CliTest, Characters_In_A_Release_Build) {
   ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
       << out;
   EXPECT_EQ(WEXITSTATUS(std::system("LC_ALL=C ./program > out.txt")), 0);
-  EXPECT_EQ(readFile("out.txt"), "ÉLAN ỌṢ");
+  EXPECT_EQ(readFile("out.txt"), "ÉLAN ỌṢ no error");
 }
 
 TEST_F(CliTest, Bytes_Resize_Without_Memory_Keeps_The_List) {

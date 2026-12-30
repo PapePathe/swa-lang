@@ -322,6 +322,9 @@ static const Messages ENGLISH = {
         {ErrorId::AnyNotRead,
          {"This value is still an Any", "its type is only known at run time",
           "read it first, such as: let value int, err error := x;"}},
+        {ErrorId::ErrorNeverChecked,
+         {"The error {name} is never checked", "a failure would go unnoticed",
+          "check it, such as: if {name} != zero { ... }"}},
     }};
 
 static const Messages FRENCH = {
@@ -657,6 +660,10 @@ static const Messages FRENCH = {
           "son type n'est connu qu'à l'exécution",
           "lisez-la d'abord, comme : variable valeur entier, err erreur := "
           "x;"}},
+        {ErrorId::ErrorNeverChecked,
+         {"l'erreur {name} n'est jamais vérifiée",
+          "un échec passerait inaperçu",
+          "vérifiez-la, comme : si {name} != zero { ... }"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {
