@@ -2,11 +2,17 @@
 #include "ast/type.h"
 #include "lexer/lexer.h"
 #include "lexer/tokentype.h"
+#include <charconv>
+#include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <errors/parser_errors.h>
+#include <errors/type_errors.h>
 #include <iostream>
 #include <lexer/tokentypestring.h>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <parser/parser.h>
 #include <stdexcept>
 #include <utility>
@@ -304,6 +310,34 @@ std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
   return std::make_unique<CallExpr>(std::move(callee), std::move(args), span);
 }
 
+static std::optional<int64_t> readInteger(const std::string &digits) {
+  int64_t value = 0;
+  const char *end = digits.data() + digits.size();
+  if (std::from_chars(digits.data(), end, value).ec != std::errc()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
+std::unique_ptr<Expr> Parser::parseNumber(const std::string &sign, Span span) {
+  auto tok = expect(TokenType::NUMBER);
+  span.end = tok.span.end;
+  auto value = readInteger(sign + tok.value);
+  if (!value) {
+    throw IntOutOfRange(span);
+  }
+  return std::make_unique<NumberExpr>(*value, span);
+}
+
+std::unique_ptr<Expr> Parser::parseFloat() {
+  auto tok = expect(TokenType::NUMBER_FLOAT);
+  const double value = std::strtod(tok.value.c_str(), nullptr);
+  if (std::isinf(static_cast<float>(value))) {
+    throw FloatOutOfRange(tok.span);
+  }
+  return std::make_unique<FloatExpr>(value, FloatPrecision::F32, tok.span);
+}
+
 std::unique_ptr<Expr> Parser::parsePrimary() {
   std::unique_ptr<Expr> expr;
   if (current().type == TokenType::TRUE) {
@@ -315,13 +349,10 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
     expr = std::make_unique<BoolExpr>(false, tok.span);
 
   } else if (current().type == TokenType::NUMBER) {
-    auto tok = expect(TokenType::NUMBER);
-    expr = std::make_unique<NumberExpr>(std::stoi(tok.value), tok.span);
+    expr = parseNumber("", current().span);
 
   } else if (current().type == TokenType::NUMBER_FLOAT) {
-    auto tok = expect(TokenType::NUMBER_FLOAT);
-    expr = std::make_unique<FloatExpr>(std::stod(tok.value),
-                                       FloatPrecision::F32, tok.span);
+    expr = parseFloat();
   } else if (current().type == TokenType::IDENTIFIER) {
     auto tok = expect(TokenType::IDENTIFIER);
     if (current().type == TokenType::DOUBLE_COLON) {
@@ -715,9 +746,14 @@ std::unique_ptr<Type> Parser::parseType() {
   if (tok.type == TokenType::OPEN_BRACKET) {
     auto slice = true;
     auto span = expect(TokenType::OPEN_BRACKET).span;
-    std::string size;
+    int64_t size = 0;
     if (current().type == TokenType::NUMBER) {
-      size = expect(TokenType::NUMBER).value;
+      auto tok = expect(TokenType::NUMBER);
+      auto value = readInteger(tok.value);
+      if (!value || *value > std::numeric_limits<int32_t>::max()) {
+        throw ArraySizeOutOfRange(tok.span);
+      }
+      size = *value;
       slice = false;
     }
     expect(TokenType::CLOSE_BRACKET,
@@ -730,7 +766,7 @@ std::unique_ptr<Type> Parser::parseType() {
       return std::make_unique<TypeSlice>(std::move(typ), span);
     }
 
-    return std::make_unique<TypeArray>(std::stoi(size), std::move(typ), span);
+    return std::make_unique<TypeArray>(size, std::move(typ), span);
   }
 
   if (tok.type == TokenType::IDENTIFIER) {
@@ -971,6 +1007,10 @@ std::unique_ptr<Expr> Parser::parseExpression(int minPrecedence) {
   switch (current().type) {
   case TokenType::MINUS: {
     auto span = expect(TokenType::MINUS).span;
+    if (current().type == TokenType::NUMBER) {
+      left = parseNumber("-", span);
+      break;
+    }
     right = parseExpression(40);
     span.end = right->span.end;
 

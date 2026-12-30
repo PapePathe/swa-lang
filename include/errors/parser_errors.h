@@ -97,6 +97,18 @@ public:
                  {{"size", std::to_string(size)}}) {}
 };
 
+class FloatOutOfRange : public SwaError {
+public:
+  explicit FloatOutOfRange(Span span)
+      : SwaError(ErrorId::FloatOutOfRange, span) {}
+};
+
+class ArraySizeOutOfRange : public SwaError {
+public:
+  explicit ArraySizeOutOfRange(Span span)
+      : SwaError(ErrorId::ArraySizeOutOfRange, span) {}
+};
+
 class EmptyPrint : public SwaError {
 public:
   explicit EmptyPrint(Span span) : SwaError(ErrorId::EmptyPrint, span) {}

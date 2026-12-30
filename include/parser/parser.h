@@ -45,6 +45,8 @@ private:
   std::unique_ptr<Expr> parseArrayInitExpr();
   std::unique_ptr<Expr> parseStatement();
   std::unique_ptr<Expr> parsePrimary();
+  std::unique_ptr<Expr> parseNumber(const std::string &sign, Span span);
+  std::unique_ptr<Expr> parseFloat();
   std::unique_ptr<Expr> parseIf();
   std::unique_ptr<Expr> parseWhile();
   std::unique_ptr<Expr> parseLoopJump();

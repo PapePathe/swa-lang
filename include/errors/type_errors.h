@@ -5,6 +5,11 @@
 #include <cstddef>
 #include <string>
 
+class IntOutOfRange : public SwaError {
+public:
+  explicit IntOutOfRange(Span span) : SwaError(ErrorId::IntOutOfRange, span) {}
+};
+
 class UnknownName : public SwaError {
 public:
   UnknownName(Span span, const std::string &name)
