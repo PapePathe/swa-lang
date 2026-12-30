@@ -80,6 +80,7 @@ add_executable(compiler_tests
   tests/any_tests.cpp
   tests/array_tests.cpp
   tests/byte_tests.cpp
+  tests/cli_tests.cpp
   tests/compiler_tests.cpp
   tests/lexer_tests.cpp
   tests/parser_tests.cpp

@@ -1,0 +1,2354 @@
+#include "support/cli_test.h"
+
+#include <cstdlib>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <vector>
+
+TEST_F(CliTest, Run_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 3);
+  EXPECT_EQ(out, "hello");
+}
+
+TEST_F(CliTest, Run_File_With_Relative_Path) {
+  writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "examples/hello.swa"}, out, err), 0);
+  EXPECT_EQ(out, "hello");
+}
+
+TEST_F(CliTest, Test_File) {
+  auto path = writeSource("tests.swa", R"(
+    dialect:english;
+    test "fails" {
+      assert_equal 1, 2;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 1);
+  EXPECT_EQ(out, "[RUN] swa_test_fails\n  -> \x1B[31m[FAIL]\x1B[0m "
+                 "Expected 2, but got 1\n");
+}
+
+TEST_F(CliTest, Build_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./hello > /dev/null")), 3);
+}
+
+TEST_F(CliTest, Build_File_With_Output_Option) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      print("hello");
+      return 3;
+    }
+  )");
+  std::filesystem::create_directories(dir / "bin dir");
+  auto output = (dir / "bin dir" / "app").string();
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", output, "--release"}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system(("'" + output + "' > /dev/null").c_str())),
+            3);
+}
+
+TEST_F(CliTest, Build_Leaves_No_Object_File) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::create_directories(dir / "tmp");
+  std::filesystem::current_path(dir);
+  const char *previousTmpdir = std::getenv("TMPDIR");
+  std::string savedTmpdir = previousTmpdir ? previousTmpdir : "";
+  setenv("TMPDIR", (dir / "tmp").c_str(), 1);
+
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+
+  if (previousTmpdir) {
+    setenv("TMPDIR", savedTmpdir.c_str(), 1);
+  } else {
+    unsetenv("TMPDIR");
+  }
+  ASSERT_EQ(status, 0);
+  EXPECT_TRUE(std::filesystem::is_empty(dir / "tmp"));
+  EXPECT_FALSE(std::filesystem::exists(dir / "output.o"));
+  EXPECT_FALSE(std::filesystem::exists(dir / "output"));
+}
+
+TEST_F(CliTest, Build_Output_Option_Without_Path) {
+  auto path = writeSource("hello.swa", "dialect:english;");
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", path, "-o"}, out, err), 1);
+  EXPECT_EQ(err, "error: -o needs an output path\n");
+}
+
+TEST_F(CliTest, Build_Does_Not_Overwrite_Source) {
+  writeSource("hello", "dialect:english;");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", "hello"}, out, err), 1);
+  EXPECT_EQ(err, "error: the executable would overwrite hello; choose "
+                 "another name with -o\n");
+}
+
+TEST_F(CliTest, Run_Rejects_Build_Options) {
+  auto path = writeSource("hello.swa", "dialect:english;");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path, "-o", "x"}, out, err), 1);
+  EXPECT_EQ(err, "Unknown option: -o\n" + USAGE);
+}
+
+TEST_F(CliTest, Run_With_Local_Modules) {
+  writeSource("geometry.swa", R"(
+    dialect:english;
+    func area(w int, h int) int {
+      return scale(w) * h;
+    }
+    func scale(x int) int {
+      return shapes::unit() * x;
+    }
+    test "ignored" {
+      assert_equal 1, 2;
+    }
+  )");
+  writeSource("shapes.swa", R"(
+    dialect:english;
+    func unit() int {
+      return 1;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    func area() int {
+      return 0;
+    }
+    start() int {
+      print(geometry::area(3, 4), area());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "12 0");
+}
+
+TEST_F(CliTest, Globals_With_The_Same_Name) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      LIMIT := 5;
+      print(LIMIT, box::limit(), box::LIMIT);
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "5 100 100");
+}
+
+TEST_F(CliTest, Globals_With_The_Same_Name_And_Other_Types) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT string := "abc";
+    start() int {
+      print(LIMIT, box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "abc 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Changed_From_Another_File) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+    let sizes [3]int := [1, 2, 3];
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      box::LIMIT := 7;
+      box::sizes[1] := box::LIMIT;
+      let address *int := &box::LIMIT;
+      print(box::limit(), box::sizes, size(box::sizes));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "7 [1, 7, 3] 3");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Hidden_By_Local_Names) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+    func parameter(LIMIT int) int {
+      return LIMIT;
+    }
+    func local() int {
+      let LIMIT int := 2;
+      return LIMIT;
+    }
+    func inner() int {
+      let total int := 0;
+      if true {
+        let LIMIT int := 3;
+        total := LIMIT;
+      }
+      return total + LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(box::parameter(1), box::local(), box::inner(), box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "1 2 103 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Used_By_Another_Module) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  writeSource("shelf.swa", R"(
+    dialect:english;
+    let LIMIT int := 10;
+    func total() int {
+      return LIMIT + box::LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      print(LIMIT, shelf::total(), box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "3 110 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Used_In_Test_Block) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    test "limits" {
+      assert_equal LIMIT, 3;
+      assert_equal box::LIMIT, 100;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 0) << out;
+  EXPECT_EQ(out,
+            "[RUN] swa_test_limits\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Error_Global_Of_A_Module_Without_Its_Name) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(box::limit(), LIMIT);
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("LIMIT does not exist"), std::string::npos) << out;
+  EXPECT_NE(out.find("main.swa:4:27"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Error_Global_Of_The_Program_Used_In_A_Module) {
+  writeSource("reader.swa", R"(
+    dialect:english;
+    func read() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      print(reader::read());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("LIMIT does not exist"), std::string::npos) << out;
+  EXPECT_NE(out.find("reader.swa:4:14"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Constant_Of_A_Module) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    const LIMIT int := BASE * 10;
+    const BASE int := 10;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    const LIMIT int := 3;
+    const TOTAL int := LIMIT + box::LIMIT;
+    start() int {
+      print(LIMIT, box::limit(), box::LIMIT, TOTAL);
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "3 100 100 103");
+}
+
+TEST_F(CliTest, Error_Constant_Of_A_Module_Changed) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    const LIMIT int := BASE * 10;
+    const BASE int := 10;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      box::LIMIT := 5;
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("box::LIMIT is a constant"), std::string::npos) << out;
+  EXPECT_NE(out.find("main.swa:4:7"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Constants_In_A_Debug_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    const LIMIT int := 100;
+    const COLORS [2]int := [LIMIT, 2];
+    start() int {
+      const NAME string := "Awa";
+      print(LIMIT, COLORS, NAME);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "100 [100, 2] Awa");
+}
+
+TEST_F(CliTest, Constants_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    const LIMIT int := 100;
+    const COLORS [2]int := [LIMIT, 2];
+    start() int {
+      const NAME string := "Awa";
+      print(LIMIT, COLORS, NAME);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "100 [100, 2] Awa");
+}
+
+TEST_F(CliTest, Local_Module_Is_Found_Before_Std) {
+  writeSource("math.swa", R"(
+    dialect:english;
+    func sqrt(x float) float {
+      return 42.0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(math::sqrt(4.0));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "42.0");
+}
+
+TEST_F(CliTest, Build_With_Std_Module) {
+  auto path = writeSource("root.swa", R"(
+    dialect:english;
+    start() int {
+      print_f("%f", math::sqrt(9.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(./root)\" = 3.000000")), 0);
+}
+
+TEST_F(CliTest, Build_With_Std_Io_Reads_Input) {
+  auto path = writeSource("shout.swa", R"(
+    dialect:english;
+    func shout() {
+      let c int := io::read_char();
+      if c != -1 {
+        io::print_char(c - 32);
+        shout();
+      }
+    }
+    start() int {
+      shout();
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(printf abc | ./shout)\" = ABC")),
+            0);
+}
+
+TEST_F(CliTest, Build_With_Std_Sqlite) {
+  auto path = writeSource("notes.swa", R"swa(
+    dialect:english;
+    start() int {
+      let db *byte, err error := sqlite::open("notes.db");
+      if err != zero {
+        print(err);
+      }
+      if sqlite::exec(db, "create table if not exists notes(body text)") != zero {
+        return 1;
+      }
+      if sqlite::exec(db, "insert into notes values ('hi')") != zero {
+        return 1;
+      }
+      let query *byte, err error := sqlite::prepare(db, "select count(*) from notes");
+      if err != zero {
+        print(err);
+      }
+      let found bool, err error := sqlite::step(query);
+      if err != zero {
+        print(err);
+      }
+      print(sqlite::column_int(query, 0));
+      sqlite::finalize(query);
+      if sqlite::close(db) != zero {
+        return 1;
+      }
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(
+                std::system("./notes > /dev/null && test \"$(./notes)\" = 2")),
+            0);
+}
+
+TEST_F(CliTest, Sqlite_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/sqlite/friends.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "create table: no error\n"
+                 "first Awa:    no error\n"
+                 "second Awa:   UNIQUE constraint failed: friends.name\n"
+                 "friends in the table: 1\n");
+}
+
+TEST_F(CliTest, Slice_Of_Structs_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/structs/people.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "Awa is 36\n"
+                 "Moussa is 52\n"
+                 "Fatou is 29\n"
+                 "Moussa is the oldest\n"
+                 "after release: the list is empty\n");
+}
+
+TEST_F(CliTest, Slice_Of_Structs_Example_Tests) {
+  std::string out, err;
+  EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
+                             "/examples/structs/people.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_add\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_add_many_people\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_release\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_oldest\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_oldest_of_an_empty_list\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Pong_Example_Rules) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/raylib/rules.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_limit_keeps_a_number_between_the_two_others\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_limit_raises_a_small_number\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_limit_lowers_a_big_number\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_serve_starts_in_the_middle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_new_game_starts_without_points\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_new_game_sends_the_ball_to_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_moves_down\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_stops_at_the_top\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_paddle_stops_at_the_bottom\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_follow_ball_goes_down_to_a_low_ball\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_follow_ball_does_not_pass_the_ball\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_move_ball_uses_the_speed_and_the_time\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_sends_the_ball_down_from_the_top\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_sends_the_ball_up_from_the_bottom\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_walls_does_not_turn_a_ball_that_is_leaving_the_wall\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_a_ball_on_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_nothing_when_the_ball_is_in_front_of_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_touches_nothing_when_the_ball_is_below_the_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_near_the_top_sends_the_ball_up\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_near_the_bottom_sends_the_ball_down\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_slope_after_hit_in_the_middle_is_never_flat\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_hit_turns_the_ball_and_makes_it_faster\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_hit_keeps_the_speed_below_the_limit\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_paddles_sends_the_ball_back_from_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_bounce_on_paddles_sends_the_ball_back_from_the_computer\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_gives_a_point_to_the_computer\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_gives_a_point_to_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_count_points_serves_again_after_a_point\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_is_over_is_false_at_the_start\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_is_over_when_the_computer_has_enough_points\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_step_moves_the_player\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_step_does_nothing_when_the_game_is_over\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_moves_the_ball_for_the_whole_frame\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_does_not_let_a_fast_ball_cross_a_paddle\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_ends_the_game_when_the_player_does_not_move\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Postgres_Example_Tests) {
+  std::string out, err;
+  EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
+                             "/examples/postgres/postgres.swa"},
+                out, err),
+            0)
+      << out;
+}
+
+TEST_F(CliTest, Postgres_Example_Is_Not_In_Std) {
+  auto path = writeSource("pg.swa", R"swa(
+    dialect:english;
+    start() int {
+      postgres::connect("");
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("unknown module 'postgres'"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Postgres_Example_Connection_Failure) {
+  copyPostgresExample();
+  auto path = writeSource("pg.swa", R"swa(
+    dialect:english;
+    start() int {
+      let conn *byte, err error := postgres::connect("host=/nonexistent port=1");
+      print(err);
+      let result *byte, err error := postgres::query(conn, "select 1");
+      print_f("%d %d %d\n", conn = zero, result = zero, err = zero);
+      print(postgres::exec(conn, "select 1"));
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out.find("connection to server on socket "
+                     "\"/nonexistent/.s.PGSQL.1\" failed"),
+            0)
+      << out;
+  EXPECT_NE(out.find("1 1 0\nconnection pointer is NULL\n"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Postgres_Example_Round_Trip) {
+  const char *conninfo = std::getenv("SWA_TEST_POSTGRES");
+  if (conninfo == nullptr) {
+    GTEST_SKIP() << "set SWA_TEST_POSTGRES to a connection string";
+  }
+
+  copyPostgresExample();
+  auto path = writeSource("pg.swa", R"swa(
+    dialect:english;
+    start() int {
+      let conn *byte, err error := postgres::connect(")swa" +
+                                        std::string(conninfo) + R"swa(");
+      postgres::exec(conn, "set client_min_messages = warning");
+      postgres::exec(conn, "drop table if exists swa_test_people");
+      postgres::exec(conn, "create table swa_test_people(name text, age int)");
+      let ada [2]string := ["ada", "36"];
+      postgres::exec_params(conn, "insert into swa_test_people values ($1, $2)", 2, ada);
+      let bob [1]string := ["bob'); drop table swa_test_people; --"];
+      postgres::exec_params(conn, "insert into swa_test_people(name) values ($1)", 1, bob);
+
+      let result *byte, err error := postgres::query(conn, "select name, age from swa_test_people order by name");
+      print_f("%d %d %s\n", postgres::rows(result), postgres::columns(result),
+              postgres::column_name(result, 1));
+      let row int := 0;
+      while row < postgres::rows(result) {
+        print_f("%s %s %d\n", postgres::value(result, row, 0),
+                postgres::value(result, row, 1), postgres::is_null(result, row, 1));
+        row := row + 1;
+      }
+      postgres::clear(result);
+
+      let minimum [1]string := ["30"];
+      let older *byte, err error := postgres::query_params(conn, "select name from swa_test_people where age > $1", 1, minimum);
+      print_f("%d %s\n", postgres::rows(older), postgres::value(older, 0, 0));
+      postgres::clear(older);
+
+      let nothing *byte, err error := postgres::query(conn, "select nope");
+      print_f("%d\n", nothing = zero);
+      print(err);
+      postgres::exec(conn, "drop table swa_test_people");
+      postgres::close(conn);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path}, out, err), 0) << out;
+  std::string expected = "2 2 age\nada 36 0\nbob'); drop table "
+                         "swa_test_people; --  1\n1 ada\n1\nERROR";
+  EXPECT_EQ(out.substr(0, expected.size()), expected) << out;
+  EXPECT_NE(out.find("column \"nope\" does not exist"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Build_Postgres_Example) {
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(
+      run({"build", std::string(SWA_SOURCE_DIR) + "/examples/postgres/main.swa",
+           "-o", "pg_example"},
+          out, err),
+      0)
+      << out;
+  EXPECT_EQ(
+      WEXITSTATUS(std::system("PGHOST=/nonexistent ./pg_example > /dev/null")),
+      1);
+}
+
+TEST_F(CliTest, Build_Emits_Debug_Info) {
+  auto path = writeSource("debugged.swa", R"swa(
+    dialect:english;
+    struct Point {
+      x int,
+    }
+    let limit int := 42;
+    func helper(count int) int {
+      let total int := count + limit;
+      return total;
+    }
+    start() int {
+      let numbers [3]int := [1, 2, 3];
+      let p Point;
+      print(helper(numbers[0]), math::sqrt(4.0));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--emit-llvm"}, out, err), 0) << out;
+  std::ifstream file("debugged.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+
+  for (const std::string expected : {
+           "!DICompileUnit(language: DW_LANG_C",
+           "!DIFile(filename: \"debugged.swa\"",
+           "!DIFile(filename: \"math.swa\"",
+           "!DISubprogram(name: \"helper\"",
+           "!DISubprogram(name: \"math::sqrt\"",
+           "!DILocalVariable(name: \"count\", arg: 1",
+           "!DILocalVariable(name: \"total\"",
+           "!DILocalVariable(name: \"numbers\"",
+           "!DIGlobalVariable(name: \"limit\"",
+           "!DIBasicType(name: \"int\", size: 32, encoding: DW_ATE_signed)",
+           "!DICompositeType(tag: DW_TAG_array_type",
+           "!DICompositeType(tag: DW_TAG_structure_type, name: \"Point\"",
+           "!DIDerivedType(tag: DW_TAG_member, name: \"x\"",
+           "!DILocation(line: 15,",
+       }) {
+    EXPECT_NE(ir.find(expected), std::string::npos) << expected;
+  }
+  EXPECT_NE(ir.find("call i32 @helper"), std::string::npos);
+  EXPECT_NE(ir.find("\"frame-pointer\"=\"all\""), std::string::npos);
+}
+
+TEST_F(CliTest, Any_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    let price any := -2.5;
+    func find(n int) any {
+      if n = 0 {
+        return "Awa";
+      }
+      return n;
+    }
+    start() int {
+      let row [3]any := [find(0), find(7), price];
+      let name string, err1 error := row[0];
+      let n int, err2 error := row[0];
+      let f float, err3 error := row[2];
+      print(row, name, err1, n, err2, f, err3);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"),
+            "[\"Awa\", 7, -2.5] Awa no error 0 the value is a string, not an "
+            "int -2.5 no error");
+}
+
+TEST_F(CliTest, Any_From_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialecte:french;
+    variable contenu any := "vide";
+    fonction lire() any {
+      retourner contenu;
+    }
+    fonction garder(valeur any) {
+      contenu := valeur;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(box::lire(), "");
+      box::garder(36);
+      let n int, err error := box::lire();
+      print(n, err);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "vide 36 no error");
+}
+
+TEST_F(CliTest, Build_Emits_Debug_Info_For_Any) {
+  auto path = writeSource("debugged.swa", R"swa(
+    dialect:english;
+    start() int {
+      let x any := 36;
+      print(x);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--emit-llvm"}, out, err), 0) << out;
+  std::ifstream file("debugged.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+
+  EXPECT_NE(ir.find("!DILocalVariable(name: \"x\""), std::string::npos);
+  EXPECT_NE(ir.find("!DICompositeType(tag: DW_TAG_structure_type, name: "
+                    "\"any\""),
+            std::string::npos);
+}
+
+TEST_F(CliTest, Error_Never_Checked_In_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialect:english;
+    func open(x any) int {
+      let n int, err error := x;
+      return n;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(box::open(1));
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("The error err is never checked"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find("box.swa:4:18"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Error_Thrown_Away_In_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialect:english;
+    func check() error {
+      return error("the box is empty");
+    }
+    func open() {
+      check();
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      box::open();
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("The error of box::check is never checked"),
+            std::string::npos)
+      << out;
+  EXPECT_NE(out.find("box.swa:7:7"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Error_Before_The_Result_In_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialect:english;
+    func open() (error, int) {
+      return zero, 1;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let err error, n int := box::open();
+      print(n, err);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("The error must be the last value"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find("box.swa:3:18"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Ints_From_Float_Too_Big_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(2147483648.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
+}
+
+TEST_F(CliTest, Ints_From_Float_Too_Small_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(-2147483904.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
+}
+
+TEST_F(CliTest, Ints_From_Not_A_Number_Stops) {
+  auto path = writeSource("convert.swa", R"(
+    dialect:english;
+    start() int {
+      print(ints::from_float(0.0 / 0.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("./convert 2> message")), 1);
+  EXPECT_EQ(readFile("message"),
+            "ints::from_float: the number does not fit in an int\n");
+}
+
+TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(ints::sum([2000000000, 2000000000]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::sum: the total is too big for an int\n");
+}
+
+TEST_F(CliTest, Ints_Sum_Too_Small_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(ints::sum([-2000000000, -2000000000]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::sum: the total is too small for an int\n");
+}
+
+TEST_F(CliTest, Ints_Smallest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]int;
+      print(ints::smallest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::smallest: the list is empty\n");
+}
+
+TEST_F(CliTest, Ints_Biggest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]int;
+      print(ints::biggest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "ints::biggest: the list is empty\n");
+}
+
+TEST_F(CliTest, Ints_Limit_With_Swapped_Numbers_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let colors [2]int := [1, 2];
+      ints::limit(colors, 255, 0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "ints::limit: the low number must come first\n");
+}
+
+TEST_F(CliTest, Floats_Sum_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let big float := 300000000000000000000000000000000000000.0;
+      print(floats::sum([big, big]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::sum: the total is too big or not a number\n");
+}
+
+TEST_F(CliTest, Floats_Sum_Of_Not_A_Number_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::sum([nothing / nothing, 1.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::sum: the total is too big or not a number\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]float;
+      print(floats::smallest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "floats::smallest: the list is empty\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_Of_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing [0]float;
+      print(floats::biggest(nothing));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "floats::biggest: the list is empty\n");
+}
+
+TEST_F(CliTest, Floats_Limit_With_Swapped_Numbers_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let marks [2]float := [1.0, 2.0];
+      floats::limit(marks, 20.0, 0.0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "floats::limit: the low number must come first\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_First_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::smallest([nothing / nothing, 5.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::smallest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_Last_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::smallest([5.0, nothing / nothing]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::smallest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_First_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::biggest([nothing / nothing, 5.0]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      print(floats::biggest([5.0, nothing / nothing]));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Characters_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("élan ọṣ");
+      print(text, err);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("LC_ALL=C ./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "ÉLAN ỌṢ no error");
+}
+
+TEST_F(CliTest, Bytes_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      if bytes::add(&line, 'a') != zero {
+        return 1;
+      }
+      let err error := bytes::resize(&line, 2147483647);
+      print(err, "", size(line), line[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 97");
+}
+
+TEST_F(CliTest, Bytes_Add_Text_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      if bytes::add(&line, 'a') != zero {
+        return 1;
+      }
+      while bytes::resize(&line, size(line) + 1000000) = zero {}
+      while bytes::resize(&line, size(line) + 1000) = zero {}
+      let count int := size(line);
+      let err error := bytes::add_text(&line, "0123456789");
+      while err = zero {
+        count := count + 10;
+        err := bytes::add_text(&line, "0123456789");
+      }
+      print(err, "", size(line) = count, line[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 97");
+}
+
+TEST_F(CliTest, Ints_To_String_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let text string, err error := ints::to_string(42);
+      while err = zero {
+        text, err := ints::to_string(42);
+      }
+      print(err, "", strings::length(text));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 50000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  0");
+}
+
+TEST_F(CliTest, Bytes_To_String_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      if bytes::resize(&line, 120000000) != zero {
+        return 1;
+      }
+      let i int := 0;
+      while i < size(line) {
+        line[i] := 'a';
+        i := i + 1;
+      }
+      let text string, err error := bytes::to_string(line);
+      print(err, "", text, size(line));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left   120000000");
+}
+
+TEST_F(CliTest, Ints_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []int;
+      if ints::add(&list, 7) != zero {
+        return 1;
+      }
+      let err error := ints::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 7");
+}
+
+TEST_F(CliTest, Floats_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []float;
+      if floats::add(&list, 7.5) != zero {
+        return 1;
+      }
+      let err error := floats::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 7.5");
+}
+
+TEST_F(CliTest, String_Lists_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []string;
+      if string_lists::add(&list, "Awa") != zero {
+        return 1;
+      }
+      let err error := string_lists::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 Awa");
+}
+
+TEST_F(CliTest, Ints_Add_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []int;
+      if ints::add(&list, 7) != zero {
+        return 1;
+      }
+      while ints::resize(&list, size(list) + 1000000) = zero {}
+      while ints::resize(&list, size(list) + 1000) = zero {}
+      let count int := size(list);
+      let err error := ints::add(&list, 1);
+      while err = zero {
+        count := count + 1;
+        err := ints::add(&list, 1);
+      }
+      print(err, "", size(list) = count, list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 7");
+}
+
+TEST_F(CliTest, Ints_Copy_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []int;
+      if ints::resize(&list, 30000000) != zero {
+        return 1;
+      }
+      let other []int, err error := ints::copy(list);
+      print(err, "", size(list), size(other));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  30000000 0");
+}
+
+TEST_F(CliTest, Strings_Letter_After_The_End_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(strings::code(strings::letter("Awa", 3)));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "strings::letter: the index is outside the string\n");
+}
+
+TEST_F(CliTest, Strings_Code_Too_Big_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      print(strings::code(strings::from_code(256)));
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "strings::from_code: a byte goes from 0 to 255\n");
+}
+
+TEST_F(CliTest, Floats_Limit_With_Not_A_Number_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      let nothing float := 0.0;
+      let marks [2]float := [5.0, nothing / nothing];
+      floats::limit(marks, 0.0, 20.0);
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(
+      readFile("err.txt"),
+      "floats::limit: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, French_Program_With_Start_In_An_English_Module) {
+  writeSource("extra.swa", R"(dialect:english; start() int { return 0; })");
+  writeSource("main.swa", R"swa(
+    dialecte:french;
+    demarrer() entier {
+      retourner extra::f();
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "examples/main.swa"}, out, err), 1);
+  EXPECT_EQ(out,
+            "\x1B[1;31merreur\x1B[0m: un module ne peut pas définir demarrer\n"
+            "  --> examples/extra.swa:1:18\n"
+            "   |\n"
+            " 1 | dialect:english; start() int { return 0; }\n"
+            "   |                  "
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+            "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m seul le fichier du programme "
+            "contient demarrer\n"
+            "\n");
+}
+
+TEST_F(CliTest, Global_Array_Of_Strings_In_A_Module) {
+  writeSource("days.swa", R"swa(
+    dialect:english;
+    let names [2]string := ["Monday", "Tuesday"];
+    func name(i int) string {
+      return names[i];
+    }
+  )swa");
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(days::name(1));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program", "--release"},
+                out, err),
+            0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "Tuesday");
+}
+
+TEST_F(CliTest, Io_Die) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print("before");
+      io::die("no more fruit");
+      print("after");
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"), "no more fruit\n");
+}
+
+TEST_F(CliTest, Assert_Error_Shows_The_Message) {
+  auto path = writeSource("checks.swa", R"swa(
+    dialect:english;
+    test "no error" {
+      assert_equal error("no file"), zero;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_NE(run({"test", path}, out, err), 0);
+  EXPECT_NE(out.find("Expected no error, but got no file"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Multiple_Returns_From_Module) {
+  writeSource("sharing.swa", R"swa(
+    dialect:english;
+    func half(n int) (int, error) {
+      if n = 0 {
+        return 0, error("nothing to share");
+      }
+      return n / 2, zero;
+    }
+  )swa");
+  auto path = writeSource("main.swa", R"swa(
+    dialect:english;
+    start() int {
+      let part int, err error := sharing::half(8);
+      print(part, err);
+      part, err := sharing::half(0);
+      print(part, err);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out << err;
+  EXPECT_EQ(out, "4 no error0 nothing to share");
+}
+
+TEST_F(CliTest, Huge_Array_Result_In_A_Test) {
+  auto path = writeSource("huge.swa", R"swa(
+    dialect:english;
+    func made(value int) [3000000]int {
+      let numbers [3000000]int;
+      numbers[5] := value;
+      return numbers;
+    }
+    test "huge" {
+      assert_equal made(4)[5], 4;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 0) << out << err;
+  EXPECT_NE(out.find("[PASS]"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Program_Arguments_Are_A_Slice) {
+  auto path = writeSource("arguments.swa", R"swa(
+    dialect:english;
+    start(argc int, argv []string) int {
+      print(size(argv), argv[1]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "arguments"}, out, err), 0) << out;
+  ASSERT_EQ(std::system("./arguments hello > output.txt"), 0);
+  std::ifstream file("output.txt");
+  std::string line;
+  std::getline(file, line);
+  EXPECT_EQ(line, "2 hello");
+}
+
+TEST_F(CliTest, Release_Build_Has_No_Debug_Info) {
+  auto path = writeSource("released.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(1);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--release", "--emit-llvm"}, out, err), 0)
+      << out;
+  std::ifstream file("released.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+  EXPECT_NE(ir.find("define i32 @main"), std::string::npos) << ir;
+  EXPECT_EQ(ir.find("DICompileUnit"), std::string::npos) << ir;
+  EXPECT_EQ(WEXITSTATUS(std::system("./released > /dev/null")), 0);
+}
+
+TEST_F(CliTest, Release_Build_Vectorizes_Loops) {
+#if !defined(__x86_64__)
+  GTEST_SKIP() << "checks for an x86-64 instruction";
+#endif
+  if (std::system("command -v objdump > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "objdump is not installed";
+  }
+
+  std::string values = "1";
+  for (int i = 1; i < 64; ++i) {
+    values += ", 1";
+  }
+  auto path = writeSource("loop.swa", R"swa(
+    dialect:english;
+    func total(values [64]int) int {
+      let sum int := 0;
+      let i int := 0;
+      while i < 64 {
+        sum := sum + values[i];
+        i := i + 1;
+      }
+      return sum;
+    }
+    start() int {
+      let values [64]int := [)swa" + values +
+                                          R"swa(];
+      return total(values);
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "debug"}, out, err), 0) << out;
+  ASSERT_EQ(run({"build", path, "-o", "release", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./debug")), 64);
+  EXPECT_EQ(WEXITSTATUS(std::system("./release")), 64);
+  EXPECT_NE(std::system("objdump -d debug | grep -q paddd"), 0);
+  EXPECT_EQ(std::system("objdump -d release | grep -q paddd"), 0);
+}
+
+TEST_F(CliTest, Release_Build_Multiplies_Arrays_In_One_Instruction) {
+#if !defined(__x86_64__)
+  GTEST_SKIP() << "checks for an x86-64 instruction";
+#endif
+  if (std::system("command -v objdump > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "objdump is not installed";
+  }
+
+  auto path = writeSource("wide.swa", R"swa(
+    dialect:english;
+    let a [8]int := [1, 2, 3, 4, 5, 6, 7, 8];
+    let b [8]int := [8, 7, 6, 5, 4, 3, 2, 1];
+    start() int {
+      a := a * b;
+      return a[7];
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "wide", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./wide")), 8);
+  EXPECT_EQ(std::system("objdump -d wide | grep -q pmulld"), 0);
+}
+
+TEST_F(CliTest, Debug_Build_Works_In_Gdb) {
+  if (std::system("command -v gdb > /dev/null 2>&1") != 0) {
+    GTEST_SKIP() << "gdb is not installed";
+  }
+
+  auto path = writeSource("stepped.swa", R"swa(
+    dialect:english;
+    struct Point {
+      x int,
+      y float,
+    }
+    let limit int := 42;
+    func helper(count int, scale float) int {
+      let total int := 0;
+      let i int := 0;
+      while i < count {
+        total := total + i;
+        i := i + 1;
+      }
+      return total;
+    }
+    start() int {
+      let numbers [3]int := [7, 8, 9];
+      let p Point;
+      let name string := "swa";
+      print(helper(3, 2.5));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0) << out;
+  std::system("gdb -q -batch -nx -ex 'break stepped.swa:15' -ex run "
+              "-ex bt -ex 'print total' -ex 'print limit' -ex finish "
+              "-ex 'print numbers' -ex 'print p' -ex 'print name' "
+              "./stepped > gdb.txt 2>&1");
+  std::ifstream file("gdb.txt");
+  std::string session((std::istreambuf_iterator<char>(file)),
+                      std::istreambuf_iterator<char>());
+
+  for (const std::string expected : {
+           "helper (count=3, scale=2.5) at stepped.swa:15",
+           "in main () at stepped.swa:21",
+           "$1 = 3",
+           "$2 = 42",
+           "{7, 8, 9}",
+           "{x = 0, y = 0}",
+           "\"swa\"",
+       }) {
+    EXPECT_NE(session.find(expected), std::string::npos) << expected << "\n"
+                                                         << session;
+  }
+}
+
+TEST_F(CliTest, Error_In_Module_Shows_Module_Path) {
+  writeSource("broken.swa", R"(
+    dialect:english;
+    func f() int {
+      let x int := "no";
+      return 0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return broken::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  auto modulePath = (dir / "examples" / "broken.swa").string();
+  EXPECT_NE(out.find("  --> " + modulePath + ":4:20\n"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find(" 4 |       let x int := \"no\";\n"), std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Modules_In_Different_Dialects) {
+  writeSource("geometry.swa", R"(
+    dialect:english;
+    func area(w int, h int) int {
+      return w * h;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    làkk:wolof;
+    tàmbali() lëmm {
+      wone(geometry::area(3, 4), math::sqrt(4.0));
+      delloo 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "12 2.0");
+}
+
+TEST_F(CliTest, Unknown_Dialect_In_Module_Shows_Module_Path) {
+  writeSource("broken.swa", "dialect:klingon;");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return broken::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  auto modulePath = (dir / "examples" / "broken.swa").string();
+  EXPECT_NE(
+      out.find("unknown dialect 'klingon'\n  --> " + modulePath + ":1:9\n"),
+      std::string::npos)
+      << out;
+}
+
+TEST_F(CliTest, Module_Cannot_Define_Start) {
+  writeSource("other.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      return other::f();
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("a module cannot define start"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Build_Links_Dep_Library) {
+  auto path = writeSource("root.swa", R"(
+    dialect:english;
+    dep "m" {
+      func sqrtf(x float) float;
+    }
+    start() int {
+      print_f("%f", sqrtf(9.0));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("test \"$(./root)\" = 3.000000")), 0);
+}
+
+TEST_F(CliTest, Build_With_Missing_Dep_Library) {
+  auto path = writeSource("nolib.swa", R"(
+    dialect:english;
+    dep "no_such_library" {
+      func abs(x int) int;
+    }
+    start() int {
+      return abs(0);
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", path}, out, err), 1);
+  EXPECT_FALSE(std::filesystem::exists(dir / "nolib"));
+}
+
+TEST_F(CliTest, Run_And_Test_With_Local_Dep_Library) {
+  buildTripleLibrary();
+  auto path = writeSource("local.swa", R"(
+    dialect:english;
+    dep "./vendor/triple" {
+      func triple(x int) int;
+    }
+    start() int {
+      print(triple(14));
+      return 0;
+    }
+    test "triple" {
+      assert_equal triple(2), 6;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0);
+  EXPECT_EQ(out, "42");
+  EXPECT_EQ(err, "");
+  EXPECT_EQ(run({"test", path}, out, err), 0);
+}
+
+TEST_F(CliTest, Build_With_Local_Dep_Library_Can_Be_Moved) {
+  buildTripleLibrary();
+  auto path = writeSource("local.swa", R"(
+    dialect:english;
+    dep "./vendor/triple" {
+      func triple(x int) int;
+    }
+    start() int {
+      return triple(14);
+    }
+  )");
+  std::filesystem::current_path(dir);
+  std::filesystem::create_directories(dir / "examples" / "bin");
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "examples/bin/local"}, out, err), 0);
+  EXPECT_EQ(WEXITSTATUS(std::system("examples/bin/local")), 42);
+
+  std::filesystem::rename(dir / "examples", dir / "moved");
+  EXPECT_EQ(WEXITSTATUS(std::system("moved/bin/local")), 42);
+}
+
+TEST_F(CliTest, Local_Dep_Library_Is_Relative_To_Its_Module) {
+  buildTripleLibrary();
+  std::filesystem::create_directories(dir / "other");
+  std::filesystem::current_path(dir / "other");
+  writeSource("maths.swa", R"(
+    dialect:english;
+    dep "vendor/triple" {
+      func triple(x int) int;
+    }
+    func nine(x int) int {
+      return triple(triple(x));
+    }
+  )");
+  writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(maths::nine(2));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "../examples/main.swa"}, out, err), 0);
+  EXPECT_EQ(out, "18");
+}
+
+TEST_F(CliTest, Missing_Local_Dep_Library) {
+  writeSource("missing.swa", R"(dialect:english;
+dep "./vendor/nothing" {
+  func triple(x int) int;
+}
+start() int {
+  return 0;
+}
+)");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(
+      out,
+      "\x1B[1;31merror\x1B[0m: cannot find the library './vendor/nothing'\n"
+      "  --> missing.swa:2:5\n"
+      "   |\n"
+      " 2 | dep \"./vendor/nothing\" {\n"
+      "   |     " +
+          underline(18) +
+          " there is no vendor/libnothing.so\n"
+          "   | \x1B[1;36mhelp\x1B[0m: a shared library is needed, a .a file does not work\n"
+          "\n");
+}
+
+TEST_F(CliTest, Missing_Local_Dep_Library_In_French) {
+  writeSource("missing.swa", R"(dialecte:french;
+dep "./vendor/nothing" {
+}
+)");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(
+      out,
+      "\x1B[1;31merreur\x1B[0m: bibliothèque introuvable './vendor/nothing'\n"
+      "  --> missing.swa:2:5\n"
+      "   |\n"
+      " 2 | dep \"./vendor/nothing\" {\n"
+      "   |     " +
+          underline(18) +
+          " vendor/libnothing.so n'existe pas\n"
+          "   | \x1B[1;36maide\x1B[0m: il faut une bibliothèque partagée, un fichier .a ne convient pas\n"
+          "\n");
+}
+
+TEST_F(CliTest, Local_Dep_Library_That_Cannot_Be_Loaded) {
+  std::filesystem::create_directories(dir / "examples" / "vendor");
+  std::ofstream(dir / "examples" / "vendor" / "libbroken.so") << "not a library";
+  auto path = writeSource("broken.swa", R"(
+    dialect:english;
+    dep "./vendor/broken" {
+      func triple(x int) int;
+    }
+    start() int {
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_EQ(err.find("error: cannot load the library "), 0u) << err;
+}
+
+TEST_F(CliTest, Run_With_Missing_C_Function) {
+  auto path = writeSource("missing.swa", R"(
+    dialect:english;
+    dep "c" {
+      func no_such_function(x int) int;
+    }
+    start() int {
+      return no_such_function(1);
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot find C function 'no_such_function' from dep "
+                 "\"c\"\n");
+}
+
+TEST_F(CliTest, Diagnostic_Shows_File_Path) {
+  auto path = writeSource("bad.swa", R"(
+    dialect:english;
+    start() int {
+      let x int := "no";
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("  --> " + path + ":4:20\n"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Missing_File) {
+  std::string out, err;
+  EXPECT_EQ(run({"run", "missing.swa"}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot read missing.swa\n");
+}
+
+TEST_F(CliTest, Directory_Instead_Of_File) {
+  std::string out, err;
+  EXPECT_EQ(run({"run", dir.string()}, out, err), 1);
+  EXPECT_EQ(err, "error: cannot read " + dir.string() + "\n");
+}
+
+TEST_F(CliTest, Missing_File_Argument) {
+  std::string out, err;
+  EXPECT_EQ(run({"run"}, out, err), 1);
+  EXPECT_EQ(err, USAGE);
+}
+
+TEST_F(CliTest, Unknown_Command) {
+  std::string out, err;
+  EXPECT_EQ(run({"frob", "x.swa"}, out, err), 1);
+  EXPECT_EQ(err, "Unknown subcommand: frob\n" + USAGE);
+}
+
+TEST_F(CliTest, Run_And_Test_Write_No_Files) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+    test "t" {
+      assert_equal 1, 1;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path}, out, err), 0);
+  ASSERT_EQ(run({"test", path}, out, err), 0);
+
+  std::vector<std::string> files;
+  for (const auto &entry : std::filesystem::directory_iterator(dir)) {
+    files.push_back(entry.path().filename().string());
+  }
+  EXPECT_EQ(files, std::vector<std::string>{"examples"});
+}
+
+TEST_F(CliTest, Emit_LLVM) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path, "--emit-llvm"}, out, err), 0);
+
+  std::ifstream file(dir / "hello.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)),
+                 std::istreambuf_iterator<char>());
+  EXPECT_NE(ir.find("define i32 @main"), std::string::npos) << ir;
+}
+
+TEST_F(CliTest, Emit_LLVM_Does_Not_Overwrite_Source) {
+  writeSource("hello.ll", "dialect:english;");
+  std::filesystem::current_path(dir / "examples");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", "hello.ll", "--emit-llvm"}, out, err), 1);
+  EXPECT_EQ(err, "error: --emit-llvm would overwrite hello.ll\n");
+}
+
+TEST_F(CliTest, Debug_Writes_Logs) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path, "--debug"}, out, err), 0);
+
+  EXPECT_GT(std::filesystem::file_size(dir / "typecheck_debug.log"), 0u);
+  EXPECT_GT(std::filesystem::file_size(dir / "codegen_debug.log"), 0u);
+}
+
+TEST_F(CliTest, Version) {
+  std::string out, err;
+  EXPECT_EQ(run({"--version"}, out, err), 0);
+  EXPECT_EQ(out, "swa " SWA_VERSION "\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Build_Links_With_Cc_Without_Clang) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::ofstream(dir / "cc") << "#!/bin/sh\nexit 0\n";
+  std::filesystem::permissions(dir / "cc", std::filesystem::perms::owner_all);
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 0);
+  EXPECT_EQ(out, "Building in debug mode...\n"
+                 "Linking executable: hello...\n"
+                 "Successfully generated hello\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Build_Without_Linker) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 1);
+  EXPECT_EQ(out, "Building in debug mode...\n");
+  EXPECT_EQ(err, "error: cannot find clang, cc or gcc to link with\n");
+}
