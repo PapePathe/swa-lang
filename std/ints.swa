@@ -5,6 +5,7 @@ dep "c" {
   func memcpy(numbers *[]int, same *[]int, bytes int) *IntBox;
   func realloc(data *int, bytes *int) *int;
   func free(data *int);
+  func strndup(letters *byte, length *byte) string;
 }
 
 dep "m" {
@@ -64,6 +65,69 @@ test "from_float of the smallest int" {
 test "from_float gives back an int" {
   assert_equal from_float(floats::from_int(12345)), 12345;
   assert_equal from_float(floats::from_int(-12345)), -12345;
+}
+
+func to_string(number int) string {
+  let letters [11]byte;
+  let first int := size(letters);
+  let rest int := number;
+  if rest > 0 {
+    rest := -rest;
+  }
+  while rest < 0 || first = size(letters) {
+    let digit int := rest / 10 * 10 - rest;
+    first := first - 1;
+    letters[first] := strings::from_code(48 + digit);
+    rest := rest / 10;
+  }
+  if number < 0 {
+    first := first - 1;
+    letters[first] := '-';
+  }
+
+  let none []byte;
+  let text string := strndup(&letters[first], &none[size(letters) - first]);
+  if strings::letters(text) = zero {
+    io::die("ints::to_string: there is no memory left");
+  }
+  return text;
+}
+
+test "to_string of zero" {
+  assert_equal to_string(0), "0";
+}
+
+test "to_string of one digit" {
+  assert_equal to_string(7), "7";
+}
+
+test "to_string of several digits" {
+  assert_equal to_string(1234567890), "1234567890";
+}
+
+test "to_string keeps the zeros" {
+  assert_equal to_string(1005), "1005";
+  assert_equal to_string(100), "100";
+}
+
+test "to_string of negative numbers" {
+  assert_equal to_string(-7), "-7";
+  assert_equal to_string(-120), "-120";
+}
+
+test "to_string of the biggest int" {
+  assert_equal to_string(2147483647), "2147483647";
+}
+
+test "to_string of the smallest int" {
+  assert_equal to_string(-2147483647 - 1), "-2147483648";
+}
+
+test "to_string makes a new text each time" {
+  let first string := to_string(1);
+  let second string := to_string(2);
+  assert_equal first, "1";
+  assert_equal second, "2";
 }
 
 func sum(numbers []int) int {

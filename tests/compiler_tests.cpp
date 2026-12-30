@@ -11042,6 +11042,70 @@ TEST_F(JITOutputTest, Int_And_Float_Conversions_With_Every_List_Module) {
   assertSwaOutput(program, "7.0 3 65");
 }
 
+TEST_F(JITOutputTest, Ints_To_String) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let score int := 12;
+      let text string := ints::to_string(score);
+      print(text, ints::to_string(-305));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "12 -305");
+}
+
+TEST_F(JITOutputTest, French_Ints_To_String) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable texte chaine := ints::to_string(2026);
+      afficher(texte, strings::length(texte));
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2026 4");
+}
+
+TEST_F(JITOutputTest, Strings_Release_In_A_Loop) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let i int := 0;
+      while i < 3 {
+        let text string := ints::to_string(i * 100);
+        print_f("%s ", text);
+        strings::release(&text);
+        i := i + 1;
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 100 200 ");
+}
+
+TEST_F(JITOutputTest, Strings_Release_A_Text_Made_From_Bytes) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      if bytes::add_text(&line, "Awa") != zero {
+        return 1;
+      }
+      let name string, err error := bytes::to_string(line);
+      print(name, err);
+      strings::release(&name);
+      print("", strings::length(name));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Awa no error 0");
+}
+
 TEST_F(JITOutputTest, French_Int_And_Float_Conversions) {
   std::string program = R"(
     dialecte:french;
