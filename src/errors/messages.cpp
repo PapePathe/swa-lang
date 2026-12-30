@@ -334,6 +334,11 @@ static const Messages ENGLISH = {
           "a failure would go unnoticed",
           "store the results and check the error, such as: let value int, err "
           "error := {function}(...);"}},
+        {ErrorId::ErrorNotLast,
+         {"The error must be the last value",
+          "this error is in position {position} of {count}",
+          "return the other values first, then one error, such as: (int, "
+          "error)"}},
     }};
 
 static const Messages FRENCH = {
@@ -682,6 +687,11 @@ static const Messages FRENCH = {
           "un échec passerait inaperçu",
           "gardez les résultats et vérifiez l'erreur, comme : variable valeur "
           "entier, err erreur := {function}(...);"}},
+        {ErrorId::ErrorNotLast,
+         {"l'erreur doit être la dernière valeur",
+          "cette erreur est en position {position} sur {count}",
+          "retournez d'abord les autres valeurs, puis une seule erreur, comme "
+          ": (entier, erreur)"}},
     }};
 
 const std::unordered_map<std::string, Messages> MESSAGES = {

@@ -4778,6 +4778,101 @@ TEST_F(JITOutputTest, Error_Of_A_Call_Used_Directly) {
   assertSwaOutput(program, "failed too small no error too small");
 }
 
+TEST_F(JITOutputTest, Error_In_The_Middle_Of_The_Results) {
+  std::string program = R"swa(
+    dialect:english;
+    func measure(n int) (int, error, int) {
+      return n, zero, 2;
+    }
+    start() int {
+      measure(1);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error must be the last value\n"
+      "  --> swa_source:3:31\n"
+      "   |\n"
+      " 3 |     func measure(n int) (int, error, int) {\n"
+      "   |                               \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this error is in position 2 of 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the other values first, then one error, such as: (int, error)\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Before_The_Result) {
+  std::string program = R"swa(
+    dialect:english;
+    func measure(n int) (error, int) {
+      return zero, n;
+    }
+    start() int {
+      let err error, n int := measure(1);
+      print(n, err);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error must be the last value\n"
+      "  --> swa_source:3:26\n"
+      "   |\n"
+      " 3 |     func measure(n int) (error, int) {\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this error is in position 1 of 2\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the other values first, then one error, such as: (int, error)\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Twice_In_The_Results) {
+  std::string program = R"swa(
+    dialect:english;
+    func measure() (error, error) {
+      return zero, zero;
+    }
+    start() int {
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The error must be the last value\n"
+      "  --> swa_source:3:21\n"
+      "   |\n"
+      " 3 |     func measure() (error, error) {\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this error is in position 1 of 2\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the other values first, then one error, such as: (int, error)\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Before_The_Result) {
+  std::string program = R"swa(
+    dialecte:french;
+    fonction mesurer(n entier) (erreur, entier) {
+      retourner zero, n;
+    }
+    demarrer() entier {
+      retourner 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: l'erreur doit être la dernière valeur\n"
+      "  --> swa_source:3:33\n"
+      "   |\n"
+      " 3 |     fonction mesurer(n entier) (erreur, entier) {\n"
+      "   |                                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m cette erreur est en position 1 sur 2\n"
+      "   | \x1B[1;36maide\x1B[0m: retournez d'abord les autres valeurs, puis une seule erreur, comme : (entier, erreur)\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Array_Maths_Add) {
   std::string program = R"(
     dialect:english;
@@ -12842,6 +12937,29 @@ TEST_F(CliTest, Error_Thrown_Away_In_Another_File) {
             std::string::npos)
       << out;
   EXPECT_NE(out.find("box.swa:7:7"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Error_Before_The_Result_In_Another_File) {
+  writeSource("box.swa", R"swa(
+    dialect:english;
+    func open() (error, int) {
+      return zero, 1;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let err error, n int := box::open();
+      print(n, err);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("The error must be the last value"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find("box.swa:3:18"), std::string::npos) << out;
 }
 
 TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {

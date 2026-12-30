@@ -73,6 +73,7 @@ private:
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);
   void checkNotThrownAway(const CallExpr *call);
+  void checkErrorIsLast(const Type *returned);
   void reportUncheckedErrors();
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, TokenType assertName);
