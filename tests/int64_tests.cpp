@@ -343,6 +343,7 @@ TEST_F(JITOutputTest, Error_Int64_Plus_Int) {
       "   |\n"
       " 6 |       print(n + i);\n"
       "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '+' variable of type Int64 with a value of type Int\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int with int64s::from_int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -364,6 +365,7 @@ TEST_F(JITOutputTest, Error_Int_In_Int64_Variable) {
       "   |\n"
       " 5 |       let n int64 := i;\n"
       "   |                      \x1B[1;31m^\x1B[0m Expected Int64 but got Int\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int with int64s::from_int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -385,6 +387,7 @@ TEST_F(JITOutputTest, Error_Int64_In_Int_Variable) {
       "   |\n"
       " 5 |       let i int := n;\n"
       "   |                    \x1B[1;31m^\x1B[0m Expected Int but got Int64\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int64 with int64s::to_int, which also returns an error\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -471,6 +474,7 @@ TEST_F(JITOutputTest, French_Error_Int_In_Entier64) {
       "   |\n"
       " 5 |       variable n entier64 := i;\n"
       "   |                              \x1B[1;31m^\x1B[0m entier64 est attendu, mais on trouve entier\n"
+      "   | \x1B[1;36maide\x1B[0m: convertissez l'entier avec int64s::from_int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -510,4 +514,121 @@ TEST_F(JITOutputTest, Int64_In_Test_Block) {
                       "[RUN] swa_test_big_numbers\n"
                       "  -> \x1B[31m[FAIL]\x1B[0m Expected 705032704, but got "
                       "5000000000\n");
+}
+
+TEST_F(JITOutputTest, Error_Int_Times_Int64) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let n int64 := 1;
+      let i int := 1;
+      print(i * n);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in multiplication \n"
+      "  --> swa_source:6:13\n"
+      "   |\n"
+      " 6 |       print(i * n);\n"
+      "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot '*' variable of type Int with a value of type Int64\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int with int64s::from_int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Compare_Int64_With_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let n int64 := 1;
+      let i int := 1;
+      print(n < i);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Type mismatch in comparison\n"
+      "  --> swa_source:6:13\n"
+      "   |\n"
+      " 6 |       print(n < i);\n"
+      "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Cannot compare Int64 with Int\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int with int64s::from_int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Int_Argument_For_Int64) {
+  std::string program = R"(
+    dialect:english;
+    func show(number int64) {
+      print(number);
+    }
+    start() int {
+      let i int := 1;
+      show(i);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:8:12\n"
+      "   |\n"
+      " 8 |       show(i);\n"
+      "   |            \x1B[1;31m^\x1B[0m Argument 1 of 'show' expects Int64 but got Int\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int with int64s::from_int\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Int64_As_Int) {
+  std::string program = R"(
+    dialect:english;
+    func small(number int64) int {
+      return number;
+    }
+    start() int {
+      print(small(1));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible return type\n"
+      "  --> swa_source:4:14\n"
+      "   |\n"
+      " 4 |       return number;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m Expected Int but got Int64\n"
+      "   | \x1B[1;36mhelp\x1B[0m: convert the int64 with int64s::to_int, which also returns an error\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Entier64_In_Entier) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable n entier64 := 1;
+      variable i entier := n;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: type incompatible\n"
+      "  --> swa_source:5:28\n"
+      "   |\n"
+      " 5 |       variable i entier := n;\n"
+      "   |                            \x1B[1;31m^\x1B[0m entier est attendu, mais on trouve entier64\n"
+      "   | \x1B[1;36maide\x1B[0m: convertissez l'entier64 avec int64s::to_int, qui renvoie aussi une erreur\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
 }

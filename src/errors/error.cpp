@@ -2,6 +2,7 @@
 #include <errors/error.h>
 
 #include <iostream>
+#include <optional>
 #include <utility>
 
 Fact typeFact(const Type *type) {
@@ -109,11 +110,40 @@ static void printDiagnostic(const SourceManager &sm,
 SwaError::SwaError(ErrorId id, Span span, Facts facts)
     : id(id), span(span), facts(std::move(facts)) {}
 
+static std::optional<TypeKind> factKind(const Facts &facts,
+                                        const std::string &name) {
+  auto fact = facts.find(name);
+  if (fact == facts.end()) {
+    return std::nullopt;
+  }
+  auto *type = std::get_if<std::shared_ptr<const Type>>(&fact->second);
+  return type ? std::optional((*type)->GetKind()) : std::nullopt;
+}
+
+static std::string conversionHelp(const Facts &facts,
+                                  const std::string &dialect) {
+  const auto expected = factKind(facts, "expected");
+  const auto actual = factKind(facts, "actual");
+  const auto left = factKind(facts, "left");
+  const auto right = factKind(facts, "right");
+  if ((expected == TypeKind::Int64 && actual == TypeKind::Int) ||
+      (left == TypeKind::Int64 && right == TypeKind::Int) ||
+      (left == TypeKind::Int && right == TypeKind::Int64)) {
+    return messagesFor(dialect).intToInt64Help;
+  }
+  if (expected == TypeKind::Int && actual == TypeKind::Int64) {
+    return messagesFor(dialect).int64ToIntHelp;
+  }
+  return "";
+}
+
 Message SwaError::in(const std::string &dialect) const {
   const Message &message = messageFor(id, dialect);
+  const std::string help = message.help.empty()
+                               ? conversionHelp(facts, dialect)
+                               : fillPlaceholders(message.help, facts, dialect);
   return {fillPlaceholders(message.title, facts, dialect),
-          fillPlaceholders(message.label, facts, dialect),
-          fillPlaceholders(message.help, facts, dialect)};
+          fillPlaceholders(message.label, facts, dialect), help};
 }
 
 void SwaError::emitDiagnostic(const SourceManager &sm,

@@ -135,6 +135,8 @@ struct Messages {
   std::string typeErrorWord;
   std::string codegenErrorWord;
   std::string helpWord;
+  std::string intToInt64Help;
+  std::string int64ToIntHelp;
   std::unordered_map<TokenType, std::string> tokens;
   std::unordered_map<TypeKind, std::string> types;
   std::unordered_map<TypeKind, std::string> collections;

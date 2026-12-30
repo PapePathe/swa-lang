@@ -8,6 +8,8 @@ static const Messages ENGLISH = {
     "type check error",
     "code generation error",
     "help",
+    "convert the int with int64s::from_int",
+    "convert the int64 with int64s::to_int, which also returns an error",
     {
         {TokenType::IDENTIFIER, "a name"},
         {TokenType::PLUS, "addition"},
@@ -400,6 +402,9 @@ static const Messages FRENCH = {
     "erreur de type",
     "erreur de génération de code",
     "aide",
+    "convertissez l'entier avec int64s::from_int",
+    "convertissez l'entier64 avec int64s::to_int, qui renvoie aussi une "
+    "erreur",
     {
         {TokenType::IDENTIFIER, "un nom"},
         {TokenType::PLUS, "l'addition"},
