@@ -5,6 +5,7 @@ dep "c" {
   func memcpy(numbers *[]float, same *[]float, bytes int) *FloatBox;
   func realloc(data *float, bytes *float) *float;
   func free(data *float);
+  func wmemcpy(to *float, from *int, count int) *float;
 }
 
 struct FloatParts {
@@ -14,6 +15,52 @@ struct FloatParts {
 
 struct FloatBox {
   all []float,
+}
+
+func from_small_int(number int) float {
+  let bits int := 1262485504 + number;
+  let shifted float := 0.0;
+  wmemcpy(&shifted, &bits, 1);
+  return shifted - 12582912.0;
+}
+
+func from_int(number int) float {
+  let high int := number / 65536;
+  let low int := number - high * 65536;
+  return from_small_int(high) * 65536.0 + from_small_int(low);
+}
+
+test "from_int of zero" {
+  assert_equal from_int(0), 0.0;
+}
+
+test "from_int of small numbers" {
+  assert_equal from_int(1), 1.0;
+  assert_equal from_int(42), 42.0;
+}
+
+test "from_int of negative numbers" {
+  assert_equal from_int(-1), -1.0;
+  assert_equal from_int(-70000), -70000.0;
+}
+
+test "from_int around 65536" {
+  assert_equal from_int(65535), 65535.0;
+  assert_equal from_int(65536), 65536.0;
+  assert_equal from_int(65537), 65537.0;
+}
+
+test "from_int gives the nearest float" {
+  assert_equal from_int(16777217), 16777216.0;
+  assert_equal from_int(16777219), 16777220.0;
+}
+
+test "from_int of the biggest int" {
+  assert_equal from_int(2147483647), 2147483648.0;
+}
+
+test "from_int of the smallest int" {
+  assert_equal from_int(-2147483647 - 1), -2147483648.0;
 }
 
 func sum(numbers []float) float {
