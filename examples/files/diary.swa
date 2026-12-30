@@ -1,0 +1,27 @@
+dialect:english;
+
+func check(err error) {
+  if err != zero {
+    io::die(string(err));
+  }
+}
+
+start() int {
+  check(files::write_text("swa_diary.txt", "Monday: planted the tomatoes\n"));
+  check(files::append_text("swa_diary.txt", "Tuesday: watered them\n"));
+
+  let text string, err error := files::read_text("swa_diary.txt");
+  check(err);
+  print_f("%s", text);
+  strings::release(&text);
+
+  check(files::move("swa_diary.txt", "swa_old_diary.txt"));
+  if !files::exists("swa_diary.txt") {
+    print("The diary is now in swa_old_diary.txt\n");
+  }
+  check(files::delete("swa_old_diary.txt"));
+
+  let missing string, err error := files::read_text("swa_old_diary.txt");
+  print_f("Reading it again: %s\n", string(err));
+  return 0;
+}

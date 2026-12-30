@@ -1,0 +1,298 @@
+dialect:english;
+
+dep "c" {
+  func fopen(path string, mode string) *byte;
+  func fread(data *byte, width int, most int, file *byte) int;
+  func fwrite(data *byte, width int, count int, file *byte) int;
+  func fputs(text string, file *byte) int;
+  func ferror(file *byte) int;
+  func fclose(file *byte) int;
+  func access(path string, mode int) int;
+  func rename(from string, to string) int;
+  func unlink(path string) int;
+}
+
+func exists(path string) bool {
+  return access(strings::or_empty(path), 0) = 0;
+}
+
+test "exists with a file" {
+  assert_equal write_text("swa_exists.txt", "Awa"), zero;
+  assert_equal exists("swa_exists.txt"), true;
+  assert_equal delete("swa_exists.txt"), zero;
+}
+
+test "exists with a missing file" {
+  assert_equal exists("swa_missing.txt"), false;
+}
+
+test "exists with a path that was not set" {
+  let path string;
+  assert_equal exists(path), false;
+}
+
+func read(path string) ([]byte, error) {
+  let data []byte;
+  let file *byte := fopen(strings::or_empty(path), "rb");
+  if file = zero {
+    return data, failure(path, "the file cannot be opened");
+  }
+
+  let most int := 2147483647;
+  let room int := 4096;
+  let count int := 0;
+  let err error := bytes::resize(&data, room);
+  while err = zero {
+    count := count + fread(&data[count], 1, room - count, file);
+    if count < room {
+      break;
+    }
+    if room = most {
+      err := error("the file is too big");
+      break;
+    }
+    if room > most / 2 {
+      room := most;
+    } else {
+      room := room * 2;
+    }
+    err := bytes::resize(&data, room);
+  }
+  if err = zero && ferror(file) != 0 {
+    err := error("the file cannot be read");
+  }
+  fclose(file);
+
+  if err = zero {
+    err := bytes::resize(&data, count);
+  }
+  if err != zero {
+    bytes::release(&data);
+  }
+  return data, err;
+}
+
+test "read every byte" {
+  let data [3]byte := ['a', '\0', 'b'];
+  assert_equal write("swa_read.bin", data), zero;
+  let back []byte, err error := read("swa_read.bin");
+  assert_equal err, zero;
+  assert_equal size(back), 3;
+  assert_equal back[1], '\0';
+  assert_equal back[2], 'b';
+  bytes::release(&back);
+  assert_equal delete("swa_read.bin"), zero;
+}
+
+test "read an empty file" {
+  assert_equal write_text("swa_read_empty.txt", ""), zero;
+  let back []byte, err error := read("swa_read_empty.txt");
+  assert_equal err, zero;
+  assert_equal size(back), 0;
+  assert_equal delete("swa_read_empty.txt"), zero;
+}
+
+test "read a missing file" {
+  let back []byte, err error := read("swa_missing.txt");
+  assert_equal string(err), "the file does not exist";
+  assert_equal size(back), 0;
+}
+
+test "read a folder" {
+  let back []byte, err error := read(".");
+  assert_equal string(err), "the file cannot be read";
+  assert_equal size(back), 0;
+}
+
+func read_text(path string) (string, error) {
+  let data []byte, err error := read(path);
+  if err != zero {
+    return "", err;
+  }
+  let text string, err error := bytes::to_string(data);
+  bytes::release(&data);
+  return text, err;
+}
+
+test "read_text" {
+  assert_equal write_text("swa_read_text.txt", "Bonjour Awa é\n"), zero;
+  let text string, err error := read_text("swa_read_text.txt");
+  assert_equal err, zero;
+  assert_equal text, "Bonjour Awa é\n";
+  strings::release(&text);
+  assert_equal delete("swa_read_text.txt"), zero;
+}
+
+test "read_text with a zero byte" {
+  let data [2]byte := ['a', '\0'];
+  assert_equal write("swa_read_zero.bin", data), zero;
+  let text string, err error := read_text("swa_read_zero.bin");
+  assert_equal string(err), "a string cannot contain a zero byte";
+  assert_equal delete("swa_read_zero.bin"), zero;
+}
+
+test "read_text of a missing file" {
+  let text string, err error := read_text("swa_missing.txt");
+  assert_equal string(err), "the file does not exist";
+  assert_equal text, "";
+}
+
+func write(path string, data []byte) error {
+  return save_bytes(path, "wb", data);
+}
+
+test "write replaces the content" {
+  let long [3]byte := ['a', 'b', 'c'];
+  let short [1]byte := ['z'];
+  assert_equal write("swa_write.bin", long), zero;
+  assert_equal write("swa_write.bin", short), zero;
+  let text string, err error := read_text("swa_write.bin");
+  assert_equal err, zero;
+  assert_equal text, "z";
+  strings::release(&text);
+  assert_equal delete("swa_write.bin"), zero;
+}
+
+test "write an empty list" {
+  let nothing []byte;
+  assert_equal write("swa_write_empty.bin", nothing), zero;
+  assert_equal exists("swa_write_empty.bin"), true;
+  assert_equal delete("swa_write_empty.bin"), zero;
+}
+
+test "write in a missing folder" {
+  let data [1]byte := ['a'];
+  let err error := write("swa_missing/a.bin", data);
+  assert_equal string(err), "the file cannot be opened for writing";
+}
+
+func write_text(path string, text string) error {
+  return save_text(path, "wb", text);
+}
+
+test "write_text replaces the content" {
+  assert_equal write_text("swa_write.txt", "a long text"), zero;
+  assert_equal write_text("swa_write.txt", "short"), zero;
+  let text string, err error := read_text("swa_write.txt");
+  assert_equal err, zero;
+  assert_equal text, "short";
+  strings::release(&text);
+  assert_equal delete("swa_write.txt"), zero;
+}
+
+test "write_text over a folder" {
+  let err error := write_text(".", "Awa");
+  assert_equal string(err), "the file cannot be opened for writing";
+}
+
+func append(path string, data []byte) error {
+  return save_bytes(path, "ab", data);
+}
+
+test "append adds at the end" {
+  let first [2]byte := ['a', 'b'];
+  let second [1]byte := ['c'];
+  assert_equal append("swa_append.bin", first), zero;
+  assert_equal append("swa_append.bin", second), zero;
+  let text string, err error := read_text("swa_append.bin");
+  assert_equal err, zero;
+  assert_equal text, "abc";
+  strings::release(&text);
+  assert_equal delete("swa_append.bin"), zero;
+}
+
+func append_text(path string, text string) error {
+  return save_text(path, "ab", text);
+}
+
+test "append_text adds at the end" {
+  assert_equal append_text("swa_append.txt", "Awa\n"), zero;
+  assert_equal append_text("swa_append.txt", "Moussa\n"), zero;
+  let text string, err error := read_text("swa_append.txt");
+  assert_equal err, zero;
+  assert_equal text, "Awa\nMoussa\n";
+  strings::release(&text);
+  assert_equal delete("swa_append.txt"), zero;
+}
+
+func move(from string, to string) error {
+  if rename(strings::or_empty(from), strings::or_empty(to)) = 0 {
+    return zero;
+  }
+  return failure(from, "the file cannot be moved");
+}
+
+test "move" {
+  assert_equal write_text("swa_from.txt", "Awa"), zero;
+  assert_equal move("swa_from.txt", "swa_to.txt"), zero;
+  assert_equal exists("swa_from.txt"), false;
+  assert_equal exists("swa_to.txt"), true;
+  assert_equal delete("swa_to.txt"), zero;
+}
+
+test "move a missing file" {
+  let err error := move("swa_missing.txt", "swa_to.txt");
+  assert_equal string(err), "the file does not exist";
+}
+
+test "move to a missing folder" {
+  assert_equal write_text("swa_stay.txt", "Awa"), zero;
+  let err error := move("swa_stay.txt", "swa_missing/a.txt");
+  assert_equal string(err), "the file cannot be moved";
+  assert_equal exists("swa_stay.txt"), true;
+  assert_equal delete("swa_stay.txt"), zero;
+}
+
+func delete(path string) error {
+  if unlink(strings::or_empty(path)) = 0 {
+    return zero;
+  }
+  return failure(path, "the file cannot be deleted");
+}
+
+test "delete" {
+  assert_equal write_text("swa_delete.txt", "Awa"), zero;
+  assert_equal delete("swa_delete.txt"), zero;
+  assert_equal exists("swa_delete.txt"), false;
+}
+
+test "delete a missing file" {
+  let err error := delete("swa_missing.txt");
+  assert_equal string(err), "the file does not exist";
+}
+
+func failure(path string, message string) error {
+  if !exists(path) {
+    return error("the file does not exist");
+  }
+  return error(message);
+}
+
+func save_bytes(path string, mode string, data []byte) error {
+  let file *byte := fopen(strings::or_empty(path), mode);
+  if file = zero {
+    return error("the file cannot be opened for writing");
+  }
+  let written int := 0;
+  if size(data) > 0 {
+    written := fwrite(&data[0], 1, size(data), file);
+  }
+  let closed int := fclose(file);
+  if written != size(data) || closed != 0 {
+    return error("the file cannot be written");
+  }
+  return zero;
+}
+
+func save_text(path string, mode string, text string) error {
+  let file *byte := fopen(strings::or_empty(path), mode);
+  if file = zero {
+    return error("the file cannot be opened for writing");
+  }
+  let written int := fputs(strings::or_empty(text), file);
+  let closed int := fclose(file);
+  if written < 0 || closed != 0 {
+    return error("the file cannot be written");
+  }
+  return zero;
+}
