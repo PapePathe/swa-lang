@@ -39,6 +39,13 @@ private:
   std::map<std::string, DeclarationExpr *> uncheckedConstants;
   std::set<std::string> constantsInProgress;
   std::vector<const Expr *> checkedGlobals;
+  struct ErrorVariable {
+    std::string name;
+    Span span;
+    bool checked = false;
+  };
+  std::vector<ErrorVariable> errorVariables;
+  bool assigning = false;
   int functionDepth = 0;
   int loopDepth = 0;
   void ValidateInsideLoop(const Span &span, TokenType keyword);
@@ -62,6 +69,9 @@ private:
                const std::vector<const Type *> &expected);
   bool convertTo(const Type *expected, std::unique_ptr<Expr> &value);
   bool checkAnyRead(const Expr *value);
+  void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
+  void visitTarget(Expr *target);
+  void reportUncheckedErrors();
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, TokenType assertName);
   bool IsConstantExpression(const Expr *expr) const;

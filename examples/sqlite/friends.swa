@@ -17,6 +17,11 @@ start() int {
   print_f("second Awa:   %s\n", string(err));
 
   let query *byte, err error := sqlite::prepare(db, "select count(*) from friends");
+  if err != zero {
+    print_f("cannot count: %s", string(err));
+    sqlite::close(db);
+    return 1;
+  }
   sqlite::step(query);
   print_f("friends in the table: %d\n", sqlite::column_int(query, 0));
 

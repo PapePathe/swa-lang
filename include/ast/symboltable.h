@@ -9,6 +9,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@ struct SwaSymbol {
   Expr *initExpr = nullptr;
   bool borrowed = false;
   bool constant = false;
+  std::optional<size_t> errorVariable;
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind)
       : type(std::move(type)), kind(kind) {}
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind, Expr *initExpr)

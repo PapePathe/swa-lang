@@ -35,7 +35,35 @@ void TypeCheckVisitorException::emitDiagnostic(const SourceManager &sm) const {
   }
 }
 
+void TypeCheckVisitor::trackError(SwaSymbol &symbol,
+                                  const DeclarationExpr &variable) {
+  if (functionDepth == 0 || variable.Constant ||
+      variable.T->GetKind() != TypeKind::Error) {
+    return;
+  }
+  symbol.errorVariable = errorVariables.size();
+  errorVariables.push_back(
+      {variable.Name, Span(variable.span.start, variable.T->span.end)});
+}
+
+void TypeCheckVisitor::visitTarget(Expr *target) {
+  assigning = dynamic_cast<IdExpr *>(target);
+  target->Accept(*this);
+  assigning = false;
+}
+
+void TypeCheckVisitor::reportUncheckedErrors() {
+  for (const auto &variable : errorVariables) {
+    if (!variable.checked) {
+      errors.push_back(ErrorNeverChecked(variable.span, variable.name));
+    }
+  }
+}
+
 void TypeCheckVisitor::checkErrors() {
+  if (errors.empty()) {
+    reportUncheckedErrors();
+  }
   if (errors.size() == 0) {
     return;
   }
@@ -297,6 +325,7 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
       std::make_unique<SwaSymbol>(std::move(expr->T.get()->Clone()),
                                   SwaSymbolKind::Variable, expr->Value.get());
   sym->constant = expr->Constant;
+  trackError(*sym, *expr);
 
   if (expr->Value.get() == nullptr) {
     log("Visit DeclarationExpr value is nil");
@@ -397,6 +426,9 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     log("Visit IdExpr type " + sym->type->GetName());
     expr->datatype = sym->type.get()->Clone();
     expr->Constant = sym->constant;
+    if (sym->errorVariable && !assigning) {
+      errorVariables[*sym->errorVariable].checked = true;
+    }
   } catch (const std::runtime_error &) {
     errors.push_back(UnknownName(expr->span, expr->Name));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
@@ -581,7 +613,7 @@ bool TypeCheckVisitor::checkAssignable(const Expr *target) {
 void TypeCheckVisitor::Visit(AssignExpr *expr) {
   log("Visit AssignExpr");
   expr->datatype = std::make_unique<TypeVoid>(expr->span);
-  expr->Target->Accept(*this);
+  visitTarget(expr->Target.get());
   expectAnyElements(expr->Target->datatype.get(), expr->Value.get());
   expr->Value->Accept(*this);
 
@@ -647,7 +679,7 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
   log("Visit MultiAssignExpr");
   expr->datatype = std::make_unique<TypeVoid>(expr->span);
   for (auto &target : expr->Targets) {
-    target->Accept(*this);
+    visitTarget(target.get());
   }
   std::vector<const Type *> types;
   for (const auto &target : expr->Targets) {
@@ -693,9 +725,10 @@ void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
       errors.push_back(incompatibleType(variable.T.get(), tuple->Types[i].get(),
                                         variable.span));
     }
-    driver->currentSymbols->defineSwaSymbol(
-        variable.Name, std::make_unique<SwaSymbol>(variable.T->Clone(),
-                                                   SwaSymbolKind::Variable));
+    auto symbol = std::make_unique<SwaSymbol>(variable.T->Clone(),
+                                              SwaSymbolKind::Variable);
+    trackError(*symbol, variable);
+    driver->currentSymbols->defineSwaSymbol(variable.Name, std::move(symbol));
   }
 }
 
