@@ -1,0 +1,494 @@
+dialect:english;
+
+dep "c" {
+  func memmove(data *byte, same *byte, length int) *Bytes;
+  func wmemmove(data *byte, same *byte, count int) *Numbers;
+  func strncpy(data *byte, same *byte, length int) *Texts;
+  func memcpy(to *byte, from *byte, length int) *byte;
+  func memcmp(left *byte, right *byte, length int) int;
+  func realloc(data *byte, length *byte) *byte;
+  func free(data *byte);
+}
+
+dep "c" {
+  func wmemcpy(number *int, same *int, count int) *byte;
+  func wcsncpy(text *string, same *string, count int) *byte;
+}
+
+struct Bytes {
+  at [2147483647]byte,
+}
+
+struct Numbers {
+  at [2147483647]int,
+}
+
+struct Texts {
+  at [2147483647]string,
+}
+
+struct Pairs {
+  data *byte,
+  count int,
+}
+
+struct Shape {
+  key_length int,
+  text_key bool,
+  value_start int,
+  value_length int,
+  pair_length int,
+}
+
+func bytes_at(data *byte) *Bytes {
+  return memmove(data, data, 0);
+}
+
+func numbers_at(data *byte) *Numbers {
+  return wmemmove(data, data, 0);
+}
+
+func text_at(data *byte) string {
+  let texts *Texts := strncpy(data, data, 0);
+  return texts.at[0];
+}
+
+func room_for(count int) int {
+  let room int := 8;
+  while room < count {
+    room := room * 2;
+  }
+  return room;
+}
+
+test "room_for a small map" {
+  assert_equal room_for(1), 8;
+  assert_equal room_for(8), 8;
+}
+
+test "room_for doubles" {
+  assert_equal room_for(9), 16;
+  assert_equal room_for(16), 16;
+  assert_equal room_for(17), 32;
+}
+
+func scramble(number int) int {
+  let mixed int := number * -1640531527;
+  if mixed < 0 {
+    return mixed + 2147483647 + 1;
+  }
+  return mixed;
+}
+
+test "scramble never gives a negative number" {
+  assert_equal scramble(1) < 0, false;
+  assert_equal scramble(-1) < 0, false;
+  assert_equal scramble(-2147483647 - 1) < 0, false;
+}
+
+func hash_text(text string) int {
+  let present string := strings::or_empty(text);
+  let hash int := 0;
+  let i int := 0;
+  let code int := strings::code(strings::letters(present).at[0]);
+  while code != 0 {
+    hash := hash * 31 + code;
+    i := i + 1;
+    code := strings::code(strings::letters(present).at[i]);
+  }
+  return scramble(hash);
+}
+
+test "hash_text uses every letter" {
+  assert_not_equal hash_text("ab"), hash_text("ba");
+  assert_not_equal hash_text("ab"), hash_text("a");
+}
+
+test "hash_text of a text that was never set" {
+  let nothing string;
+  assert_equal hash_text(nothing), hash_text("");
+}
+
+func hash(shape *Shape, key *byte) int {
+  if shape.text_key {
+    return hash_text(text_at(key));
+  }
+  if shape.key_length = 1 {
+    let bytes *Bytes := bytes_at(key);
+    return scramble(strings::code(bytes.at[0]));
+  }
+  let numbers *Numbers := numbers_at(key);
+  let result int := scramble(numbers.at[0]);
+  if shape.key_length = 8 {
+    result := scramble(result + numbers.at[1]);
+  }
+  return result;
+}
+
+func same_key(shape *Shape, left *byte, right *byte) bool {
+  if shape.text_key {
+    return strings::equal(text_at(left), text_at(right));
+  }
+  return memcmp(left, right, shape.key_length) = 0;
+}
+
+func slot_of(table *Pairs, shape *Shape, room int, key *byte) int {
+  let pairs *Bytes := bytes_at(table.data);
+  let slots *Numbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let slot int := hash(shape, key) / (1073741824 / room);
+  while slots.at[slot] != 0 {
+    let pair int := slots.at[slot] - 1;
+    if same_key(shape, &pairs.at[pair * shape.pair_length], key) {
+      return slot;
+    }
+    slot := slot + 1;
+    if slot = room * 2 {
+      slot := 0;
+    }
+  }
+  return slot;
+}
+
+func find(table *Pairs, shape *Shape, key *byte) *byte {
+  if table.count = 0 {
+    return zero;
+  }
+  let room int := room_for(table.count);
+  let pairs *Bytes := bytes_at(table.data);
+  let slots *Numbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let pair int := slots.at[slot_of(table, shape, room, key)] - 1;
+  if pair < 0 {
+    return zero;
+  }
+  return &pairs.at[pair * shape.pair_length + shape.value_start];
+}
+
+func resize(table *Pairs, shape *Shape, room int) error {
+  if room > 2147483647 / (shape.pair_length + 8) {
+    return error("the map is too big");
+  }
+  let nothing *Bytes := bytes_at(zero);
+  let data *byte :=
+      realloc(table.data, &nothing.at[room * (shape.pair_length + 8)]);
+  if data = zero {
+    return error("there is no memory left");
+  }
+  table.data := data;
+
+  let pairs *Bytes := bytes_at(data);
+  let slots *Numbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let i int := 0;
+  while i < room * 2 {
+    slots.at[i] := 0;
+    i := i + 1;
+  }
+  i := 0;
+  while i < table.count {
+    let slot int :=
+        slot_of(table, shape, room, &pairs.at[i * shape.pair_length]);
+    slots.at[slot] := i + 1;
+    i := i + 1;
+  }
+  return zero;
+}
+
+func put(table *Pairs, shape *Shape, key *byte, value *byte) error {
+  let place *byte := find(table, shape, key);
+  if place != zero {
+    memcpy(place, value, shape.value_length);
+    return zero;
+  }
+
+  let room int := room_for(table.count + 1);
+  if table.count = 0 || room != room_for(table.count) {
+    let err error := resize(table, shape, room);
+    if err != zero {
+      return err;
+    }
+  }
+
+  let pairs *Bytes := bytes_at(table.data);
+  let slots *Numbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let start_of_pair int := table.count * shape.pair_length;
+  slots.at[slot_of(table, shape, room, key)] := table.count + 1;
+  memcpy(&pairs.at[start_of_pair], key, shape.key_length);
+  memcpy(&pairs.at[start_of_pair + shape.value_start], value,
+         shape.value_length);
+  table.count := table.count + 1;
+  return zero;
+}
+
+func release(table *Pairs) {
+  free(table.data);
+  table.data := zero;
+  table.count := 0;
+}
+
+func place_of_number(number *int) *byte {
+  return wmemcpy(number, number, 0);
+}
+
+func place_of_text(text *string) *byte {
+  return wcsncpy(text, text, 0);
+}
+
+func number_shape(shape *Shape) {
+  shape.key_length := 4;
+  shape.text_key := false;
+  shape.value_start := 4;
+  shape.value_length := 4;
+  shape.pair_length := 8;
+}
+
+func text_shape(shape *Shape) {
+  shape.key_length := 8;
+  shape.text_key := true;
+  shape.value_start := 8;
+  shape.value_length := 4;
+  shape.pair_length := 16;
+}
+
+func number_at(place *byte) int {
+  if place = zero {
+    return -1;
+  }
+  let numbers *Numbers := numbers_at(place);
+  return numbers.at[0];
+}
+
+test "find in an empty map" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), -1;
+}
+
+test "put then find" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 36;
+  release(&table);
+}
+
+test "find a key that does not exist" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  key := 8;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), -1;
+  release(&table);
+}
+
+test "put a key again replaces its value" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  value := 37;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 37;
+  assert_equal table.count, 1;
+  release(&table);
+}
+
+test "put a negative key" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := -7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 36;
+  key := 7;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), -1;
+  release(&table);
+}
+
+test "put keeps every key when the map grows" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 0;
+  let failed int := 0;
+  while key < 1000 {
+    if put(&table, &shape, place_of_number(&key), place_of_number(&key)) !=
+       zero {
+      failed := failed + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal failed, 0;
+  assert_equal table.count, 1000;
+  let wrong int := 0;
+  key := 0;
+  while key < 1000 {
+    if number_at(find(&table, &shape, place_of_number(&key))) != key {
+      wrong := wrong + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal wrong, 0;
+  release(&table);
+}
+
+test "put keeps the order" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 0;
+  let failed int := 0;
+  while key < 1000 {
+    if put(&table, &shape, place_of_number(&key), place_of_number(&key)) !=
+       zero {
+      failed := failed + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal failed, 0;
+  let pairs *Numbers := numbers_at(table.data);
+  assert_equal pairs.at[0], 0;
+  assert_equal pairs.at[2], 1;
+  assert_equal pairs.at[1998], 999;
+  release(&table);
+}
+
+test "keys of 8 bytes use both halves" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  shape.key_length := 8;
+  shape.value_start := 8;
+  shape.pair_length := 16;
+  let first [2]int := [7, 1];
+  let second [2]int := [7, 2];
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&first[0]),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&first[0]))), 36;
+  assert_equal number_at(find(&table, &shape, place_of_number(&second[0]))),
+               -1;
+  release(&table);
+}
+
+test "keys and values of 1 byte" {
+  let table Pairs;
+  let shape Shape;
+  shape.key_length := 1;
+  shape.value_start := 1;
+  shape.value_length := 1;
+  shape.pair_length := 2;
+  let key byte := 'a';
+  let value byte := 'b';
+  assert_equal put(&table, &shape, &key, &value), zero;
+  let found *Bytes := bytes_at(find(&table, &shape, &key));
+  assert_equal found.at[0], 'b';
+  key := 'c';
+  assert_equal find(&table, &shape, &key) = zero, true;
+  release(&table);
+}
+
+test "texts with the same letters are the same key" {
+  let table Pairs;
+  let shape Shape;
+  text_shape(&shape);
+  let key string, key_error error := ints::to_string(1234);
+  assert_equal key_error, zero;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_text(&key),
+                   place_of_number(&value)), zero;
+  let same string, same_error error := ints::to_string(1234);
+  assert_equal same_error, zero;
+  assert_equal number_at(find(&table, &shape, place_of_text(&same))), 36;
+  strings::release(&same);
+  strings::release(&key);
+  release(&table);
+}
+
+test "texts with other letters are other keys" {
+  let table Pairs;
+  let shape Shape;
+  text_shape(&shape);
+  let key string := "Awa";
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_text(&key),
+                   place_of_number(&value)), zero;
+  key := "awa";
+  assert_equal number_at(find(&table, &shape, place_of_text(&key))), -1;
+  release(&table);
+}
+
+test "an empty text is a key" {
+  let table Pairs;
+  let shape Shape;
+  text_shape(&shape);
+  let key string := "";
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_text(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_text(&key))), 36;
+  release(&table);
+}
+
+test "resize refuses a map that is too big" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  assert_not_equal resize(&table, &shape, 268435456), zero;
+  assert_equal table.data = zero, true;
+}
+
+test "release empties the map" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  release(&table);
+  assert_equal table.count, 0;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), -1;
+}
+
+test "release twice" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  release(&table);
+  release(&table);
+  assert_equal table.count, 0;
+}
+
+test "put after release" {
+  let table Pairs;
+  let shape Shape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  release(&table);
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 36;
+  release(&table);
+}
