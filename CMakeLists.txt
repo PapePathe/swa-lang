@@ -91,6 +91,7 @@ add_executable(compiler_tests
   tests/lexer_tests.cpp
   tests/list_tests.cpp
   tests/loop_tests.cpp
+  tests/multiple_return_tests.cpp
   tests/parser_tests.cpp
   tests/regression_tests.cpp
   tests/main.cpp
