@@ -100,6 +100,7 @@ add_executable(compiler_tests
   tests/struct_tests.cpp
   tests/syntax_tests.cpp
   tests/test_block_tests.cpp
+  tests/translation_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests
