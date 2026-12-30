@@ -393,28 +393,6 @@ TEST_F(JITOutputTest, Error_Int64_In_Int_Variable) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, Error_Int64_In_Any) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      let n int64 := 1;
-      let value any := n;
-      return 0;
-    }
-  )";
-
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: Any cannot hold this value\n"
-      "  --> swa_source:5:24\n"
-      "   |\n"
-      " 5 |       let value any := n;\n"
-      "   |                        \x1B[1;31m^\x1B[0m a value of type Int64 cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
-}
-
 TEST_F(JITOutputTest, Error_Int64_Too_Big) {
   std::string program = R"(
     dialect:english;

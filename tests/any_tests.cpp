@@ -638,7 +638,7 @@ TEST_F(JITOutputTest, Error_Any_From_Struct) {
       "   |\n"
       " 8 |       let a any := p;\n"
       "   |                    \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -662,7 +662,7 @@ TEST_F(JITOutputTest, Error_Any_From_Array_Argument) {
       "   |\n"
       " 7 |       show([1, 2]);\n"
       "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a value of type Array[2 * Int] cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -684,7 +684,7 @@ TEST_F(JITOutputTest, Error_Any_From_Error) {
       "   |\n"
       " 5 |       let x any := err;\n"
       "   |                    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a value of type Error cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -709,7 +709,7 @@ TEST_F(JITOutputTest, Error_Any_Array_With_Struct) {
       "   |\n"
       " 8 |       let row [2]any := [1, p];\n"
       "   |                             \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -734,7 +734,7 @@ TEST_F(JITOutputTest, Error_Any_Read_As_Struct) {
       "   |\n"
       " 8 |       let p Point, err error := x;\n"
       "   |                                 \x1B[1;31m^\x1B[0m a value of type Struct Point cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -890,7 +890,7 @@ TEST_F(JITOutputTest, French_Error_Any_From_Array) {
       "   |\n"
       " 5 |       variable x any := t;\n"
       "   |                         \x1B[1;31m^\x1B[0m une valeur de type tableau[2 * entier] n'entre pas dans any\n"
-      "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un entier, un decimal, une chaine, zero, un tableau de any ou une map[chaine]any\n"
+      "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un entier, un entier64, un decimal, une chaine, zero, un tableau de any ou une map[chaine]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -911,4 +911,154 @@ TEST_F(JITOutputTest, Any_In_Test_Block) {
   assertSwaTestOutput(program, "[RUN] swa_test_nothing\n"
                                "  -> \x1B[31m[FAIL]\x1B[0m Expected zero, but got "
                                "another value\n");
+}
+
+TEST_F(JITOutputTest, Any_Holds_An_Int64) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let big int64 := 5000000000;
+      let value any := big;
+      print(value);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5000000000");
+}
+
+TEST_F(JITOutputTest, Any_Int64_Read) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let big int64 := 5000000000;
+      let value any := big;
+      let number int64, err error := value;
+      print(number, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5000000000 no error");
+}
+
+TEST_F(JITOutputTest, Any_Smallest_Int64_Read) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let low int64 := -9223372036854775808;
+      let value any := low;
+      let number int64, err error := value;
+      print(number, value, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "-9223372036854775808 -9223372036854775808 no error");
+}
+
+TEST_F(JITOutputTest, Any_Int_Is_Not_An_Int64) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let value any := 42;
+      let number int64, err error := value;
+      print(number, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the value is an int, not an int64");
+}
+
+TEST_F(JITOutputTest, Any_Int64_Is_Not_An_Int) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let small int64 := 42;
+      let value any := small;
+      let number int, err error := value;
+      print(number, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the value is an int64, not an int");
+}
+
+TEST_F(JITOutputTest, Any_Int64_Is_Not_A_String) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let big int64 := 5000000000;
+      let value any := big;
+      let text string, err error := value;
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the value is an int64, not a string");
+}
+
+TEST_F(JITOutputTest, Any_Int64_In_An_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let big int64 := 5000000000;
+      let values [3]any := [1, big, "Awa"];
+      print(values);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[1, 5000000000, \"Awa\"]");
+}
+
+TEST_F(JITOutputTest, Any_Int64_In_A_List) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let big int64 := 5000000000;
+      let values []any;
+      if lists::add(&values, big) != zero { return 1; }
+      let number int64, err error := values[0];
+      print(number, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5000000000 no error");
+}
+
+TEST_F(JITOutputTest, Any_Int64_Parameter_And_Result) {
+  std::string program = R"(
+    dialect:english;
+    func same(value any) any {
+      return value;
+    }
+    start() int {
+      let value any := same(int64s::from_int(7));
+      let number int64, err error := value;
+      print(number, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 no error");
+}
+
+TEST_F(JITOutputTest, Any_Entier64_From_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable grand entier64 := 5000000000;
+      variable valeur any := grand;
+      variable nombre entier64, err erreur := valeur;
+      afficher(nombre, err);
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5000000000 no error");
 }

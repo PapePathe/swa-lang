@@ -556,7 +556,7 @@ TEST_F(JITOutputTest, Error_Map_Of_Int_Values_In_Any) {
       "   |                        "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       " a value of type Map[String, Int] cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, "
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, an int64, a float, "
       "a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
@@ -582,8 +582,8 @@ TEST_F(JITOutputTest, French_Error_Map_Of_Int_Values_In_Any) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       " une valeur de type map[chaine, entier] n'entre pas dans any\n"
       "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un "
-      "entier, un decimal, une chaine, zero, un tableau de any ou une "
-      "map[chaine]any\n"
+      "entier, un entier64, un decimal, une chaine, zero, un tableau de "
+      "any ou une map[chaine]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

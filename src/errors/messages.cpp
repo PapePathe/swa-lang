@@ -368,8 +368,8 @@ static const Messages ENGLISH = {
         {ErrorId::AnyCannotHold,
          {"Any cannot hold this value",
           "a value of type {type} cannot go into Any",
-          "Any holds a bool, a byte, an int, a float, a string, zero, a "
-          "slice of Any or a map[string]any"}},
+          "Any holds a bool, a byte, an int, an int64, a float, a string, "
+          "zero, a slice of Any or a map[string]any"}},
         {ErrorId::AnyReadWithoutError,
          {"Reading a value from Any can fail",
           "this may not be of type {type}",
@@ -776,8 +776,8 @@ static const Messages FRENCH = {
         {ErrorId::AnyCannotHold,
          {"any ne peut pas contenir cette valeur",
           "une valeur de type {type} n'entre pas dans any",
-          "any contient un booleen, un octet, un entier, un decimal, une "
-          "chaine, zero, un tableau de any ou une map[chaine]any"}},
+          "any contient un booleen, un octet, un entier, un entier64, un "
+          "decimal, une chaine, zero, un tableau de any ou une map[chaine]any"}},
         {ErrorId::AnyReadWithoutError,
          {"lire une valeur dans any peut échouer",
           "elle n'est peut-être pas de type {type}",

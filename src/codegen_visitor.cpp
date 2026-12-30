@@ -201,6 +201,7 @@ llvm::Function *CodeGenVisitor::printAnyFunction() {
   printScalar(TypeBool(Span{}), "bool");
   printScalar(TypeByte(Span{}), "byte");
   printScalar(TypeInt(Span{}), "int");
+  printScalar(TypeInt64(Span{}), "int64");
   printScalar(TypeFloat(Span{}), "float");
 
   beginCase(AnyKind::String, "string");
@@ -442,6 +443,8 @@ llvm::Value *CodeGenVisitor::fromAny(llvm::Value *any, AnyKind kind) {
     return builder.CreateTrunc(data, builder.getInt8Ty());
   case AnyKind::Int:
     return builder.CreateTrunc(data, builder.getInt32Ty());
+  case AnyKind::Int64:
+    return data;
   case AnyKind::Float:
     return builder.CreateBitCast(
         builder.CreateTrunc(data, builder.getInt32Ty()), builder.getFloatTy());

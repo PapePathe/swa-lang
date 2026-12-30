@@ -13,6 +13,8 @@ std::optional<AnyKind> anyKind(const Type *type) {
     return AnyKind::Byte;
   case TypeKind::Int:
     return AnyKind::Int;
+  case TypeKind::Int64:
+    return AnyKind::Int64;
   case TypeKind::Float:
     return AnyKind::Float;
   case TypeKind::String:
