@@ -110,6 +110,7 @@ class Lexer {
 
   char peek();
   char get();
+  Token readByte();
 
 public:
   Lexer(std::string s, std::unordered_map<std::string, TokenType> k)

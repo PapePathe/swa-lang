@@ -128,6 +128,9 @@ void CodeGenVisitor::emitPrintValue(llvm::Value *value, Type *type,
   case TypeKind::Int:
     emitPrintf("%d", {value});
     return;
+  case TypeKind::Byte:
+    emitPrintf("%d", {builder.CreateZExt(value, builder.getInt32Ty())});
+    return;
   case TypeKind::Float:
     builder.CreateCall(printFloatFunction(),
                        {builder.CreateFPExt(value, builder.getDoubleTy())});
@@ -721,7 +724,7 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
 static bool isConstantElement(Expr *expr) {
   if (dynamic_cast<NumberExpr *>(expr) || dynamic_cast<FloatExpr *>(expr) ||
       dynamic_cast<BoolExpr *>(expr) || dynamic_cast<StrExpr *>(expr) ||
-      dynamic_cast<ZeroExpr *>(expr)) {
+      dynamic_cast<ZeroExpr *>(expr) || dynamic_cast<ByteExpr *>(expr)) {
     return true;
   }
 
@@ -940,6 +943,10 @@ llvm::AllocaInst *CodeGenVisitor::createEntryAlloca(llvm::Type *type,
   auto &entry = driver->Builder.GetInsertBlock()->getParent()->getEntryBlock();
   llvm::IRBuilder<> builder(&entry, entry.getFirstInsertionPt());
   return builder.CreateAlloca(type, nullptr, name);
+}
+
+void CodeGenVisitor::Visit(ByteExpr *expr) {
+  setLastValue(driver->Builder.getInt8(expr->Value));
 }
 
 void CodeGenVisitor::Visit(SizeExpr *expr) {

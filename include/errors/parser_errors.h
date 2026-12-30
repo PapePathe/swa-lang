@@ -2,6 +2,7 @@
 
 #include <errors/error.h>
 
+#include <cstddef>
 #include <string>
 
 class UnexpectedEndOfFile : public SwaError {
@@ -87,6 +88,13 @@ class ConstantWithoutValue : public SwaError {
 public:
   ConstantWithoutValue(Span span, const std::string &name)
       : SwaError(ErrorId::ConstantWithoutValue, span, {{"name", name}}) {}
+};
+
+class ByteLiteralSize : public SwaError {
+public:
+  ByteLiteralSize(Span span, size_t size)
+      : SwaError(ErrorId::ByteLiteralSize, span,
+                 {{"size", std::to_string(size)}}) {}
 };
 
 class EmptyPrint : public SwaError {

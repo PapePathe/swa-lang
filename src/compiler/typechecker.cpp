@@ -352,6 +352,10 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
   }
 }
+void TypeCheckVisitor::Visit(ByteExpr *expr) {
+  expr->datatype = std::make_unique<TypeByte>(expr->span);
+}
+
 void TypeCheckVisitor::Visit(SizeExpr *expr) {
   expr->Value->Accept(*this);
   const Type *type = expr->Value->datatype.get();
@@ -796,6 +800,7 @@ void TypeCheckVisitor::Visit(PrintExpr *expr) {
     switch (printed->GetKind()) {
     case TypeKind::Bool:
     case TypeKind::Int:
+    case TypeKind::Byte:
     case TypeKind::Float:
     case TypeKind::String:
     case TypeKind::Error:
@@ -1178,6 +1183,7 @@ bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
   }
 
   if (dynamic_cast<const NumberExpr *>(expr) ||
+      dynamic_cast<const ByteExpr *>(expr) ||
       dynamic_cast<const ZeroExpr *>(expr) ||
       dynamic_cast<const FloatExpr *>(expr) ||
       dynamic_cast<const StrExpr *>(expr) ||

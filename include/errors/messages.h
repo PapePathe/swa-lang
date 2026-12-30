@@ -27,6 +27,7 @@ enum class ErrorId {
   AssignmentWithoutSemicolon,
   DeclarationWithoutSemicolon,
   ConstantWithoutValue,
+  ByteLiteralSize,
   EmptyPrint,
   EmptyFormattedPrint,
   PrintFormatNotAString,

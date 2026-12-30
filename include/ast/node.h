@@ -190,6 +190,13 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class ByteExpr : public Expr {
+public:
+  unsigned char Value;
+  ByteExpr(unsigned char value, Span s) : Expr(s), Value(value) {}
+  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class SizeExpr : public Expr {
 public:
   std::unique_ptr<Expr> Value;
