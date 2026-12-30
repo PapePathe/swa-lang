@@ -278,6 +278,12 @@ public:
                  {{"type", typeFact(type)}, {"dep", TokenType::DEP}}) {}
 };
 
+class GlobalDefinedTwice : public SwaError {
+public:
+  GlobalDefinedTwice(Span span, const std::string &name)
+      : SwaError(ErrorId::GlobalDefinedTwice, span, {{"name", name}}) {}
+};
+
 class StructDefinedTwice : public SwaError {
 public:
   StructDefinedTwice(Span span, const std::string &name) : SwaError(ErrorId::StructDefinedTwice, span, {{"name", name}}) {}

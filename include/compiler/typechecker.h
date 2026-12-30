@@ -32,6 +32,8 @@ private:
   std::vector<SwaError> errors;
   SwaSymbol *lastSymbol;
   const Type *currentReturnType = nullptr;
+  SymbolTable *globals = nullptr;
+  std::string currentModule;
   int functionDepth = 0;
   int loopDepth = 0;
   void ValidateInsideLoop(const Span &span, TokenType keyword);
@@ -40,6 +42,7 @@ private:
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
+  SwaSymbol *resolve(IdExpr *name);
   bool checkAssignable(const Expr *target);
   void declareStruct(StructDefExpr *definition);
   bool checkNotBorrowed(const Expr *value, Span span);

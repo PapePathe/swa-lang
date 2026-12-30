@@ -37,6 +37,11 @@ void SymbolTable::defineSwaSymbol(const std::string &name,
   SwaSymbols[name] = std::move(val);
 }
 
+SwaSymbol *SymbolTable::findInScope(const std::string &name) const {
+  auto symbol = SwaSymbols.find(name);
+  return symbol == SwaSymbols.end() ? nullptr : symbol->second.get();
+}
+
 SwaSymbol *SymbolTable::lookupSwaSymbol(const std::string &name) {
   if (SwaSymbols.count(name)) {
     return SwaSymbols[name].get();

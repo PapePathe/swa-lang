@@ -132,6 +132,7 @@ void TypeCheckVisitor::visitProgram(
     BlockExpr *program, const std::vector<std::unique_ptr<Test_Expr>> &tests) {
   auto oldTable = driver->currentSymbols;
   driver->currentSymbols = oldTable->CreateChild();
+  globals = driver->currentSymbols;
 
   for (auto &e : program->Exprs) {
     if (auto *definition = dynamic_cast<StructDefExpr *>(e.get())) {
@@ -139,7 +140,10 @@ void TypeCheckVisitor::visitProgram(
     }
   }
   for (auto &e : program->Exprs) {
-    if (dynamic_cast<DeclarationExpr *>(e.get())) {
+    if (auto *global = dynamic_cast<DeclarationExpr *>(e.get())) {
+      if (globals->findInScope(global->Name)) {
+        errors.push_back(GlobalDefinedTwice(global->span, global->Name));
+      }
       e->Accept(*this);
     }
   }
@@ -216,10 +220,36 @@ void TypeCheckVisitor::Visit(EqExpr *expr) {
 void TypeCheckVisitor::Visit(NotEqExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "!=");
 }
+SwaSymbol *TypeCheckVisitor::resolve(IdExpr *name) {
+  const bool qualified = name->Name.find("::") != std::string::npos;
+  if (currentModule.empty() || qualified) {
+    return driver->currentSymbols->lookupSwaSymbol(name->Name);
+  }
+
+  for (auto *scope = driver->currentSymbols; scope && scope != globals;
+       scope = scope->getParent()) {
+    if (auto *local = scope->findInScope(name->Name)) {
+      return local;
+    }
+  }
+
+  const std::string moduleName = currentModule + "::" + name->Name;
+  if (auto *global = globals->findInScope(moduleName)) {
+    name->Name = moduleName;
+    return global;
+  }
+
+  auto *symbol = driver->currentSymbols->lookupSwaSymbol(name->Name);
+  if (symbol->kind == SwaSymbolKind::Variable) {
+    throw std::runtime_error(name->Name + " belongs to another file");
+  }
+  return symbol;
+}
+
 void TypeCheckVisitor::Visit(IdExpr *expr) {
   log("Visit IdExpr");
   try {
-    auto sym = driver->currentSymbols->lookupSwaSymbol(expr->Name);
+    auto sym = resolve(expr);
     setLastSymbol(sym);
     log("Visit IdExpr type " + sym->type->GetName());
     expr->datatype = sym->type.get()->Clone();
@@ -614,9 +644,11 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   const Type *enclosingReturnType = currentReturnType;
   currentReturnType = proto.Ret.get();
 
+  currentModule = expr->Module;
   ++functionDepth;
   expr->Body->Accept(*this);
   --functionDepth;
+  currentModule.clear();
 
   if (proto.Ret->GetKind() != TypeKind::Void &&
       !alwaysReturns(expr->Body.get())) {

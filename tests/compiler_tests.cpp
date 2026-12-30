@@ -4533,6 +4533,50 @@ TEST_F(JITOutputTest, Error_Address_Of_Field_Of_A_Call) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Error_Global_Defined_Twice) {
+  std::string program = R"(
+    dialect:english;
+    let limit int := 1;
+    let limit int := 2;
+    start() int {
+      print(limit);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Global variable defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     let limit int := 2;\n"
+      "   |     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m there is already a global variable named limit\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Global_Defined_Twice) {
+  std::string program = R"(
+    dialecte:french;
+    variable limite entier := 1;
+    variable limite entier := 2;
+    demarrer() entier {
+      afficher(limite);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: variable globale définie deux fois\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     variable limite entier := 2;\n"
+      "   |     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m il y a déjà une variable globale nommée limite\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(JITOutputTest, Error_Struct_Defined_Twice) {
   std::string program = R"(
     dialect:english;
@@ -9058,6 +9102,208 @@ TEST_F(CliTest, Run_With_Local_Modules) {
   std::string out, err;
   EXPECT_EQ(run({"run", path}, out, err), 0) << out;
   EXPECT_EQ(out, "12 0");
+}
+
+TEST_F(CliTest, Globals_With_The_Same_Name) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      LIMIT := 5;
+      print(LIMIT, box::limit(), box::LIMIT);
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "5 100 100");
+}
+
+TEST_F(CliTest, Globals_With_The_Same_Name_And_Other_Types) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT string := "abc";
+    start() int {
+      print(LIMIT, box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "abc 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Changed_From_Another_File) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+    let sizes [3]int := [1, 2, 3];
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      box::LIMIT := 7;
+      box::sizes[1] := box::LIMIT;
+      let address *int := &box::LIMIT;
+      print(box::limit(), box::sizes, size(box::sizes));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "7 [1, 7, 3] 3");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Hidden_By_Local_Names) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+    func parameter(LIMIT int) int {
+      return LIMIT;
+    }
+    func local() int {
+      let LIMIT int := 2;
+      return LIMIT;
+    }
+    func inner() int {
+      let total int := 0;
+      if true {
+        let LIMIT int := 3;
+        total := LIMIT;
+      }
+      return total + LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(box::parameter(1), box::local(), box::inner(), box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "1 2 103 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Used_By_Another_Module) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  writeSource("shelf.swa", R"(
+    dialect:english;
+    let LIMIT int := 10;
+    func total() int {
+      return LIMIT + box::LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      print(LIMIT, shelf::total(), box::limit());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "3 110 100");
+}
+
+TEST_F(CliTest, Global_Of_A_Module_Used_In_Test_Block) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    test "limits" {
+      assert_equal LIMIT, 3;
+      assert_equal box::LIMIT, 100;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path}, out, err), 0) << out;
+  EXPECT_EQ(out,
+            "[RUN] swa_test_limits\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Error_Global_Of_A_Module_Without_Its_Name) {
+  writeSource("box.swa", R"(
+    dialect:english;
+    let LIMIT int := 100;
+    func limit() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    start() int {
+      print(box::limit(), LIMIT);
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("LIMIT does not exist"), std::string::npos) << out;
+  EXPECT_NE(out.find("main.swa:4:27"), std::string::npos) << out;
+}
+
+TEST_F(CliTest, Error_Global_Of_The_Program_Used_In_A_Module) {
+  writeSource("reader.swa", R"(
+    dialect:english;
+    func read() int {
+      return LIMIT;
+    }
+  )");
+  auto path = writeSource("main.swa", R"(
+    dialect:english;
+    let LIMIT int := 3;
+    start() int {
+      print(reader::read());
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("LIMIT does not exist"), std::string::npos) << out;
+  EXPECT_NE(out.find("reader.swa:4:14"), std::string::npos) << out;
 }
 
 TEST_F(CliTest, Local_Module_Is_Found_Before_Std) {
