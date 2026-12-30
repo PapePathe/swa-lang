@@ -406,7 +406,7 @@ TEST_F(JITOutputTest, Error_Int64_In_Any) {
       "   |\n"
       " 5 |       let value any := n;\n"
       "   |                        \x1B[1;31m^\x1B[0m a value of type Int64 cannot go into Any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero or a slice of Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, a string, zero, a slice of Any or a map[string]any\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

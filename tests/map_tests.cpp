@@ -306,85 +306,515 @@ TEST_F(JITOutputTest, Print_Map_In_A_Map) {
                            "\"row\": [1, zero]} 3 no error no error");
 }
 
-TEST_F(JITOutputTest, Error_Map_With_Int_Keys) {
+TEST_F(JITOutputTest, Map_Of_Int_To_Int) {
   std::string program = R"(
     dialect:english;
     start() int {
-      let person map[int]any;
+      let squares map[int]int;
+      print(size(squares));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Int64_To_Int64) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let squares map[int64]int64;
+      print(size(squares));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Error_Map_Of_Int_Instead_Of_Int64) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      let big map[string]int64 := ages;
       return 0;
     }
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merror\x1B[0m: unsupported map type\n"
-      "  --> swa_source:4:18\n"
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
+      "  --> swa_source:5:35\n"
       "   |\n"
-      " 4 |       let person map[int]any;\n"
-      "   |                  "
+      " 5 |       let big map[string]int64 := ages;\n"
+      "   |                                   "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " the keys must be texts, and the values any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: write map[string]any\n"
+      " Expected Map[String, Int64] but got Map[String, Int]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, Error_Map_With_Int_Values) {
+TEST_F(JITOutputTest, Map_Key_Types) {
   std::string program = R"(
     dialect:english;
     start() int {
-      let person map[string]int;
+      let names map[string]int;
+      let squares map[int]int;
+      let letters map[byte]int;
+      let answers map[bool]int;
+      print(size(names), size(squares), size(letters), size(answers));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0 0 0");
+}
+
+TEST_F(JITOutputTest, Map_Value_Types) {
+  std::string program = R"(
+    dialect:english;
+    struct Person { name string, age int }
+    start() int {
+      let a map[int]string;
+      let b map[int]bool;
+      let c map[int]byte;
+      let d map[int]float;
+      let e map[int]any;
+      let f map[int]error;
+      let g map[int]Person;
+      let h map[int]*int;
+      print(size(a), size(b), size(c), size(d), size(e), size(f), size(g), size(h));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0 0 0 0 0 0 0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Lists) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let marks map[string][]int;
+      let grid map[string][3]int;
+      print(size(marks), size(grid));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Maps) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[string]map[string]int;
+      print(size(ages));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Structs_In_The_Same_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Node { name string, children map[string]Node }
+    start() int {
+      let root Node := Node{name: "root"};
+      print(root.name, size(root.children));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "root 0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Int_Values_As_Parameter) {
+  std::string program = R"(
+    dialect:english;
+    func count(ages map[string]int) int {
+      return size(ages);
+    }
+    start() int {
+      let ages map[string]int;
+      print(count(ages));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0");
+}
+
+TEST_F(JITOutputTest, Map_Of_Int_Keys_Returned_With_An_Error) {
+  std::string program = R"(
+    dialect:english;
+    func make() (map[int]int, error) {
+      let squares map[int]int;
+      return squares, zero;
+    }
+    start() int {
+      let squares map[int]int, err error := make();
+      print(size(squares), err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 no error");
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Another_Type_Of_Value) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      let prices map[string]float := ages;
       return 0;
     }
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merror\x1B[0m: unsupported map type\n"
-      "  --> swa_source:4:18\n"
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
+      "  --> swa_source:5:38\n"
       "   |\n"
-      " 4 |       let person map[string]int;\n"
-      "   |                  "
+      " 5 |       let prices map[string]float := ages;\n"
+      "   |                                      "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " the keys must be texts, and the values any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: write map[string]any\n"
+      " Expected Map[String, Float] but got Map[String, Int]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, French_Error_Map_With_Int_Values) {
+TEST_F(JITOutputTest, Error_Map_With_Another_Type_Of_Key) {
+  std::string program = R"(
+    dialect:english;
+    func show(squares map[int]int) {
+    }
+    start() int {
+      let ages map[string]int;
+      show(ages);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Incompatible argument type\n"
+      "  --> swa_source:7:12\n"
+      "   |\n"
+      " 7 |       show(ages);\n"
+      "   |            "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Argument 1 of 'show' expects Map[Int, Int] but got Map[String, Int]\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Map_With_Another_Type_Of_Value) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
-      variable personne map[chaine]entier;
+      variable ages map[chaine]entier;
+      variable prix map[chaine][]decimal := ages;
       retourner 0;
     }
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merreur\x1B[0m: type de map impossible\n"
-      "  --> swa_source:4:25\n"
+      "\x1B[1;31merreur de type\x1B[0m: type incompatible\n"
+      "  --> swa_source:5:45\n"
       "   |\n"
-      " 4 |       variable personne map[chaine]entier;\n"
-      "   |                         "
+      " 5 |       variable prix map[chaine][]decimal := ages;\n"
+      "   |                                             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      " les clés doivent être des textes, et les valeurs des any\n"
-      "   | \x1B[1;36maide\x1B[0m: écrivez map[chaine]any\n"
+      " map[chaine, tableau[decimal]] est attendu, mais on trouve map[chaine, "
+      "entier]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, Error_Map_Without_Key_Type) {
+TEST_F(JITOutputTest, Error_Map_Of_Int_Values_In_Any) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      let value any := ages;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Any cannot hold this value\n"
+      "  --> swa_source:5:24\n"
+      "   |\n"
+      " 5 |       let value any := ages;\n"
+      "   |                        "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a value of type Map[String, Int] cannot go into Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: Any holds a bool, a byte, an int, a float, "
+      "a string, zero, a slice of Any or a map[string]any\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Map_Of_Int_Values_In_Any) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable ages map[chaine]entier;
+      variable valeur any := ages;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: any ne peut pas contenir cette valeur\n"
+      "  --> swa_source:5:30\n"
+      "   |\n"
+      " 5 |       variable valeur any := ages;\n"
+      "   |                              "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " une valeur de type map[chaine, entier] n'entre pas dans any\n"
+      "   | \x1B[1;36maide\x1B[0m: any contient un booleen, un octet, un "
+      "entier, un decimal, une chaine, zero, un tableau de any ou une "
+      "map[chaine]any\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Float_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let names map[float]string;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:21\n"
+      "   |\n"
+      " 4 |       let names map[float]string;\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Float\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Map_With_Float_Keys) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable noms map[decimal]chaine;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: type de clé impossible\n"
+      "  --> swa_source:4:25\n"
+      "   |\n"
+      " 4 |       variable noms map[decimal]chaine;\n"
+      "   |                         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " une clé ne peut pas être de type decimal\n"
+      "   | \x1B[1;36maide\x1B[0m: une clé peut être de type chaine, entier, "
+      "entier64, octet ou booleen\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Any_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let names map[any]string;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:21\n"
+      "   |\n"
+      " 4 |       let names map[any]string;\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Any\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Error_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[error]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       let ages map[error]int;\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Error\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_List_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let names map[[]int]string;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:21\n"
+      "   |\n"
+      " 4 |       let names map[[]int]string;\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Slice[Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Array_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[[2]int]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       let ages map[[2]int]int;\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Array[2 * Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Map_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[map[int]int]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       let ages map[map[int]int]int;\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Map[Int, Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Pointer_Keys) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[*int]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       let ages map[*int]int;\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Pointer[Int]\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_With_Struct_Keys) {
+  std::string program = R"(
+    dialect:english;
+    struct Person { name string }
+    start() int {
+      let ages map[Person]int;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unsupported type of key\n"
+      "  --> swa_source:5:20\n"
+      "   |\n"
+      " 5 |       let ages map[Person]int;\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a key cannot be of type Struct Person\n"
+      "   | \x1B[1;36mhelp\x1B[0m: a key can be a string, an int, an int64, a "
+      "byte or a bool\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Map_Without_Types) {
   std::string program = R"(
     dialect:english;
     start() int {
@@ -394,14 +824,89 @@ TEST_F(JITOutputTest, Error_Map_Without_Key_Type) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merror\x1B[0m: unsupported map type\n"
+      "\x1B[1;31merror\x1B[0m: incomplete map type\n"
       "  --> swa_source:4:18\n"
       "   |\n"
       " 4 |       let person map;\n"
       "   |                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " the keys must be texts, and the values any\n"
-      "   | \x1B[1;36mhelp\x1B[0m: write map[string]any\n"
+      " the types of the keys and values are missing\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write them, such as map[string]float\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Map_Without_Types) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable noms map;
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: type de map incomplet\n"
+      "  --> swa_source:4:21\n"
+      "   |\n"
+      " 4 |       variable noms map;\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " il manque le type des clés et celui des valeurs\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez-les, comme map[chaine]decimal\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Grow_Given_Map_Of_Int_Values) {
+  std::string program = R"(
+    dialect:english;
+    func grow(ages *map[string]int) {
+    }
+    start() int {
+      let ages map[string]int;
+      let other map[string]int := ages;
+      grow(&ages);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The map ages was given away\n"
+      "  --> swa_source:8:12\n"
+      "   |\n"
+      " 8 |       grow(&ages);\n"
+      "   |            "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " it now belongs to what it was stored in\n"
+      "   | \x1B[1;36mhelp\x1B[0m: finish the map before storing it, or store "
+      "a copy\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Print_Map_Of_Int_Values) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      print(ages);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: Unsupported print argument\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(ages);\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " Cannot print a value of type Map[String, Int]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -837,7 +1342,7 @@ TEST_F(JITOutputTest, Error_Compare_Maps) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " The '=' operator is not supported for type 'Map'\n"
+      " The '=' operator is not supported for type 'Map[String, Any]'\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -861,7 +1366,7 @@ TEST_F(JITOutputTest, Error_Print_Map) {
       "   |             "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " Cannot print a value of type Map\n"
+      " Cannot print a value of type Map[String, Any]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -885,7 +1390,7 @@ TEST_F(JITOutputTest, Error_Formatted_Print_Of_A_Map) {
       "   |                     "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " Cannot format a value of type Map\n"
+      " Cannot format a value of type Map[String, Any]\n"
       "   | \x1B[1;36mhelp\x1B[0m: Use print_f with one element.\n"
       "\n";
 
@@ -911,7 +1416,7 @@ TEST_F(JITOutputTest, Error_List_Instead_Of_Map) {
       " 7 |       show(row);\n"
       "   |            "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " Argument 1 of 'show' expects Map but got Slice[Any]\n"
+      " Argument 1 of 'show' expects Map[String, Any] but got Slice[Any]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -936,7 +1441,7 @@ TEST_F(JITOutputTest, Error_Map_Read_From_Any_Without_Error) {
       "   |                                  "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m"
-      " this may not be of type Map\n"
+      " this may not be of type Map[String, Any]\n"
       "   | \x1B[1;36mhelp\x1B[0m: write a second variable for the error, such "
       "as: let value int, err error := x;\n"
       "\n";
@@ -960,7 +1465,7 @@ TEST_F(JITOutputTest, French_Error_Int_Instead_Of_Map) {
       " 4 |       variable personne map[chaine]any := 3;\n"
       "   |                                           "
       "\x1B[1;31m^\x1B[0m"
-      " map est attendu, mais on trouve entier\n"
+      " map[chaine, any] est attendu, mais on trouve entier\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -985,7 +1490,7 @@ TEST_F(JITOutputTest, Error_Constant_Map) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " a constant cannot be of type Map\n"
+      " a constant cannot be of type Map[String, Any]\n"
       "\n"
       "\x1B[1;31mtype check error\x1B[0m: Incompatible type\n"
       "  --> swa_source:4:38\n"
@@ -993,7 +1498,7 @@ TEST_F(JITOutputTest, Error_Constant_Map) {
       " 4 |       const person map[string]any := zero;\n"
       "   |                                      "
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " Expected Map but got Pointer[Void]\n"
+      " Expected Map[String, Any] but got Pointer[Void]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -1020,7 +1525,7 @@ TEST_F(JITOutputTest, Error_Map_In_A_Dep_Function) {
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
       "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " a C function cannot take a Map\n"
+      " a C function cannot take a Map[String, Any]\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

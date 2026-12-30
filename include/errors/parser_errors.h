@@ -30,13 +30,25 @@ public:
       : SwaError(ErrorId::ReservedName, span, {{"name", name}}) {}
 };
 
-class UnsupportedMap : public SwaError {
+class IncompleteMap : public SwaError {
 public:
-  explicit UnsupportedMap(Span span)
-      : SwaError(ErrorId::UnsupportedMap, span,
+  explicit IncompleteMap(Span span)
+      : SwaError(ErrorId::IncompleteMap, span,
                  {{"map", TokenType::MAP},
                   {"string", TokenType::STRING},
-                  {"any", TokenType::ANY}}) {}
+                  {"float", TokenType::FLOAT}}) {}
+};
+
+class UnsupportedMapKey : public SwaError {
+public:
+  UnsupportedMapKey(Span span, const Type *type)
+      : SwaError(ErrorId::UnsupportedMapKey, span,
+                 {{"type", typeFact(type)},
+                  {"string", TokenType::STRING},
+                  {"int", TokenType::INT},
+                  {"int64", TokenType::INT64},
+                  {"byte", TokenType::BYTE},
+                  {"bool", TokenType::BOOL}}) {}
 };
 
 class ExpectedExpression : public SwaError {

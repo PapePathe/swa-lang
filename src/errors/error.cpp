@@ -27,6 +27,10 @@ std::string typeName(const Type *type, const std::string &dialect) {
   if (auto *slice = dynamic_cast<const TypeSlice *>(type)) {
     return word + "[" + typeName(slice->T.get(), dialect) + "]";
   }
+  if (const auto *map = dynamic_cast<const TypeMap *>(type)) {
+    return word + "[" + typeName(map->Key.get(), dialect) + ", " +
+           typeName(map->Value.get(), dialect) + "]";
+  }
   if (auto *array = dynamic_cast<const TypeArray *>(type)) {
     return word + "[" + std::to_string(array->Size) + " * " +
            typeName(array->T.get(), dialect) + "]";

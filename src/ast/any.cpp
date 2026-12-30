@@ -22,8 +22,14 @@ std::optional<AnyKind> anyKind(const Type *type) {
       return AnyKind::List;
     }
     return std::nullopt;
-  case TypeKind::Map:
-    return AnyKind::Map;
+  case TypeKind::Map: {
+    const auto *map = static_cast<const TypeMap *>(type);
+    if (map->Key->GetKind() == TypeKind::String &&
+        map->Value->GetKind() == TypeKind::Any) {
+      return AnyKind::Map;
+    }
+    return std::nullopt;
+  }
   case TypeKind::Pointer:
     if (isZero(type)) {
       return AnyKind::Zero;
