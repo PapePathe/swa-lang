@@ -89,6 +89,12 @@ public:
     return fileAt(loc).name;
   }
 
+  std::string getText(Span span) const {
+    const File &file = fileAt(span.start);
+    return file.source.substr(span.start.offset - file.base,
+                              span.end.offset - span.start.offset);
+  }
+
   std::string getLineSnippet(size_t lineNum, Location loc = {}) const {
     const File &file = fileAt(loc);
     if (lineNum == 0 || lineNum > file.lineOffsets.size())

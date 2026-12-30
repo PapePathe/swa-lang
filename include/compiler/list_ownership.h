@@ -1,16 +1,19 @@
 #pragma once
 
+#include <ast/type.h>
 #include <lexer/lexer.h>
 
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 
 struct UnavailableList {
-  enum Reason { GivenAway, ReadFromAny };
+  enum Reason { GivenAway, Borrowed };
   Reason reason;
   std::string name;
+  std::shared_ptr<const Type> type;
   Span span;
   bool renewedInLoop;
 };

@@ -4,6 +4,7 @@
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/driver.h>
+#include <compiler/kept_parameters.h>
 #include <compiler/list_ownership.h>
 #include <errors/error.h>
 #include <iostream>
@@ -52,6 +53,7 @@ private:
   ListOwnership listsAtContinue;
   std::map<size_t, Span> ownedUses;
   size_t listCount = 0;
+  std::set<Parameter> keptParameters;
   bool assigning = false;
   int functionDepth = 0;
   int loopDepth = 0;
@@ -72,9 +74,14 @@ private:
   void trackList(SwaSymbol &symbol);
   std::optional<size_t> ownedList(const Expr *value) const;
   void giveAway(const Expr *value);
+  bool belongsElsewhere(const Expr *value) const;
+  bool isBorrowed(const Expr *value) const;
+  bool lendsTo(const Type *variable, const Expr *value) const;
   void receiveList(const SwaSymbol &symbol, const std::string &name, Span span,
-                   bool fromAny);
-  void receiveList(const Expr *target, bool fromAny);
+                   bool borrowed);
+  void receiveList(const Expr *target, bool borrowed);
+  void checkReturn(ReturnExpr *expr);
+  bool checkNotChangedWhileRead(const CallExpr *call);
   void reportUnavailable(const UnavailableList &list, Span span);
   void checkLoopLists(const ListOwnership &before, size_t firstInnerList);
   const StructDefExpr *findStruct(const std::string &name, Span span);
@@ -83,7 +90,8 @@ private:
   bool readAny(std::unique_ptr<Expr> &value,
                const std::vector<const Type *> &expected);
   bool convertTo(const Type *expected, std::unique_ptr<Expr> &value);
-  bool passTo(const Type *parameter, std::unique_ptr<Expr> &argument);
+  bool passTo(const Type *parameter, std::unique_ptr<Expr> &argument,
+              bool kept);
   bool checkAnyRead(const Expr *value);
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);

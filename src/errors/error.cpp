@@ -2,6 +2,7 @@
 #include <errors/error.h>
 
 #include <iostream>
+#include <sstream>
 #include <utility>
 
 Fact typeFact(const Type *type) {
@@ -41,7 +42,19 @@ static std::string factText(const Fact &fact, const std::string &dialect) {
   if (auto *type = std::get_if<std::shared_ptr<const Type>>(&fact)) {
     return typeName(type->get(), dialect);
   }
-  return std::get<std::string>(fact);
+  auto *text = std::get_if<std::string>(&fact);
+  return text ? *text : "";
+}
+
+static Facts readSource(Facts facts, const SourceManager &sm) {
+  for (auto &[name, fact] : facts) {
+    if (auto *line = std::get_if<SourceLine>(&fact)) {
+      fact = std::to_string(sm.getLineCol(line->position).line);
+    } else if (auto *text = std::get_if<SourceText>(&fact)) {
+      fact = sm.getText(text->span);
+    }
+  }
+  return facts;
 }
 
 std::string fillPlaceholders(const std::string &text, const Facts &facts,
@@ -93,8 +106,13 @@ static void printDiagnostic(const SourceManager &sm,
   std::cout << "\n";
 
   if (!message.help.empty()) {
-    std::cout << "   | \033[1;36m" << helpWord << "\033[0m: " << message.help
-              << "\n";
+    std::istringstream lines(message.help);
+    std::string line;
+    std::getline(lines, line);
+    std::cout << "   | \033[1;36m" << helpWord << "\033[0m: " << line << "\n";
+    while (std::getline(lines, line)) {
+      std::cout << "   |   " << line << "\n";
+    }
   }
   std::cout << "\n";
 }
@@ -102,15 +120,20 @@ static void printDiagnostic(const SourceManager &sm,
 SwaError::SwaError(ErrorId id, Span span, Facts facts)
     : id(id), span(span), facts(std::move(facts)) {}
 
-Message SwaError::in(const std::string &dialect) const {
+static Message fillMessage(ErrorId id, const Facts &facts,
+                           const std::string &dialect) {
   const Message &message = messageFor(id, dialect);
   return {fillPlaceholders(message.title, facts, dialect),
           fillPlaceholders(message.label, facts, dialect),
           fillPlaceholders(message.help, facts, dialect)};
 }
 
+Message SwaError::in(const std::string &dialect) const {
+  return fillMessage(id, facts, dialect);
+}
+
 void SwaError::emitDiagnostic(const SourceManager &sm,
                               const std::string &category) const {
   printDiagnostic(sm, category, messagesFor(sm.getDialect()).helpWord, span,
-                  in(sm.getDialect()));
+                  fillMessage(id, readSource(facts, sm), sm.getDialect()));
 }
