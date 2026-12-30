@@ -11546,7 +11546,8 @@ protected:
       "Usage: swa run <file> [--emit-llvm] [--debug]\n"
       "       swa test <file> [--emit-llvm] [--debug]\n"
       "       swa build <file> [-o <output>] [--release] [--emit-llvm] "
-      "[--debug]\n";
+      "[--debug]\n"
+      "       swa --version\n";
 
   std::filesystem::path dir;
   std::filesystem::path previousDir;
@@ -13521,4 +13522,55 @@ TEST_F(CliTest, Debug_Writes_Logs) {
 
   EXPECT_GT(std::filesystem::file_size(dir / "typecheck_debug.log"), 0u);
   EXPECT_GT(std::filesystem::file_size(dir / "codegen_debug.log"), 0u);
+}
+
+TEST_F(CliTest, Version) {
+  std::string out, err;
+  EXPECT_EQ(run({"--version"}, out, err), 0);
+  EXPECT_EQ(out, "swa " SWA_VERSION "\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Build_Links_With_Cc_Without_Clang) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::ofstream(dir / "cc") << "#!/bin/sh\nexit 0\n";
+  std::filesystem::permissions(dir / "cc", std::filesystem::perms::owner_all);
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 0);
+  EXPECT_EQ(out, "Building in debug mode...\n"
+                 "Linking executable: hello...\n"
+                 "Successfully generated hello\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Build_Without_Linker) {
+  auto path = writeSource("hello.swa", R"(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status = run({"build", path}, out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 1);
+  EXPECT_EQ(out, "Building in debug mode...\n");
+  EXPECT_EQ(err, "error: cannot find clang, cc or gcc to link with\n");
 }

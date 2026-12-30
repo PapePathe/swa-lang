@@ -11,7 +11,8 @@ namespace {
 const char *USAGE = "Usage: swa run <file> [--emit-llvm] [--debug]\n"
                     "       swa test <file> [--emit-llvm] [--debug]\n"
                     "       swa build <file> [-o <output>] [--release] "
-                    "[--emit-llvm] [--debug]\n";
+                    "[--emit-llvm] [--debug]\n"
+                    "       swa --version\n";
 
 bool readFile(const std::string &path, std::string &contents) {
   if (!std::filesystem::is_regular_file(path)) {
@@ -37,6 +38,11 @@ bool isSameFile(const std::string &a, const std::string &b) {
 } // namespace
 
 int runCli(const std::vector<std::string> &args) {
+  if (args.size() == 1 && args[0] == "--version") {
+    std::cout << "swa " << SWA_VERSION << "\n";
+    return 0;
+  }
+
   if (args.size() < 2) {
     std::cerr << USAGE;
     return 1;

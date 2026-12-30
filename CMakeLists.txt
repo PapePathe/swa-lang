@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.10) # Lowered for better compatibility
-project(SwaCompiler)
+project(SwaCompiler VERSION 0.0.1)
+
+option(BUILD_TESTING "Build the test suite (requires GoogleTest)" ON)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -8,7 +10,9 @@ if(NOT APPLE)
 endif()
 
 find_package(LLVM REQUIRED CONFIG
-    HINTS /usr/lib/llvm-21/lib/cmake/llvm /usr/lib/llvm21/lib/cmake/llvm)
+    HINTS /usr/lib/llvm-21/lib/cmake/llvm
+          /usr/lib/llvm21/lib/cmake/llvm
+          /usr/lib64/llvm21/lib64/cmake/llvm)
 
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 message(STATUS "Using LLVMConfig.cmake in: ${LLVM_DIR}")
@@ -25,6 +29,7 @@ add_definitions(${LLVM_DEFINITIONS})
 # endif()
 
 include_directories(include)
+add_definitions(-DSWA_VERSION="${PROJECT_VERSION}")
 
 add_executable(swa
     src/lexer.cpp
@@ -50,6 +55,9 @@ llvm_map_components_to_libnames(llvm_libs
 )
 
 target_link_libraries(swa LLVM)
+
+if(BUILD_TESTING)
+enable_testing()
 find_package(GTest REQUIRED)
 
 add_executable(compiler_tests
@@ -81,19 +89,30 @@ target_link_libraries(compiler_tests
 )
 target_compile_definitions(compiler_tests PRIVATE
     SWA_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME compiler_tests COMMAND compiler_tests)
+endif()
 
 install(TARGETS swa DESTINATION bin)
 install(DIRECTORY std/ DESTINATION share/swa/std)
+install(FILES LICENSE DESTINATION share/doc/swa)
 set(CPACK_PACKAGE_NAME "swa")
 set(CPACK_PACKAGE_VENDOR "Engagements")
-set(CPACK_PACKAGE_VERSION "0.0.1")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_CONTACT "pathe.sene@gmail.com")
 set(CPACK_PACKAGE_DESCRIPTION "A multi dialect compiler")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 
-set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "amd64")
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "llvm (>= 21.0.0)")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "clang | gcc, libc6-dev")
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "libsqlite3-dev")
+set(CPACK_DEBIAN_PACKAGE_SECTION "devel")
 
-install(TARGETS swa DESTINATION bin)
+set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-only AND MIT")
+set(CPACK_RPM_PACKAGE_REQUIRES "(clang or gcc), glibc-devel")
+set(CPACK_RPM_PACKAGE_SUGGESTS "sqlite-devel")
+
 if(APPLE)
     set(CPACK_GENERATOR "DragNDrop") # Creates a .dmg
     # Install the libLLVM.dylib into the Frameworks folder of the bundle

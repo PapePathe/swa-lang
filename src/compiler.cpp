@@ -5,6 +5,7 @@
 #include <errors/codegen_errors.h>
 #include <lexer/lexer.h>
 
+#include <llvm/Config/llvm-config.h>
 #include <llvm/Bitcode/BitcodeWriter.h>
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm/IR/IRBuilder.h>
@@ -272,14 +273,22 @@ void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
   dest.flush();
 }
 
+std::string findLinker() {
+  const std::string versioned = "clang-" + std::to_string(LLVM_VERSION_MAJOR);
+  for (const std::string &name :
+       {std::string("clang"), versioned, std::string("cc"),
+        std::string("gcc")}) {
+    if (auto program = llvm::sys::findProgramByName(name)) {
+      return *program;
+    }
+  }
+  throw std::runtime_error("cannot find clang, cc or gcc to link with");
+}
+
 void link(const std::string &objectFile, const std::string &executableName,
           const std::set<std::string> &libraries) {
-  auto clang = llvm::sys::findProgramByName("clang");
-  if (!clang) {
-    throw std::runtime_error("cannot find clang to link with");
-  }
-
-  std::vector<std::string> args = {*clang, objectFile, "-o", executableName};
+  const std::string linker = findLinker();
+  std::vector<std::string> args = {linker, objectFile, "-o", executableName};
   for (const auto &library : libraries) {
     if (library != "c") {
       args.push_back("-l" + library);
@@ -288,7 +297,7 @@ void link(const std::string &objectFile, const std::string &executableName,
 
   std::cout << "Linking executable: " << executableName << "..." << std::endl;
   std::vector<llvm::StringRef> argRefs(args.begin(), args.end());
-  int result = llvm::sys::ExecuteAndWait(*clang, argRefs);
+  int result = llvm::sys::ExecuteAndWait(linker, argRefs);
 
   if (result != 0) {
     throw std::runtime_error("Linking failed with exit code " +
