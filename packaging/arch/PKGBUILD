@@ -7,7 +7,7 @@ pkgrel=1
 pkgdesc="A multi dialect compiler"
 arch=('x86_64')
 url="https://github.com/PapePathe/swa-lang"
-license=('custom')
+license=('GPL-3.0-only AND MIT')
 depends=('llvm21-libs' 'clang')
 makedepends=('llvm21' 'cmake' 'ninja' 'gtest' 'git')
 checkdepends=('sqlite' 'postgresql-libs')
@@ -33,4 +33,5 @@ check() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$_repo/std/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.std"
 }
