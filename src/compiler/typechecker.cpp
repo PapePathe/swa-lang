@@ -69,6 +69,19 @@ void TypeCheckVisitor::checkNotThrownAway(const CallExpr *call) {
   }
 }
 
+void TypeCheckVisitor::checkErrorIsLast(const Type *returned) {
+  if (returned->GetKind() != TypeKind::Tuple) {
+    return;
+  }
+
+  const auto &types = static_cast<const TypeTuple *>(returned)->Types;
+  for (size_t i = 0; i + 1 < types.size(); ++i) {
+    if (types[i]->GetKind() == TypeKind::Error) {
+      errors.push_back(ErrorNotLast(types[i]->span, i + 1, types.size()));
+    }
+  }
+}
+
 void TypeCheckVisitor::reportUncheckedErrors() {
   for (const auto &variable : errorVariables) {
     if (!variable.checked) {
@@ -852,6 +865,7 @@ static bool alwaysReturns(const BlockExpr *block) {
 }
 
 void TypeCheckVisitor::Visit(FuncExpr *expr) {
+  checkErrorIsLast(expr->Proto->Ret.get());
   if (expr->Proto->Name == "main") {
     auto retval = dynamic_cast<TypeInt *>(expr->Proto->Ret.get());
     if (retval == nullptr) {

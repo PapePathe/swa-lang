@@ -108,6 +108,7 @@ enum class ErrorId {
   ErrorNeverChecked,
   ErrorThrownAway,
   ErrorThrownAwayWithValues,
+  ErrorNotLast,
 };
 
 struct Message {

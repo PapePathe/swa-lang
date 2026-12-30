@@ -381,3 +381,11 @@ public:
       : SwaError(ErrorId::ErrorThrownAwayWithValues, span,
                  {{"function", function}}) {}
 };
+
+class ErrorNotLast : public SwaError {
+public:
+  ErrorNotLast(Span span, size_t position, size_t count)
+      : SwaError(ErrorId::ErrorNotLast, span,
+                 {{"position", std::to_string(position)},
+                  {"count", std::to_string(count)}}) {}
+};
