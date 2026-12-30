@@ -9107,6 +9107,43 @@ TEST_F(JITOutputTest, Characters_From_Latin1) {
   assertSwaOutput(program, "café 4 5 no error");
 }
 
+TEST_F(JITOutputTest, Characters_From_Windows1252) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add(&line, strings::from_code(147));
+      bytes::add_text(&line, "caf");
+      bytes::add(&line, strings::from_code(233));
+      bytes::add(&line, strings::from_code(148));
+      bytes::add_text(&line, " 5 ");
+      bytes::add(&line, strings::from_code(128));
+      let letters []int, err error := characters::from_windows1252(line);
+      let text string := "";
+      text, err := characters::to_string(letters);
+      print(text, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "“café” 5 € no error");
+}
+
+TEST_F(JITOutputTest, Characters_Text_That_Is_Not_Windows1252) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add(&line, strings::from_code(129));
+      let letters []int, err error := characters::from_windows1252(line);
+      print(size(letters), err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the text is not valid Windows-1252");
+}
+
 TEST_F(JITOutputTest, Characters_Text_That_Is_Not_Utf8) {
   std::string program = R"(
     dialect:english;
