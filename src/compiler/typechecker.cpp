@@ -52,12 +52,35 @@ void TypeCheckVisitor::visitTarget(Expr *target) {
   assigning = false;
 }
 
+void TypeCheckVisitor::checkNotThrownAway(const CallExpr *call) {
+  auto *function = dynamic_cast<const IdExpr *>(call->Callee.get());
+  const Type *type = call->datatype.get();
+  if (!function) {
+    return;
+  }
+
+  if (type->GetKind() == TypeKind::Error) {
+    thrownAwayErrors.push_back(ErrorThrownAway(call->span, function->Name));
+  } else if (type->GetKind() == TypeKind::Tuple &&
+             static_cast<const TypeTuple *>(type)->Types.back()->GetKind() ==
+                 TypeKind::Error) {
+    thrownAwayErrors.push_back(
+        ErrorThrownAwayWithValues(call->span, function->Name));
+  }
+}
+
 void TypeCheckVisitor::reportUncheckedErrors() {
   for (const auto &variable : errorVariables) {
     if (!variable.checked) {
       errors.push_back(ErrorNeverChecked(variable.span, variable.name));
     }
   }
+  errors.insert(errors.end(), thrownAwayErrors.begin(), thrownAwayErrors.end());
+  std::stable_sort(errors.begin(), errors.end(),
+                   [](const SwaError &left, const SwaError &right) {
+                     return left.getSpan().start.offset <
+                            right.getSpan().start.offset;
+                   });
 }
 
 void TypeCheckVisitor::checkErrors() {
@@ -202,6 +225,9 @@ void TypeCheckVisitor::Visit(BlockExpr *expr) {
     }
 
     e->Accept(*this);
+    if (auto *call = dynamic_cast<CallExpr *>(e.get())) {
+      checkNotThrownAway(call);
+    }
   }
 
   driver->currentSymbols = oldTable;

@@ -97,7 +97,7 @@ test "add and remove_last" {
   last, err := remove_last(&texts);
   assert_equal last, "Awa";
   assert_equal size(texts), 0;
-  add(&texts, "Fatou");
+  assert_equal add(&texts, "Fatou"), zero;
   assert_equal texts[0], "Fatou";
   release(&texts);
   assert_equal size(texts), 0;
@@ -112,20 +112,20 @@ test "remove_last from an empty list" {
 
 test "resize" {
   let texts []string;
-  add(&texts, "Awa");
+  assert_equal add(&texts, "Awa"), zero;
   assert_equal resize(&texts, 3), zero;
   assert_equal texts[0], "Awa";
   assert_equal texts[1], "";
   assert_equal texts[2], "";
-  resize(&texts, 1);
+  assert_equal resize(&texts, 1), zero;
   assert_equal size(texts), 1;
-  resize(&texts, 0);
+  assert_equal resize(&texts, 0), zero;
   assert_equal size(texts), 0;
 }
 
 test "resize to a negative size" {
   let texts []string;
-  add(&texts, "Awa");
+  assert_equal add(&texts, "Awa"), zero;
   let err error := resize(&texts, -1);
   assert_equal string(err), "the size cannot be negative";
   assert_equal size(texts), 1;
@@ -138,7 +138,7 @@ test "copy" {
   let texts []string, err error := copy(fixed);
   assert_equal err, zero;
   texts[0] := "Fatou";
-  add(&texts, "Fatou");
+  assert_equal add(&texts, "Fatou"), zero;
   assert_equal size(texts), 3;
   assert_equal texts[1], "Moussa";
   assert_equal fixed[0], "Awa";

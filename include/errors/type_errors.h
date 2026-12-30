@@ -368,3 +368,16 @@ public:
   ErrorNeverChecked(Span span, const std::string &name)
       : SwaError(ErrorId::ErrorNeverChecked, span, {{"name", name}}) {}
 };
+
+class ErrorThrownAway : public SwaError {
+public:
+  ErrorThrownAway(Span span, const std::string &function)
+      : SwaError(ErrorId::ErrorThrownAway, span, {{"function", function}}) {}
+};
+
+class ErrorThrownAwayWithValues : public SwaError {
+public:
+  ErrorThrownAwayWithValues(Span span, const std::string &function)
+      : SwaError(ErrorId::ErrorThrownAwayWithValues, span,
+                 {{"function", function}}) {}
+};

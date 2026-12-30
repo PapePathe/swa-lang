@@ -257,9 +257,9 @@ test "from_latin1" {
   assert_equal err, zero;
   assert_equal size(empty), 0;
 
-  bytes::add(&bytes, strings::from_code(233));
-  bytes::add(&bytes, 't');
-  bytes::add(&bytes, strings::from_code(255));
+  assert_equal bytes::add(&bytes, strings::from_code(233)), zero;
+  assert_equal bytes::add(&bytes, 't'), zero;
+  assert_equal bytes::add(&bytes, strings::from_code(255)), zero;
   let letters []int, problem error := from_latin1(bytes);
   assert_equal problem, zero;
   let text string := "";
@@ -271,11 +271,11 @@ test "from_latin1" {
 
 test "from_windows1252" {
   let bytes []byte;
-  bytes::add(&bytes, strings::from_code(128));
-  bytes::add(&bytes, strings::from_code(159));
-  bytes::add(&bytes, strings::from_code(160));
-  bytes::add(&bytes, strings::from_code(233));
-  bytes::add(&bytes, 't');
+  assert_equal bytes::add(&bytes, strings::from_code(128)), zero;
+  assert_equal bytes::add(&bytes, strings::from_code(159)), zero;
+  assert_equal bytes::add(&bytes, strings::from_code(160)), zero;
+  assert_equal bytes::add(&bytes, strings::from_code(233)), zero;
+  assert_equal bytes::add(&bytes, 't'), zero;
   let letters []int, err error := from_windows1252(bytes);
   assert_equal err, zero;
   assert_equal size(letters), 5;
@@ -286,7 +286,7 @@ test "from_windows1252" {
   assert_equal letters[4], 116;
   ints::release(&letters);
 
-  bytes::add(&bytes, strings::from_code(129));
+  assert_equal bytes::add(&bytes, strings::from_code(129)), zero;
   letters, err := from_windows1252(bytes);
   assert_equal string(err), "the text is not valid Windows-1252";
   assert_equal size(letters), 0;
@@ -306,8 +306,8 @@ test "an empty text" {
 
 test "a text that is not UTF-8" {
   let bytes []byte;
-  bytes::add(&bytes, 'a');
-  bytes::add(&bytes, strings::from_code(233));
+  assert_equal bytes::add(&bytes, 'a'), zero;
+  assert_equal bytes::add(&bytes, strings::from_code(233)), zero;
   let text string, err error := bytes::to_string(bytes);
   assert_equal err, zero;
   let letters []int, problem error := from_string(text);

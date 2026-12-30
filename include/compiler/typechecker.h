@@ -45,6 +45,7 @@ private:
     bool checked = false;
   };
   std::vector<ErrorVariable> errorVariables;
+  std::vector<SwaError> thrownAwayErrors;
   bool assigning = false;
   int functionDepth = 0;
   int loopDepth = 0;
@@ -71,6 +72,7 @@ private:
   bool checkAnyRead(const Expr *value);
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);
+  void checkNotThrownAway(const CallExpr *call);
   void reportUncheckedErrors();
   void ValidateLogicalOperand(const Expr *operand, const std::string &opName);
   void ValidateBoolAssertion(Expr *assertion, TokenType assertName);

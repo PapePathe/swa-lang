@@ -122,7 +122,7 @@ test "add many people" {
 
 test "release" {
   let people []Person;
-  add(&people, Person{name: "Awa", age: 36});
+  assert_equal add(&people, Person{name: "Awa", age: 36}), zero;
   release(&people);
   assert_equal size(people), 0;
   assert_equal add(&people, Person{name: "Fatou", age: 28}), zero;

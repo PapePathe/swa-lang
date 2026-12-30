@@ -19,13 +19,20 @@ start() int {
   let query *byte, err error := sqlite::prepare(db, "select count(*) from friends");
   if err != zero {
     print_f("cannot count: %s", string(err));
-    sqlite::close(db);
     return 1;
   }
-  sqlite::step(query);
+  let found bool, err error := sqlite::step(query);
+  if err != zero || !found {
+    print_f("cannot count: %s", string(err));
+    return 1;
+  }
   print_f("friends in the table: %d\n", sqlite::column_int(query, 0));
 
   sqlite::finalize(query);
-  sqlite::close(db);
+  err := sqlite::close(db);
+  if err != zero {
+    print_f("cannot close the database: %s", string(err));
+    return 1;
+  }
   return 0;
 }
