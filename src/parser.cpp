@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <errors/parser_errors.h>
-#include <errors/type_errors.h>
 #include <iostream>
 #include <lexer/tokentypestring.h>
 #include <limits>
@@ -324,7 +323,7 @@ std::unique_ptr<Expr> Parser::parseNumber(const std::string &sign, Span span) {
   span.end = tok.span.end;
   auto value = readInteger(sign + tok.value);
   if (!value) {
-    throw IntOutOfRange(span);
+    throw Int64OutOfRange(span);
   }
   return std::make_unique<NumberExpr>(*value, span);
 }
@@ -712,6 +711,10 @@ std::unique_ptr<Type> Parser::parseType() {
   if (tok.type == TokenType::INT) {
     auto span = expect(TokenType::INT).span;
     return std::make_unique<TypeInt>(span);
+  }
+
+  if (tok.type == TokenType::INT64) {
+    return std::make_unique<TypeInt64>(expect(TokenType::INT64).span);
   }
 
   if (tok.type == TokenType::FLOAT) {

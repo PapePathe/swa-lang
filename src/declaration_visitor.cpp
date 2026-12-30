@@ -171,6 +171,10 @@ void DeclarationVisitor::Visit(TypeInt *expr) {
   setLastType(t);
 }
 
+void DeclarationVisitor::Visit(TypeInt64 *expr) {
+  setLastType(llvm::Type::getInt64Ty(driver->Context));
+}
+
 void DeclarationVisitor::Visit(TypeFloat *expr) {
   auto t = llvm::Type::getFloatTy(driver->Context);
   setLastType(t);

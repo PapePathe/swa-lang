@@ -216,6 +216,7 @@ public:
   virtual void Visit(TypeTuple *expr);
   virtual void Visit(TypeArray *expr);
   virtual void Visit(TypeInt *expr);
+  virtual void Visit(TypeInt64 *expr);
   virtual void Visit(TypeFloat *expr);
   virtual void Visit(TypeString *expr);
   virtual void Visit(TypeAny *expr);

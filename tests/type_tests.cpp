@@ -955,6 +955,7 @@ TEST_F(JITOutputTest, Error_Int_Too_Big) {
       "   |\n"
       " 4 |       let number int := 2147483648;\n"
       "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use the type int64 for bigger numbers\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -975,6 +976,7 @@ TEST_F(JITOutputTest, Error_Int_Too_Small) {
       "   |\n"
       " 4 |       let number int := -2147483649;\n"
       "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use the type int64 for bigger numbers\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -990,11 +992,11 @@ TEST_F(JITOutputTest, Error_Int_With_Many_Digits) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31merror\x1B[0m: This number does not fit in an int\n"
+      "\x1B[1;31merror\x1B[0m: This number does not fit in an int64\n"
       "  --> swa_source:4:25\n"
       "   |\n"
       " 4 |       let number int := 99999999999999999999;\n"
-      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int64 goes from -9223372036854775808 to 9223372036854775807\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -1015,6 +1017,7 @@ TEST_F(JITOutputTest, Error_First_Array_Element_Too_Big) {
       "   |\n"
       " 4 |       let numbers [2]int := [5000000000, 1];\n"
       "   |                              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m an int goes from -2147483648 to 2147483647\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use the type int64 for bigger numbers\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -1077,6 +1080,7 @@ TEST_F(JITOutputTest, French_Error_Int_Too_Big) {
       "   |\n"
       " 4 |       variable nombre entier := 5000000000;\n"
       "   |                                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m un entier va de -2147483648 à 2147483647\n"
+      "   | \x1B[1;36maide\x1B[0m: utilisez le type entier64 pour les grands nombres\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

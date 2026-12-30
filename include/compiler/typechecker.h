@@ -58,6 +58,7 @@ private:
   void ValidateInsideLoop(const Span &span, TokenType keyword);
   std::ofstream debugLog;
 
+  void visitOperands(Expr *left, Expr *right);
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
@@ -194,6 +195,7 @@ public:
   virtual void Visit(TypeTuple *expr);
   virtual void Visit(TypeArray *expr);
   virtual void Visit(TypeInt *expr);
+  virtual void Visit(TypeInt64 *expr);
   virtual void Visit(TypeFloat *expr);
   virtual void Visit(TypeString *expr);
   virtual void Visit(TypeAny *expr);

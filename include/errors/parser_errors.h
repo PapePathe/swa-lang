@@ -97,6 +97,12 @@ public:
                  {{"size", std::to_string(size)}}) {}
 };
 
+class Int64OutOfRange : public SwaError {
+public:
+  explicit Int64OutOfRange(Span span)
+      : SwaError(ErrorId::Int64OutOfRange, span) {}
+};
+
 class FloatOutOfRange : public SwaError {
 public:
   explicit FloatOutOfRange(Span span)

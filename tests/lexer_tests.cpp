@@ -420,7 +420,7 @@ TEST_F(LexerTest, FrencDialect) {
   AssertTokenSpan(tokens[9], TokenType::STRUCT, "structure", 73, 82);
   AssertTokenSpan(tokens[10], TokenType::LET, "variable", 83, 91);
   AssertTokenSpan(tokens[11], TokenType::INT, "entier", 92, 98);
-  AssertTokenSpan(tokens[12], TokenType::INT, "entier64", 99, 107);
+  AssertTokenSpan(tokens[12], TokenType::INT64, "entier64", 99, 107);
   AssertTokenSpan(tokens[13], TokenType::BYTE, "octet", 108, 113);
   AssertTokenSpan(tokens[14], TokenType::ERROR, "erreur", 114, 120);
   AssertTokenSpan(tokens[15], TokenType::FLOAT, "decimal", 121, 128);
@@ -457,7 +457,7 @@ TEST_F(LexerTest, MalinkeDialect) {
   AssertTokenSpan(tokens[10], TokenType::STRUCT, "joyoro", 54, 60);
   AssertTokenSpan(tokens[11], TokenType::FLOAT, "jatelen", 61, 68);
   AssertTokenSpan(tokens[12], TokenType::INT, "jate", 69, 73);
-  AssertTokenSpan(tokens[13], TokenType::INT, "jate64", 74, 80);
+  AssertTokenSpan(tokens[13], TokenType::INT64, "jate64", 74, 80);
   AssertTokenSpan(tokens[14], TokenType::STRING, "seben", 81, 86);
   AssertTokenSpan(tokens[15], TokenType::ERROR, "fili", 87, 91);
   AssertTokenSpan(tokens[16], TokenType::VARIADIC, "caaman", 92, 98);
@@ -494,7 +494,7 @@ TEST_F(LexerTest, SoussouDialect) {
   AssertTokenSpan(tokens[10], TokenType::STRUCT, "fokhi", 59, 64);
   AssertTokenSpan(tokens[11], TokenType::FLOAT, "desimali", 65, 73);
   AssertTokenSpan(tokens[12], TokenType::INT, "konti", 74, 79);
-  AssertTokenSpan(tokens[13], TokenType::INT, "konti64", 80, 87);
+  AssertTokenSpan(tokens[13], TokenType::INT64, "konti64", 80, 87);
   AssertTokenSpan(tokens[14], TokenType::STRING, "sèbèli", 88, 96);
   AssertTokenSpan(tokens[15], TokenType::ERROR, "foutoura", 97, 105);
   AssertTokenSpan(tokens[16], TokenType::VARIADIC, "gbegbe", 106, 112);
@@ -530,7 +530,7 @@ TEST_F(LexerTest, WolofDialect) {
   AssertTokenSpan(tokens[10], TokenType::STRUCT, "mbooloo", 66, 73);
   AssertTokenSpan(tokens[11], TokenType::FLOAT, "fukkeel", 74, 81);
   AssertTokenSpan(tokens[12], TokenType::INT, "lëmm", 82, 87);
-  AssertTokenSpan(tokens[13], TokenType::INT, "lëmm64", 88, 95);
+  AssertTokenSpan(tokens[13], TokenType::INT64, "lëmm64", 88, 95);
   AssertTokenSpan(tokens[14], TokenType::STRING, "mbind", 96, 101);
   AssertTokenSpan(tokens[15], TokenType::ERROR, "njumte", 102, 108);
   AssertTokenSpan(tokens[16], TokenType::VARIADIC, "bari", 109, 113);
@@ -571,7 +571,7 @@ TEST_F(LexerTest, IgboDialect) {
   AssertTokenSpan(tokens[14], TokenType::BYTE, "mkpụrụ", 88, 98);
   AssertTokenSpan(tokens[15], TokenType::FLOAT, "ofe", 99, 102);
   AssertTokenSpan(tokens[16], TokenType::INT, "onuogugu", 103, 111);
-  AssertTokenSpan(tokens[17], TokenType::INT, "onuogugu64", 112, 122);
+  AssertTokenSpan(tokens[17], TokenType::INT64, "onuogugu64", 112, 122);
   AssertTokenSpan(tokens[18], TokenType::STRING, "ederede", 123, 130);
   AssertTokenSpan(tokens[19], TokenType::ERROR, "njehie", 131, 137);
   AssertTokenSpan(tokens[20], TokenType::VARIADIC, "ogologo", 138, 145);
@@ -606,7 +606,7 @@ TEST_F(LexerTest, SwahiliDialect) {
   AssertTokenSpan(tokens[13], TokenType::BYTE, "baiti", 82, 87);
   AssertTokenSpan(tokens[14], TokenType::FLOAT, "desimali", 88, 96);
   AssertTokenSpan(tokens[15], TokenType::INT, "namba", 97, 102);
-  AssertTokenSpan(tokens[16], TokenType::INT, "namba64", 103, 110);
+  AssertTokenSpan(tokens[16], TokenType::INT64, "namba64", 103, 110);
   AssertTokenSpan(tokens[17], TokenType::STRING, "maneno", 111, 117);
   AssertTokenSpan(tokens[18], TokenType::ERROR, "kosa", 118, 122);
   AssertTokenSpan(tokens[19], TokenType::DIALECT, "lahaja", 123, 129);
@@ -642,7 +642,7 @@ TEST_F(LexerTest, YorubaDialect) {
   AssertTokenSpan(tokens[13], TokenType::BYTE, "byte", 109, 113);
   AssertTokenSpan(tokens[14], TokenType::FLOAT, "float", 114, 119);
   AssertTokenSpan(tokens[15], TokenType::INT, "nọ́mbà", 120, 130);
-  AssertTokenSpan(tokens[16], TokenType::INT, "nọ́mbà64", 131, 143);
+  AssertTokenSpan(tokens[16], TokenType::INT64, "nọ́mbà64", 131, 143);
   AssertTokenSpan(tokens[17], TokenType::STRING, "ọ̀rọ̀", 144, 155);
   AssertTokenSpan(tokens[18], TokenType::ERROR, "àṣìṣe", 156, 167);
   AssertTokenSpan(tokens[19], TokenType::DIALECT, "èdè", 168, 173);
