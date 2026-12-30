@@ -8948,6 +8948,129 @@ TEST_F(JITOutputTest, Ints_Negative_Size) {
   assertSwaOutput(program, "the size cannot be negative  0");
 }
 
+TEST_F(JITOutputTest, Bytes_Build_A_Text) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add_text(&line, "Awa");
+      bytes::add(&line, '!');
+      let text string, err error := bytes::to_string(line);
+      print(text, size(line), line[3], err);
+      bytes::release(&line);
+      print("", size(line), text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Awa! 4 33 no error 0 Awa!");
+}
+
+TEST_F(JITOutputTest, Bytes_Change_A_Text) {
+  std::string program = R"(
+    dialect:english;
+    func with_commas(text string) (string, error) {
+      let letters []byte;
+      let err error := bytes::add_text(&letters, text);
+      if err != zero {
+        return "", err;
+      }
+      let i int := 0;
+      while i < size(letters) {
+        if bytes::is_space(letters[i]) {
+          letters[i] := ',';
+        }
+        i := i + 1;
+      }
+      let result string := "";
+      result, err := bytes::to_string(letters);
+      bytes::release(&letters);
+      return result, err;
+    }
+    start() int {
+      let text string, err error := with_commas("Awa 36 é");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Awa,36,é");
+}
+
+TEST_F(JITOutputTest, Bytes_Copy_Can_Grow) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let fixed [2]byte := ['a', 'b'];
+      let copy []byte, err error := bytes::copy(fixed);
+      bytes::add(&copy, 'c');
+      copy[0] := 'z';
+      print(size(copy), copy[0], copy[2], fixed);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 122 99 [97, 98]");
+}
+
+TEST_F(JITOutputTest, Bytes_Zero_Byte_In_A_Text) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::resize(&line, 2);
+      let text string, err error := bytes::to_string(line);
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "a string cannot contain a zero byte");
+}
+
+TEST_F(JITOutputTest, Bytes_Remove_Last_From_Empty) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      let last byte, err error := bytes::remove_last(&line);
+      print(last, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the list is empty");
+}
+
+TEST_F(JITOutputTest, Bytes_Digits_And_Spaces) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(bytes::is_digit('7'), bytes::is_space('7'));
+      print("", bytes::is_digit('q'), bytes::is_space(' '));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true false false true");
+}
+
+TEST_F(JITOutputTest, Bytes_From_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable ligne []octet;
+      bytes::add_text(&ligne, "Awa");
+      bytes::add(&ligne, '!');
+      variable texte chaine, err erreur := bytes::to_string(ligne);
+      afficher(texte);
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Awa!");
+}
+
 TEST_F(JITOutputTest, Ints_Add_From_French) {
   std::string program = R"(
     dialecte:french;
@@ -11083,6 +11206,78 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
   EXPECT_EQ(
       readFile("err.txt"),
       "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Bytes_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add(&line, 'a');
+      let err error := bytes::resize(&line, 2147483647);
+      print(err, "", size(line), line[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 97");
+}
+
+TEST_F(CliTest, Bytes_Add_Text_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add(&line, 'a');
+      while bytes::resize(&line, size(line) + 1000000) = zero {}
+      while bytes::resize(&line, size(line) + 1000) = zero {}
+      let count int := size(line);
+      let err error := bytes::add_text(&line, "0123456789");
+      while err = zero {
+        count := count + 10;
+        err := bytes::add_text(&line, "0123456789");
+      }
+      print(err, "", size(line) = count, line[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 97");
+}
+
+TEST_F(CliTest, Bytes_To_String_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::resize(&line, 120000000);
+      let i int := 0;
+      while i < size(line) {
+        line[i] := 'a';
+        i := i + 1;
+      }
+      let text string, err error := bytes::to_string(line);
+      print(err, "", text, size(line));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left   120000000");
 }
 
 TEST_F(CliTest, Ints_Resize_Without_Memory_Keeps_The_List) {

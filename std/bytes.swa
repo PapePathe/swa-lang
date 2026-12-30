@@ -1,0 +1,239 @@
+dialect:english;
+
+dep "c" {
+  func memmove(bytes *[]byte, same *[]byte, length int) *ByteParts;
+  func memcpy(bytes *[]byte, same *[]byte, length int) *ByteBox;
+  func realloc(data *byte, length *byte) *byte;
+  func free(data *byte);
+  func strndup(data *byte, length *byte) string;
+}
+
+struct ByteParts {
+  data *byte,
+  count int,
+}
+
+struct ByteBox {
+  all []byte,
+}
+
+func resize(bytes *[]byte, count int) error {
+  if count < 0 {
+    return error("the size cannot be negative");
+  }
+  if count = 0 {
+    release(bytes);
+    return zero;
+  }
+
+  let none []byte;
+  let parts *ByteParts := memmove(bytes, bytes, 0);
+  let data *byte := realloc(parts.data, &none[count]);
+  if data = zero {
+    return error("there is no memory left");
+  }
+  let i int := parts.count;
+  parts.data := data;
+  parts.count := count;
+
+  let box *ByteBox := memcpy(bytes, bytes, 0);
+  while i < count {
+    box.all[i] := '\0';
+    i := i + 1;
+  }
+  return zero;
+}
+
+func add(bytes *[]byte, value byte) error {
+  let box *ByteBox := memcpy(bytes, bytes, 0);
+  let count int := size(box.all);
+  let err error := resize(bytes, count + 1);
+  if err != zero {
+    return err;
+  }
+  box.all[count] := value;
+  return zero;
+}
+
+func remove_last(bytes *[]byte) (byte, error) {
+  let parts *ByteParts := memmove(bytes, bytes, 0);
+  if parts.count = 0 {
+    return '\0', error("the list is empty");
+  }
+  let box *ByteBox := memcpy(bytes, bytes, 0);
+  let last byte := box.all[parts.count - 1];
+  parts.count := parts.count - 1;
+  return last, zero;
+}
+
+func copy(bytes []byte) ([]byte, error) {
+  let result []byte;
+  let err error := resize(&result, size(bytes));
+  if err != zero {
+    return result, err;
+  }
+  let i int := 0;
+  while i < size(bytes) {
+    result[i] := bytes[i];
+    i := i + 1;
+  }
+  return result, zero;
+}
+
+func release(bytes *[]byte) {
+  let parts *ByteParts := memmove(bytes, bytes, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
+func add_text(bytes *[]byte, text string) error {
+  let box *ByteBox := memcpy(bytes, bytes, 0);
+  let count int := size(box.all);
+  let length int := strings::length(text);
+  let err error := resize(bytes, count + length);
+  if err != zero {
+    return err;
+  }
+
+  let letters *StringLetters := strings::letters(text);
+  let i int := 0;
+  while i < length {
+    box.all[count + i] := letters.at[i];
+    i := i + 1;
+  }
+  return zero;
+}
+
+func to_string(bytes []byte) (string, error) {
+  let i int := 0;
+  while i < size(bytes) {
+    if bytes[i] = '\0' {
+      return "", error("a string cannot contain a zero byte");
+    }
+    i := i + 1;
+  }
+
+  let nothing byte;
+  let first *byte := &nothing;
+  if size(bytes) > 0 {
+    first := &bytes[0];
+  }
+  let none []byte;
+  let text string := strndup(first, &none[size(bytes)]);
+  if strings::letters(text) = zero {
+    return "", error("there is no memory left");
+  }
+  return text, zero;
+}
+
+func is_digit(letter byte) bool {
+  return letter >= '0' && letter <= '9';
+}
+
+func is_space(letter byte) bool {
+  return letter = ' ' || letter = '\t' || letter = '\n' || letter = '\r';
+}
+
+test "add and remove_last" {
+  let bytes []byte;
+  assert_equal add(&bytes, 'a'), zero;
+  assert_equal add(&bytes, 'b'), zero;
+  assert_equal size(bytes), 2;
+  let last byte, err error := remove_last(&bytes);
+  assert_equal last, 'b';
+  assert_equal err, zero;
+  last, err := remove_last(&bytes);
+  assert_equal last, 'a';
+  assert_equal size(bytes), 0;
+  add(&bytes, 'c');
+  assert_equal bytes[0], 'c';
+  release(&bytes);
+  assert_equal size(bytes), 0;
+}
+
+test "remove_last from an empty list" {
+  let bytes []byte;
+  let last byte, err error := remove_last(&bytes);
+  assert_equal string(err), "the list is empty";
+  assert_equal size(bytes), 0;
+}
+
+test "resize" {
+  let bytes []byte;
+  add(&bytes, 'a');
+  assert_equal resize(&bytes, 3), zero;
+  assert_equal bytes[0], 'a';
+  assert_equal bytes[1], '\0';
+  assert_equal bytes[2], '\0';
+  resize(&bytes, 1);
+  assert_equal size(bytes), 1;
+  resize(&bytes, 0);
+  assert_equal size(bytes), 0;
+}
+
+test "resize to a negative size" {
+  let bytes []byte;
+  add(&bytes, 'a');
+  let err error := resize(&bytes, -1);
+  assert_equal string(err), "the size cannot be negative";
+  assert_equal size(bytes), 1;
+  assert_equal bytes[0], 'a';
+  release(&bytes);
+}
+
+test "copy" {
+  let fixed [2]byte := ['a', 'b'];
+  let bytes []byte, err error := copy(fixed);
+  assert_equal err, zero;
+  bytes[0] := 'c';
+  add(&bytes, 'c');
+  assert_equal size(bytes), 3;
+  assert_equal bytes[1], 'b';
+  assert_equal fixed[0], 'a';
+  release(&bytes);
+}
+
+test "add_text and to_string" {
+  let unset string;
+  let bytes []byte;
+  assert_equal add_text(&bytes, "Awa é"), zero;
+  assert_equal add_text(&bytes, ""), zero;
+  assert_equal add_text(&bytes, unset), zero;
+  add(&bytes, '!');
+  assert_equal size(bytes), 7;
+  let text string, err error := to_string(bytes);
+  assert_equal text, "Awa é!";
+  assert_equal err, zero;
+  bytes[0] := 'E';
+  assert_equal text, "Awa é!";
+  release(&bytes);
+}
+
+test "to_string of an empty list" {
+  let bytes []byte;
+  let text string, err error := to_string(bytes);
+  assert_equal text, "";
+  assert_equal err, zero;
+}
+
+test "to_string with a zero byte" {
+  let text string, err error := to_string(['a', '\0', 'b']);
+  assert_equal string(err), "a string cannot contain a zero byte";
+}
+
+test "is_digit" {
+  assert_true is_digit('0');
+  assert_true is_digit('9');
+  assert_false is_digit('/');
+  assert_false is_digit(':');
+}
+
+test "is_space" {
+  assert_true is_space(' ');
+  assert_true is_space('\t');
+  assert_true is_space('\n');
+  assert_true is_space('\r');
+  assert_false is_space('a');
+  assert_false is_space('\0');
+}
