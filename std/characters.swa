@@ -1,0 +1,307 @@
+dialect:english;
+
+dep "c" {
+  func setlocale(category int, name string) *byte;
+  func towupper(letter int) int;
+  func towlower(letter int) int;
+  func iswalpha(letter int) int;
+}
+
+const LC_CTYPE int := 0;
+const LAST_CHARACTER int := 1114111;
+const FIRST_SURROGATE int := 55296;
+const LAST_SURROGATE int := 57343;
+
+let unicode bool;
+
+func use_unicode() bool {
+  if !unicode {
+    unicode := setlocale(LC_CTYPE, "C.UTF-8") != zero ||
+               setlocale(LC_CTYPE, "en_US.UTF-8") != zero;
+  }
+  return unicode;
+}
+
+func is_character(number int) bool {
+  if number >= FIRST_SURROGATE && number <= LAST_SURROGATE {
+    return false;
+  }
+  return number >= 0 && number <= LAST_CHARACTER;
+}
+
+func decode(letters *StringLetters, place int) (int, int) {
+  let first int := strings::code(letters.at[place]);
+  if first < 128 {
+    return first, 1;
+  }
+
+  let count int := 0;
+  let letter int := 0;
+  let smallest int := 0;
+  if first >= 192 && first < 224 {
+    count := 2;
+    letter := first - 192;
+    smallest := 128;
+  }
+  if first >= 224 && first < 240 {
+    count := 3;
+    letter := first - 224;
+    smallest := 2048;
+  }
+  if first >= 240 && first < 248 {
+    count := 4;
+    letter := first - 240;
+    smallest := 65536;
+  }
+
+  let i int := 1;
+  while i < count {
+    let next int := strings::code(letters.at[place + i]);
+    if next < 128 || next >= 192 {
+      return 0, 0;
+    }
+    letter := letter * 64 + next - 128;
+    i := i + 1;
+  }
+  if letter < smallest || !is_character(letter) {
+    return 0, 0;
+  }
+  return letter, count;
+}
+
+func encode(bytes *[]byte, letter int) error {
+  if !is_character(letter) {
+    return error("the number is not a character");
+  }
+  if letter < 128 {
+    return bytes::add(bytes, strings::from_code(letter));
+  }
+
+  let mark int := 192;
+  let unit int := 64;
+  if letter >= 2048 {
+    mark := 224;
+    unit := 4096;
+  }
+  if letter >= 65536 {
+    mark := 240;
+    unit := 262144;
+  }
+
+  let err error := bytes::add(bytes, strings::from_code(mark + letter / unit));
+  while unit > 1 && err = zero {
+    letter := letter - letter / unit * unit;
+    unit := unit / 64;
+    err := bytes::add(bytes, strings::from_code(128 + letter / unit));
+  }
+  return err;
+}
+
+func from_string(text string) ([]int, error) {
+  let letters []int;
+  let bytes *StringLetters := strings::letters(text);
+  let end int := strings::length(text);
+  let i int := 0;
+  while i < end {
+    let letter int, count int := decode(bytes, i);
+    let err error := error("the text is not valid UTF-8");
+    if count > 0 {
+      err := ints::add(&letters, letter);
+    }
+    if err != zero {
+      ints::release(&letters);
+      return letters, err;
+    }
+    i := i + count;
+  }
+  return letters, zero;
+}
+
+func from_latin1(bytes []byte) ([]int, error) {
+  let letters []int;
+  let err error := ints::resize(&letters, size(bytes));
+  if err != zero {
+    return letters, err;
+  }
+  let i int := 0;
+  while i < size(bytes) {
+    letters[i] := strings::code(bytes[i]);
+    i := i + 1;
+  }
+  return letters, zero;
+}
+
+func to_string(letters []int) (string, error) {
+  let bytes []byte;
+  let i int := 0;
+  while i < size(letters) {
+    let err error := encode(&bytes, letters[i]);
+    if err != zero {
+      bytes::release(&bytes);
+      return "", err;
+    }
+    i := i + 1;
+  }
+  let text string, err error := bytes::to_string(bytes);
+  bytes::release(&bytes);
+  return text, err;
+}
+
+func length(text string) (int, error) {
+  let letters *StringLetters := strings::letters(text);
+  let end int := strings::length(text);
+  let total int := 0;
+  let i int := 0;
+  while i < end {
+    let letter int, count int := decode(letters, i);
+    if count = 0 {
+      return 0, error("the text is not valid UTF-8");
+    }
+    total := total + 1;
+    i := i + count;
+  }
+  return total, zero;
+}
+
+func upper(letter int) int {
+  use_unicode();
+  return towupper(letter);
+}
+
+func lower(letter int) int {
+  use_unicode();
+  return towlower(letter);
+}
+
+func is_letter(letter int) bool {
+  use_unicode();
+  return iswalpha(letter) != 0;
+}
+
+func change_case(text string, to_upper bool) (string, error) {
+  if !use_unicode() {
+    return "", error("this system has no UTF-8 letters");
+  }
+  let letters []int, err error := from_string(text);
+  if err != zero {
+    return "", err;
+  }
+
+  let i int := 0;
+  while i < size(letters) {
+    if to_upper {
+      letters[i] := upper(letters[i]);
+    } else {
+      letters[i] := lower(letters[i]);
+    }
+    i := i + 1;
+  }
+  let changed string := "";
+  changed, err := to_string(letters);
+  ints::release(&letters);
+  return changed, err;
+}
+
+func upper_text(text string) (string, error) {
+  return change_case(text, true);
+}
+
+func lower_text(text string) (string, error) {
+  return change_case(text, false);
+}
+
+test "from_string and to_string" {
+  let letters []int, err error := from_string("aéọ€😀");
+  assert_equal err, zero;
+  assert_equal size(letters), 5;
+  assert_equal letters[0], 97;
+  assert_equal letters[1], 233;
+  assert_equal letters[2], 7885;
+  assert_equal letters[3], 8364;
+  assert_equal letters[4], 128512;
+  let text string := "";
+  text, err := to_string(letters);
+  assert_equal err, zero;
+  assert_equal text, "aéọ€😀";
+  ints::release(&letters);
+}
+
+test "from_latin1" {
+  let bytes []byte;
+  let empty []int, err error := from_latin1(bytes);
+  assert_equal err, zero;
+  assert_equal size(empty), 0;
+
+  bytes::add(&bytes, strings::from_code(233));
+  bytes::add(&bytes, 't');
+  bytes::add(&bytes, strings::from_code(255));
+  let letters []int, problem error := from_latin1(bytes);
+  assert_equal problem, zero;
+  let text string := "";
+  text, err := to_string(letters);
+  assert_equal text, "étÿ";
+  ints::release(&letters);
+  bytes::release(&bytes);
+}
+
+test "an empty text" {
+  let unset string;
+  let letters []int, err error := from_string(unset);
+  assert_equal err, zero;
+  assert_equal size(letters), 0;
+  let text string := "";
+  text, err := to_string(letters);
+  assert_equal text, "";
+  assert_equal err, zero;
+}
+
+test "a text that is not UTF-8" {
+  let bytes []byte;
+  bytes::add(&bytes, 'a');
+  bytes::add(&bytes, strings::from_code(233));
+  let text string, err error := bytes::to_string(bytes);
+  let letters []int, problem error := from_string(text);
+  assert_equal string(problem), "the text is not valid UTF-8";
+  assert_equal size(letters), 0;
+  let count int, wrong error := length(text);
+  assert_equal string(wrong), "the text is not valid UTF-8";
+  bytes::release(&bytes);
+}
+
+test "numbers that are not characters" {
+  let text string, err error := to_string([97, 55296]);
+  assert_equal string(err), "the number is not a character";
+  text, err := to_string([1114112]);
+  assert_equal string(err), "the number is not a character";
+  text, err := to_string([-1]);
+  assert_equal string(err), "the number is not a character";
+}
+
+test "length" {
+  let count int, err error := length("élan ọṣ");
+  assert_equal count, 7;
+  assert_equal err, zero;
+}
+
+test "upper and lower" {
+  assert_equal upper(233), 201;
+  assert_equal lower(201), 233;
+  assert_equal upper(97), 65;
+  assert_equal upper(8364), 8364;
+}
+
+test "upper_text and lower_text" {
+  let text string, err error := upper_text("élan ŋ ọṣ ɛɔɲ 36");
+  assert_equal text, "ÉLAN Ŋ ỌṢ ƐƆƝ 36";
+  text, err := lower_text("ÉLAN Ŋ ỌṢ ƐƆƝ 36");
+  assert_equal text, "élan ŋ ọṣ ɛɔɲ 36";
+}
+
+test "is_letter" {
+  assert_true is_letter(97);
+  assert_true is_letter(233);
+  assert_true is_letter(7885);
+  assert_false is_letter(32);
+  assert_false is_letter(48);
+  assert_false is_letter(8364);
+}

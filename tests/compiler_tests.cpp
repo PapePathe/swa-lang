@@ -8948,6 +8948,210 @@ TEST_F(JITOutputTest, Ints_Negative_Size) {
   assertSwaOutput(program, "the size cannot be negative  0");
 }
 
+TEST_F(JITOutputTest, Characters_Change_The_First_Letter) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letters []int, err error := characters::from_string("élan ọṣ");
+      letters[0] := characters::upper(letters[0]);
+      let text string := "";
+      text, err := characters::to_string(letters);
+      print(text, size(letters), letters[0]);
+      ints::release(&letters);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Élan ọṣ 7 201");
+}
+
+TEST_F(JITOutputTest, Characters_Added_With_Ints) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letters []int, err error := characters::from_string("é");
+      ints::add(&letters, 331);
+      let text string := "";
+      text, err := characters::to_string(letters);
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "éŋ");
+}
+
+TEST_F(JITOutputTest, Characters_Length) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let count int, err error := characters::length("é€😀");
+      print(count, strings::length("é€😀"), err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 9 no error");
+}
+
+TEST_F(JITOutputTest, Characters_Upper_Text_In_French) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("garçon être œuf");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "GARÇON ÊTRE ŒUF");
+}
+
+TEST_F(JITOutputTest, Characters_Upper_Text_In_Wolof) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("làkk ñaar ŋaam");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "LÀKK ÑAAR ŊAAM");
+}
+
+TEST_F(JITOutputTest, Characters_Upper_Text_In_Igbo) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("ọkụ ịnyịnya ṅụọ");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "ỌKỤ ỊNYỊNYA ṄỤỌ");
+}
+
+TEST_F(JITOutputTest, Characters_Upper_Text_In_Yoruba) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("ẹ́ ọ̀ṣun èdè");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Ẹ́ Ọ̀ṢUN ÈDÈ");
+}
+
+TEST_F(JITOutputTest, Characters_Upper_Text_In_Malinke) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("ɛ ɔ ɲ ɓ ɗ");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Ɛ Ɔ Ɲ Ɓ Ɗ");
+}
+
+TEST_F(JITOutputTest, Characters_Lower_Text) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::lower_text("ÉLAN ŊỌṢ 36");
+      print(text);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "élan ŋọṣ 36");
+}
+
+TEST_F(JITOutputTest, Characters_Is_Letter) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let letters []int, err error := characters::from_string("éọ €7");
+      let i int := 0;
+      while i < size(letters) {
+        print(characters::is_letter(letters[i]), "");
+        i := i + 1;
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true true false false false ");
+}
+
+TEST_F(JITOutputTest, Characters_From_Latin1) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add_text(&line, "caf");
+      bytes::add(&line, strings::from_code(233));
+      let letters []int, err error := characters::from_latin1(line);
+      let text string := "";
+      text, err := characters::to_string(letters);
+      print(text, size(letters), strings::length(text), err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "café 4 5 no error");
+}
+
+TEST_F(JITOutputTest, Characters_Text_That_Is_Not_Utf8) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let line []byte;
+      bytes::add(&line, strings::from_code(233));
+      let text string, err error := bytes::to_string(line);
+      let letters []int, problem error := characters::from_string(text);
+      print(size(letters), problem);
+      text, err := characters::upper_text(text);
+      print("", err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 the text is not valid UTF-8 the text is not valid UTF-8");
+}
+
+TEST_F(JITOutputTest, Characters_Number_That_Is_Not_A_Character) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::to_string([97, 1114112]);
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the number is not a character");
+}
+
+TEST_F(JITOutputTest, Characters_From_French) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable texte chaine, err erreur := characters::upper_text("été");
+      variable nombre entier, probleme erreur := characters::length(texte);
+      afficher(texte, nombre);
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "ÉTÉ 3");
+}
+
 TEST_F(JITOutputTest, Bytes_Build_A_Text) {
   std::string program = R"(
     dialect:english;
@@ -11206,6 +11410,24 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
   EXPECT_EQ(
       readFile("err.txt"),
       "floats::biggest: the list contains something that is not a number\n");
+}
+
+TEST_F(CliTest, Characters_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let text string, err error := characters::upper_text("élan ọṣ");
+      print(text);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("LC_ALL=C ./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "ÉLAN ỌṢ");
 }
 
 TEST_F(CliTest, Bytes_Resize_Without_Memory_Keeps_The_List) {
