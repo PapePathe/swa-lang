@@ -1,0 +1,290 @@
+dialect:english;
+
+dep "c" {
+  func memmove(values *[]any, same *[]any, bytes int) *AnyParts;
+  func memcpy(values *[]any, same *[]any, bytes int) *AnyBox;
+  func realloc(data *any, bytes *any) *any;
+  func free(data *any);
+  func mempcpy(value *any, same *any, bytes int) *AnyHolder;
+  func bcopy(from *any, to *any, bytes *any);
+}
+
+struct AnyParts {
+  data *any,
+  count int,
+}
+
+struct AnyHolder {
+  value any,
+}
+
+struct AnyBox {
+  all []any,
+}
+
+func resize(values *[]any, count int) error {
+  if count < 0 {
+    return error("the size cannot be negative");
+  }
+  if count = 0 {
+    release(values);
+    return zero;
+  }
+
+  let none []any;
+  let parts *AnyParts := memmove(values, values, 0);
+  let box *AnyBox := memcpy(values, values, 0);
+  if count < parts.count {
+    release_inner(box.all, count);
+    parts.count := count;
+  }
+  let data *any := realloc(parts.data, &none[count]);
+  if data = zero {
+    if parts.count = count {
+      return zero;
+    }
+    return error("there is no memory left");
+  }
+  let i int := parts.count;
+  parts.data := data;
+  parts.count := count;
+
+  while i < count {
+    box.all[i] := zero;
+    i := i + 1;
+  }
+  return zero;
+}
+
+func add(values *[]any, value any) error {
+  let box *AnyBox := memcpy(values, values, 0);
+  let count int := size(box.all);
+  let err error := resize(values, count + 1);
+  if err != zero {
+    return err;
+  }
+  box.all[count] := value;
+  return zero;
+}
+
+func remove_last(values *[]any) (any, error) {
+  let parts *AnyParts := memmove(values, values, 0);
+  if parts.count = 0 {
+    return zero, error("the list is empty");
+  }
+  let box *AnyBox := memcpy(values, values, 0);
+  let none []any;
+  let last any;
+  bcopy(&box.all[parts.count - 1], &last, &none[1]);
+  parts.count := parts.count - 1;
+  return last, zero;
+}
+
+func copy(values []any) ([]any, error) {
+  let result []any;
+  let err error := resize(&result, size(values));
+  if err != zero {
+    return result, err;
+  }
+  let i int := 0;
+  while i < size(values) {
+    let value any, value_err error := copy_value(values[i]);
+    if value_err != zero {
+      release(&result);
+      return result, value_err;
+    }
+    result[i] := value;
+    i := i + 1;
+  }
+  return result, zero;
+}
+
+func copy_value(value any) (any, error) {
+  let flag bool, not_bool error := value;
+  if not_bool = zero {
+    return flag, zero;
+  }
+  let letter byte, not_byte error := value;
+  if not_byte = zero {
+    return letter, zero;
+  }
+  let n int, not_int error := value;
+  if not_int = zero {
+    return n, zero;
+  }
+  let x float, not_float error := value;
+  if not_float = zero {
+    return x, zero;
+  }
+  let text string, not_string error := value;
+  if not_string = zero {
+    return text, zero;
+  }
+  let inner []any, not_a_list error := value;
+  if not_a_list != zero {
+    return zero, zero;
+  }
+  let result []any, err error := copy(inner);
+  return result, err;
+}
+
+func release_value(value *any) {
+  let holder *AnyHolder := mempcpy(value, value, 0);
+  let inner []any, not_a_list error := holder.value;
+  if not_a_list = zero {
+    release_inner(inner, 0);
+    free(&inner[0]);
+  }
+  holder.value := zero;
+}
+
+func swap(values []any, first int, second int) error {
+  let count int := size(values);
+  if first < 0 || second < 0 || first >= count || second >= count {
+    return error("there is no value at this position");
+  }
+  let none []any;
+  let held any;
+  bcopy(&values[first], &held, &none[1]);
+  bcopy(&values[second], &values[first], &none[1]);
+  bcopy(&held, &values[second], &none[1]);
+  return zero;
+}
+
+func release_inner(values []any, first int) {
+  let i int := first;
+  while i < size(values) {
+    let inner []any, not_a_list error := values[i];
+    if not_a_list = zero {
+      release_inner(inner, 0);
+      free(&inner[0]);
+    }
+    i := i + 1;
+  }
+}
+
+func release(values *[]any) {
+  let box *AnyBox := memcpy(values, values, 0);
+  release_inner(box.all, 0);
+  let parts *AnyParts := memmove(values, values, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
+test "add and remove_last" {
+  let values []any;
+  assert_equal add(&values, 36), zero;
+  assert_equal add(&values, "Awa"), zero;
+  assert_equal size(values), 2;
+  let last any, err error := remove_last(&values);
+  assert_equal err, zero;
+  let name string, wrong error := last;
+  assert_equal wrong, zero;
+  assert_equal name, "Awa";
+  last, err := remove_last(&values);
+  assert_equal err, zero;
+  let age int, not_int error := last;
+  assert_equal not_int, zero;
+  assert_equal age, 36;
+  assert_equal size(values), 0;
+  release(&values);
+}
+
+test "remove_last from an empty list" {
+  let values []any;
+  let last any, err error := remove_last(&values);
+  assert_equal string(err), "the list is empty";
+  assert_equal last, zero;
+}
+
+test "resize" {
+  let values []any;
+  assert_equal add(&values, true), zero;
+  assert_equal resize(&values, 3), zero;
+  assert_not_equal values[0], zero;
+  assert_equal values[1], zero;
+  assert_equal values[2], zero;
+  assert_equal resize(&values, 1), zero;
+  assert_equal size(values), 1;
+  assert_equal resize(&values, 0), zero;
+  assert_equal size(values), 0;
+}
+
+test "resize to a negative size" {
+  let values []any;
+  assert_equal add(&values, 2.5), zero;
+  let err error := resize(&values, -1);
+  assert_equal string(err), "the size cannot be negative";
+  assert_equal size(values), 1;
+  release(&values);
+}
+
+test "copy" {
+  let fixed [2]any := [10, "Awa"];
+  let values []any, err error := copy(fixed);
+  assert_equal err, zero;
+  values[0] := zero;
+  assert_equal add(&values, 'a'), zero;
+  assert_equal size(values), 3;
+  assert_equal size(fixed), 2;
+  assert_not_equal fixed[0], zero;
+  release(&values);
+  assert_equal size(values), 0;
+}
+
+test "a list in a list" {
+  let inner []any;
+  assert_equal add(&inner, 1), zero;
+  let outer []any;
+  assert_equal add(&outer, inner), zero;
+  assert_equal add(&outer, 2), zero;
+  let found []any, err error := outer[0];
+  assert_equal err, zero;
+  assert_equal size(found), 1;
+  release(&outer);
+  assert_equal size(outer), 0;
+}
+
+test "copy a list in a list" {
+  let inner []any;
+  assert_equal add(&inner, 1), zero;
+  let outer []any;
+  assert_equal add(&outer, inner), zero;
+  let other []any, err error := copy(outer);
+  assert_equal err, zero;
+  release(&outer);
+  let found []any, not_a_list error := other[0];
+  assert_equal not_a_list, zero;
+  let n int, not_int error := found[0];
+  assert_equal not_int, zero;
+  assert_equal n, 1;
+  release(&other);
+}
+
+test "copy_value" {
+  let row []any;
+  assert_equal add(&row, 36), zero;
+  let outer []any;
+  assert_equal add(&outer, row), zero;
+  let same any, err error := copy_value(outer[0]);
+  assert_equal err, zero;
+  release(&outer);
+  let found []any, not_a_list error := same;
+  assert_equal not_a_list, zero;
+  assert_equal size(found), 1;
+  release_value(&same);
+  assert_equal same, zero;
+}
+
+test "swap" {
+  let row []any;
+  assert_equal add(&row, 1), zero;
+  assert_equal add(&row, "Awa"), zero;
+  assert_equal swap(row, 0, 1), zero;
+  let name string, not_string error := row[0];
+  assert_equal not_string, zero;
+  assert_equal name, "Awa";
+  assert_equal string(swap(row, 0, 2)), "there is no value at this position";
+  release(&row);
+}

@@ -14562,6 +14562,470 @@ TEST_F(CliTest, Ints_From_Not_A_Number_Stops) {
             "ints::from_float: the number does not fit in an int\n");
 }
 
+TEST_F(JITOutputTest, Lists_Add) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 36) != zero || lists::add(&row, "Awa") != zero {
+        return 1;
+      }
+      if lists::add(&row, zero) != zero {
+        return 1;
+      }
+      print(size(row), row[0], row[1], row[2]);
+      lists::release(&row);
+      print("", size(row));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "3 36 Awa zero 0");
+}
+
+TEST_F(JITOutputTest, Lists_Read_A_Value) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 36) != zero {
+        return 1;
+      }
+      let age int, err error := row[0];
+      print(age, err, "");
+      let name string, wrong error := row[0];
+      print(name, wrong);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "36 no error  the value is an int, not a string");
+}
+
+TEST_F(JITOutputTest, Lists_Remove_Last) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, true) != zero {
+        return 1;
+      }
+      let last any, err error := lists::remove_last(&row);
+      print(last, err, size(row), "");
+      last, err := lists::remove_last(&row);
+      print(last, err);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "true no error 0 zero the list is empty");
+}
+
+TEST_F(JITOutputTest, Lists_Resize_Adds_Zeros) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 2.5) != zero || lists::resize(&row, 3) != zero {
+        return 1;
+      }
+      print(size(row), row[0], row[1], row[2], "");
+      print(lists::resize(&row, -1), size(row));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "3 2.5 zero zero the size cannot be negative 3");
+}
+
+TEST_F(JITOutputTest, Lists_Copy_Can_Grow) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let fixed [2]any := [1, "b"];
+      let row []any, err error := lists::copy(fixed);
+      row[0] := 'a';
+      print(err, lists::add(&row, 2), "");
+      let x any := row;
+      print(x, fixed);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "no error no error [97, \"b\", 2] [1, \"b\"]");
+}
+
+TEST_F(JITOutputTest, Lists_In_A_List) {
+  std::string program = R"swa(
+    dialect:english;
+    func total(value any) int {
+      let n int, not_int error := value;
+      if not_int = zero {
+        return n;
+      }
+      let items []any, not_list error := value;
+      if not_list != zero {
+        return 0;
+      }
+      let sum int := 0;
+      let i int := 0;
+      while i < size(items) {
+        sum := sum + total(items[i]);
+        i := i + 1;
+      }
+      return sum;
+    }
+    start() int {
+      let inner []any;
+      if lists::add(&inner, 1) != zero || lists::add(&inner, 2) != zero {
+        return 1;
+      }
+      let outer []any;
+      if lists::add(&outer, inner) != zero || lists::add(&outer, 40) != zero {
+        return 1;
+      }
+      print(outer[0], total(outer[0]));
+      lists::release(&outer);
+      print("", size(outer));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[1, 2] 3 0");
+}
+
+TEST_F(JITOutputTest, Lists_Copy_Every_Level) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let a []any;
+      let b []any;
+      let c []any;
+      if lists::add(&a, 1) != zero || lists::add(&b, a) != zero {
+        return 1;
+      }
+      if lists::add(&c, b) != zero || lists::add(&c, "Awa") != zero {
+        return 1;
+      }
+      let other []any, err error := lists::copy(c);
+      lists::release(&c);
+      let x any := other;
+      print(err, x);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "no error [[[1]], \"Awa\"]");
+}
+
+TEST_F(JITOutputTest, Lists_Resize_Drops_Lists) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let inner []any;
+      let outer []any;
+      if lists::add(&inner, 1) != zero || lists::add(&outer, 2) != zero {
+        return 1;
+      }
+      if lists::add(&outer, inner) != zero || lists::resize(&outer, 1) != zero {
+        return 1;
+      }
+      if lists::resize(&outer, 2) != zero {
+        return 1;
+      }
+      let x any := outer;
+      print(x);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[2, zero]");
+}
+
+TEST_F(JITOutputTest, Error_Lists_Add_After_Storing) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      let x any := row;
+      print(lists::add(&row, 1), x);
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
+      "  --> swa_source:6:24\n"
+      "   |\n"
+      " 6 |       print(lists::add(&row, 1), x);\n"
+      "   |                        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it was stored on line 5\n"
+      "   | \x1B[1;36mhelp\x1B[0m: change row before storing it, or store a copy:\n"
+      "   |     let copy []any, err error := lists::copy(row);\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Lists_From_French) {
+  std::string program = R"swa(
+    dialecte:french;
+    demarrer() entier {
+      variable ligne []any;
+      si lists::add(&ligne, 36) != zero || lists::add(&ligne, "Awa") != zero {
+        retourner 1;
+      }
+      variable x any := ligne;
+      afficher(x);
+      retourner 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[36, \"Awa\"]");
+}
+
+TEST_F(CliTest, Lists_Resize_Without_Memory_Keeps_The_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []any;
+      if lists::add(&list, "Awa") != zero {
+        return 1;
+      }
+      let err error := lists::resize(&list, 2147483647);
+      print(err, "", size(list), list[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left  1 Awa");
+}
+
+TEST_F(CliTest, Lists_Copy_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []any;
+      if lists::resize(&list, 8000000) != zero {
+        return 1;
+      }
+      let copy []any, err error := lists::copy(list);
+      print(err, size(copy), size(list));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 200000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left 0 8000000");
+}
+
+TEST_F(CliTest, Lists_Copy_Without_Memory_Frees_The_Inner_Copies) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let first []any;
+      let second []any;
+      if lists::resize(&first, 3000000) != zero {
+        return 1;
+      }
+      if lists::resize(&second, 3000000) != zero {
+        return 1;
+      }
+      let outer [2]any := [first, second];
+      let copy []any, err error := lists::copy(outer);
+      print(err, size(copy), "");
+      print(lists::resize(&copy, 3000000));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ulimit -v 160000; ./program > out.txt")),
+            0);
+  EXPECT_EQ(readFile("out.txt"), "there is no memory left 0 no error");
+}
+
+TEST_F(CliTest, Lists_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let list []any;
+      let i int := 0;
+      while i < 1000 {
+        if lists::add(&list, i) != zero {
+          return 1;
+        }
+        i := i + 1;
+      }
+      let outer []any;
+      if lists::add(&outer, list) != zero {
+        return 1;
+      }
+      let found []any, err error := outer[0];
+      let last int, wrong error := found[999];
+      print(size(found), err, last, wrong);
+      lists::release(&outer);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "1000 no error 999 no error");
+}
+
+TEST_F(JITOutputTest, Lists_Copy_Value) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let inner []any;
+      let a []any;
+      let b []any;
+      if lists::add(&inner, 5) != zero || lists::add(&a, inner) != zero {
+        return 1;
+      }
+      let copy any, err error := lists::copy_value(a[0]);
+      if err != zero || lists::add(&b, copy) != zero {
+        return 1;
+      }
+      lists::release(&a);
+      print(b[0]);
+      lists::release(&b);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[5]");
+}
+
+TEST_F(JITOutputTest, Lists_Copy_Value_Of_Each_Type) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row [6]any := [true, 'a', 36, 2.5, "Awa", zero];
+      let i int := 0;
+      while i < 6 {
+        let copy any, err error := lists::copy_value(row[i]);
+        print(copy, err, "");
+        i := i + 1;
+      }
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "true no error 97 no error 36 no error 2.5 no error Awa no error zero no error ");
+}
+
+TEST_F(JITOutputTest, Lists_Release_Value) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 1) != zero {
+        return 1;
+      }
+      let x any := row;
+      print(x, "");
+      lists::release_value(&x);
+      print(x);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[1] zero");
+}
+
+TEST_F(JITOutputTest, Lists_Release_Removed_Value) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let inner []any;
+      let row []any;
+      if lists::add(&inner, 1) != zero || lists::add(&row, inner) != zero {
+        return 1;
+      }
+      let last any, err error := lists::remove_last(&row);
+      print(last, err, size(row), "");
+      lists::release_value(&last);
+      print(last);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[1] no error 0 zero");
+}
+
+TEST_F(JITOutputTest, Lists_Swap) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 1) != zero || lists::add(&row, "Awa") != zero {
+        return 1;
+      }
+      print(lists::swap(row, 0, 1), row[0], row[1], "");
+      print(lists::swap(row, 0, 0), row[0], "");
+      print(lists::swap(row, -1, 0), lists::swap(row, 0, 2));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "no error Awa 1 no error Awa there is no value at this position there is no value at this position");
+}
+
+TEST_F(JITOutputTest, Error_Lists_Same_Value_In_Two_Lists) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let a []any;
+      let b []any;
+      if lists::add(&a, 1) != zero || lists::add(&b, a[0]) != zero {
+        return 1;
+      }
+      let x any := 2;
+      if lists::add(&a, x) != zero || lists::add(&b, x) != zero {
+        return 1;
+      }
+      return 0;
+    }
+  )swa";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: This value belongs to a\n"
+      "  --> swa_source:6:54\n"
+      "   |\n"
+      " 6 |       if lists::add(&a, 1) != zero || lists::add(&b, a[0]) != zero {\n"
+      "   |                                                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m if it holds a list, the list would have two owners\n"
+      "   | \x1B[1;36mhelp\x1B[0m: read it with its type, such as:\n"
+      "   |     let n int, err error := a[0];\n"
+      "   |   or store a copy:\n"
+      "   |     let copy any, err error := lists::copy_value(a[0]);\n"
+      "\n"
+      "\x1B[1;31mtype check error\x1B[0m: The value x was given away\n"
+      "  --> swa_source:10:54\n"
+      "   |\n"
+      " 10 |       if lists::add(&a, x) != zero || lists::add(&b, x) != zero {\n"
+      "   |                                                      \x1B[1;31m^\x1B[0m it was stored on line 10\n"
+      "   | \x1B[1;36mhelp\x1B[0m: store a copy instead:\n"
+      "   |     let copy any, err error := lists::copy_value(x);\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
 TEST_F(CliTest, Ints_Sum_Too_Big_Stops) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
