@@ -341,10 +341,12 @@ public:
 class DepExpr : public Expr {
 public:
   std::string Library;
+  Span LibrarySpan;
   std::vector<std::unique_ptr<ProtoExpr>> Functions;
-  DepExpr(std::string library,
+  DepExpr(std::string library, Span librarySpan,
           std::vector<std::unique_ptr<ProtoExpr>> functions, Span s)
-      : Library(std::move(library)), Functions(std::move(functions)), Expr(s) {}
+      : Library(std::move(library)), LibrarySpan(librarySpan),
+        Functions(std::move(functions)), Expr(s) {}
 
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };

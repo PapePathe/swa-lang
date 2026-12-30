@@ -15,6 +15,12 @@
 
 namespace {
 
+#ifdef __APPLE__
+const std::string SHARED_LIBRARY_EXTENSION = ".dylib";
+#else
+const std::string SHARED_LIBRARY_EXTENSION = ".so";
+#endif
+
 struct ParsedFile {
   std::unique_ptr<BlockExpr> program;
   std::vector<std::unique_ptr<Test_Expr>> tests;
@@ -135,7 +141,32 @@ void addReferences(std::vector<ModuleReference> &pending,
   }
 }
 
+void resolveLibraries(ParsedFile &file,
+                      const std::filesystem::path &directory) {
+  for (auto &stmt : file.program->Exprs) {
+    auto *dep = dynamic_cast<DepExpr *>(stmt.get());
+    if (!dep || !isLibraryPath(dep->Library)) {
+      continue;
+    }
+
+    const auto library = directory / dep->Library;
+    const std::string fileName =
+        "lib" + library.filename().string() + SHARED_LIBRARY_EXTENSION;
+    const auto path = library.parent_path() / fileName;
+    if (!std::filesystem::is_regular_file(path)) {
+      throw UnknownLibrary(dep->LibrarySpan, dep->Library,
+                           path.lexically_normal().string());
+    }
+    dep->Library =
+        (std::filesystem::canonical(path.parent_path()) / fileName).string();
+  }
+}
+
 } // namespace
+
+bool isLibraryPath(const std::string &library) {
+  return library.find('/') != std::string::npos;
+}
 
 std::string findStdDirectory() {
   if (const char *root = std::getenv("SWA_ROOT")) {
@@ -160,8 +191,10 @@ LoadedProgram loadProgram(const std::string &source,
   const auto dialect = readDialectLine(source, 0);
   sm.setDialect(dialect.name.value);
   auto main = parseFile(source, 0, dialect);
+  const auto mainDirectory = std::filesystem::path(sourceName).parent_path();
+  resolveLibraries(main, mainDirectory);
   std::vector<ModuleReference> pending;
-  addReferences(pending, main, std::filesystem::path(sourceName).parent_path());
+  addReferences(pending, main, mainDirectory);
 
   LoadedProgram loaded{std::move(main.program), std::move(main.tests)};
   std::set<std::string> loadedModules;
@@ -186,6 +219,7 @@ LoadedProgram loadProgram(const std::string &source,
 
     size_t base = sm.addFile(contents, path.string());
     auto file = parseFile(contents, base, readDialectLine(contents, base));
+    resolveLibraries(file, path.parent_path());
     qualifyNames(file, module.name);
     addReferences(pending, file, path.parent_path());
 

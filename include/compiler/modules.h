@@ -14,5 +14,7 @@ struct LoadedProgram {
 
 std::string findStdDirectory();
 
+bool isLibraryPath(const std::string &library);
+
 LoadedProgram loadProgram(const std::string &source,
                           const std::string &sourceName, SourceManager &sm);

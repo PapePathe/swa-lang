@@ -341,6 +341,15 @@ TEST_F(ParserTests, Dep_Block) {
   ASSERT_EQ(node->Functions[1]->Ret->GetKind(), TypeKind::Void);
 }
 
+TEST_F(ParserTests, Dep_Block_With_Path) {
+  auto stmts = PARSE_PROGRAM("dep \"./vendor/tiny\" {}", 1);
+
+  auto node = dynamic_cast<DepExpr *>(stmts[0].get());
+  ASSERT_NE(node, nullptr);
+  ASSERT_EQ(node->Library, "./vendor/tiny");
+  ASSERT_EQ(node->LibrarySpan.start.offset, 4);
+}
+
 TEST_F(ParserTests, Dep_Block_Without_Library) {
   ASSERT_THROW(PARSE_PROGRAM("dep { func abs(x int) int; }", 1), SwaError);
 }
