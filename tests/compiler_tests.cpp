@@ -1,8 +1,9 @@
+#include "support/jit_output_test.h"
+#include "support/cli_test.h"
+
 #include <unistd.h>
 
-#include <cli.h>
 #include <compiler/codegen.h>
-#include <compiler/compiler.h>
 #include <cstdlib>
 #include <errors/error.h>
 #include <fcntl.h>
@@ -18,59 +19,12 @@
 #include <sys/wait.h>
 #include <vector>
 
-class SwaRootEnvironment : public ::testing::Environment {
-public:
-  void SetUp() override { setenv("SWA_ROOT", SWA_SOURCE_DIR, 1); }
-};
-
-const auto *swaRootEnvironment =
-    ::testing::AddGlobalTestEnvironment(new SwaRootEnvironment);
-
-class JITOutputTest : public ::testing::Test {
-protected:
-  std::string runAndCapture(std::function<void()> func) {
-    testing::internal::CaptureStdout();
-
-    try {
-      func();
-
-      return testing::internal::GetCapturedStdout();
-    } catch (std::runtime_error e) {
-      std::cout << e.what();
-
-      return testing::internal::GetCapturedStdout();
-    }
-  }
-
-  void assertSwaOutput(const std::string &code, const std::string &expected) {
-    testing::internal::CaptureStdout();
-
-    try {
-      SwaCompiler swa;
-      swa.Run(code);
-    } catch (const std::exception &e) {
-      std::cout << e.what();
-    }
-
-    std::string output = testing::internal::GetCapturedStdout();
-    ASSERT_EQ(output, expected);
-  }
-
-  void assertSwaTestOutput(const std::string &code,
-                           const std::string &expected) {
-    testing::internal::CaptureStdout();
-
-    try {
-      SwaCompiler swa;
-      swa.Test(code);
-    } catch (const std::exception &e) {
-      std::cout << e.what();
-    }
-
-    std::string output = testing::internal::GetCapturedStdout();
-    ASSERT_EQ(output, expected);
-  }
-};
+static std::set<std::string> placeholdersIn(const Message &message) {
+  const std::string text = message.title + message.label + message.help;
+  const std::regex pattern("\\{[^}]*\\}");
+  return {std::sregex_token_iterator(text.begin(), text.end(), pattern),
+          std::sregex_token_iterator()};
+}
 
 TEST_F(JITOutputTest, ParseMinimalProgram2) {
   std::string output = runAndCapture([&]() {
@@ -1136,13 +1090,6 @@ TEST_F(JITOutputTest, French_Error_Recursive_Struct) {
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
-}
-
-static std::set<std::string> placeholdersIn(const Message &message) {
-  const std::string text = message.title + message.label + message.help;
-  const std::regex pattern("\\{[^}]*\\}");
-  return {std::sregex_token_iterator(text.begin(), text.end(), pattern),
-          std::sregex_token_iterator()};
 }
 
 TEST(MessagesTest, Translations_Use_The_English_Placeholders) {
@@ -8386,6 +8333,7 @@ TEST_F(JITOutputTest, Error_AssignBoolToString) {
       "0m Expected String but got Bool\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
+
 // Operator Precedence/Grouping Errors
 // Tests if the compiler correctly types the intermediate result of a
 // sub-expression
@@ -12833,78 +12781,6 @@ TEST_F(JITOutputTest, Dep_Function_With_Struct_Argument) {
             std::string::npos)
       << output;
 }
-
-class CliTest : public ::testing::Test {
-protected:
-  const std::string USAGE =
-      "Usage: swa run <file> [--emit-llvm] [--debug]\n"
-      "       swa test <file> [--emit-llvm] [--debug]\n"
-      "       swa build <file> [-o <output>] [--release] [--emit-llvm] "
-      "[--debug]\n"
-      "       swa --version\n";
-
-  std::filesystem::path dir;
-  std::filesystem::path previousDir;
-
-  void SetUp() override {
-    dir = std::filesystem::temp_directory_path() / "swa_cli_test";
-    std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir / "examples");
-    previousDir = std::filesystem::current_path();
-  }
-
-  void TearDown() override {
-    std::filesystem::current_path(previousDir);
-    std::filesystem::remove_all(dir);
-  }
-
-  std::string readFile(const std::string &name) {
-    std::ifstream file(name);
-    return std::string(std::istreambuf_iterator<char>(file),
-                       std::istreambuf_iterator<char>());
-  }
-
-  std::string writeSource(const std::string &name, const std::string &code) {
-    auto path = dir / "examples" / name;
-    std::ofstream(path) << code;
-    return path.string();
-  }
-
-  void buildTripleLibrary() {
-    const auto vendor = dir / "examples" / "vendor";
-    std::filesystem::create_directories(vendor);
-    std::ofstream(vendor / "triple.c")
-        << "int triple(int x) { return 3 * x; }\n";
-    const std::string command = "cc -shared -fPIC " +
-                                (vendor / "triple.c").string() + " -o " +
-                                (vendor / "libtriple.so").string();
-    ASSERT_EQ(std::system(command.c_str()), 0);
-  }
-
-  std::string underline(size_t width) {
-    std::string line;
-    for (size_t i = 0; i < width; ++i) {
-      line += "\x1B[1;31m^\x1B[0m";
-    }
-    return line;
-  }
-
-  void copyPostgresExample() {
-    std::filesystem::copy_file(std::string(SWA_SOURCE_DIR) +
-                                   "/examples/postgres/postgres.swa",
-                               dir / "examples" / "postgres.swa");
-  }
-
-  int run(const std::vector<std::string> &args, std::string &out,
-          std::string &err) {
-    testing::internal::CaptureStdout();
-    testing::internal::CaptureStderr();
-    int status = runCli(args);
-    out = testing::internal::GetCapturedStdout();
-    err = testing::internal::GetCapturedStderr();
-    return status;
-  }
-};
 
 TEST_F(CliTest, Run_File) {
   auto path = writeSource("hello.swa", R"(
