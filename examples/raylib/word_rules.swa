@@ -1,0 +1,554 @@
+dialect:english;
+
+const WORDS_OF_3 int := 30;
+const WORDS_OF_4 int := 40;
+const WORDS_OF_5 int := 45;
+const WORDS_OF_6 int := 32;
+const WORDS_OF_7 int := 36;
+const SHORTEST_WORD int := 3;
+const LONGEST_WORD int := 7;
+const WORDS_IN_A_ROUND int := 10;
+const MESSAGE_SECONDS float := 1.5;
+const REFUSED_SECONDS float := 0.8;
+
+const NO_TILE int := -1;
+
+const PLAYING int := 0;
+const RIGHT int := 1;
+const FINISHED int := 2;
+
+struct Dice {
+  seed int,
+}
+
+struct Puzzle {
+  word string,
+  length int,
+  tiles [7]int,
+  boxes [7]int,
+  filled int,
+}
+
+struct Round {
+  puzzle Puzzle,
+  state int,
+  refused_tile int,
+  stars int,
+  seconds_left float,
+  words [10]int,
+  dice Dice,
+}
+
+func remainder(number int, divisor int) int {
+  return number - number / divisor * divisor;
+}
+
+test "remainder of a division" {
+  assert_equal remainder(17, 5), 2;
+}
+
+test "remainder of an exact division" {
+  assert_equal remainder(15, 5), 0;
+}
+
+func word_count(length int) int {
+  if length = 3 {
+    return WORDS_OF_3;
+  }
+  if length = 4 {
+    return WORDS_OF_4;
+  }
+  if length = 5 {
+    return WORDS_OF_5;
+  }
+  if length = 6 {
+    return WORDS_OF_6;
+  }
+  return WORDS_OF_7;
+}
+
+func word_at(length int, index int) string {
+  let three [30]string := [
+    "RIZ", "FEU", "EAU", "COQ", "JUS", "ZOO", "DOS", "BOL", "MUR", "JEU", "OIE",
+    "BEC", "OUI", "RUE", "FIL", "COU", "SIX", "DIX", "BON", "BUT", "DUR", "ICI",
+    "BUS", "ROI", "MER", "SKI", "MOI", "TOI", "VER", "VIS"
+  ];
+  let four [40]string := [
+    "LUNE", "VERT", "PIED", "PONT", "JUPE", "JOUR", "GRIS", "MOTO", "PARC",
+    "JOLI", "DEUX", "CINQ", "HUIT", "NEUF", "DOUX", "GROS", "FOUR", "BOIS",
+    "RIRE", "JEUX", "YEUX", "COUR", "VENT", "JUIN", "PULL", "MIDI", "KIWI",
+    "HIER", "VITE", "TAXI", "CUBE", "JOUE", "NOIX", "CHAT", "OURS", "LOUP",
+    "PAIN", "BLEU", "LAIT", "CIEL"
+  ];
+  let five [45]string := [
+    "VACHE", "POMME", "LIVRE", "AVION", "JAUNE", "ROBOT", "GLACE", "PLAGE",
+    "MAMAN", "BLANC", "FLEUR", "HERBE", "SOUPE", "TABLE", "MATIN", "NUAGE",
+    "PLUIE", "ORAGE", "HIVER", "LUNDI", "MARDI", "JEUDI", "CLOWN", "PIANO",
+    "STYLO", "TAPIS", "BOTTE", "HIBOU", "PANDA", "KOALA", "PIZZA", "DOUZE",
+    "FRUIT", "FRITE", "BIJOU", "PHOTO", "GENOU", "DOIGT", "FILLE", "CHAUD",
+    "FROID", "GRAND", "PETIT", "TIGRE", "TASSE"
+  ];
+  let six [32]string := [
+    "JARDIN", "BANANE", "CITRON", "BONBON", "MOUTON", "COCHON", "OISEAU",
+    "DRAGON", "GIRAFE", "CHEVAL", "BATEAU", "BALLON", "SOLEIL", "TREIZE",
+    "PAPIER", "BUREAU", "CHAISE", "BEURRE", "SALADE", "POULET", "JAMBON",
+    "DOUCHE", "MIROIR", "VIOLON", "PYJAMA", "BOUCHE", "JAMBES", "VIOLET",
+    "MARRON", "COUSIN", "FOURMI", "DESSIN"
+  ];
+  let seven [36]string := [
+    "FROMAGE", "VOITURE", "GUITARE", "CHEMISE", "MANTEAU", "CHEVEUX", "FAMILLE",
+    "CUISINE", "MUSIQUE", "VILLAGE", "FERMIER", "BONJOUR", "CHAPEAU", "CAROTTE",
+    "ABEILLE", "CHAMEAU", "DAUPHIN", "BISCUIT", "TABLEAU", "COULEUR", "TAMBOUR",
+    "PISCINE", "CAMPING", "JOURNAL", "COUTEAU", "PLAFOND", "CHAMBRE", "GALETTE",
+    "POIVRON", "GAZELLE", "JANVIER", "OCTOBRE", "AUTOMNE", "LICORNE", "ANIMAUX",
+    "DOCTEUR"
+  ];
+  if length = 3 {
+    return three[index];
+  }
+  if length = 4 {
+    return four[index];
+  }
+  if length = 5 {
+    return five[index];
+  }
+  if length = 6 {
+    return six[index];
+  }
+  return seven[index];
+}
+
+test "word_at gives words of the length asked for" {
+  let length int := SHORTEST_WORD;
+  while length <= LONGEST_WORD {
+    let i int := 0;
+    while i < word_count(length) {
+      assert_equal strings::length(word_at(length, i)), length;
+      i := i + 1;
+    }
+    length := length + 1;
+  }
+}
+
+func roll(dice *Dice, limit int) int {
+  dice.seed := remainder(dice.seed * 171 + 11213, 53125);
+  return dice.seed * limit / 53125;
+}
+
+test "roll stays below the limit" {
+  let dice Dice := Dice{seed: 1};
+  let i int := 0;
+  while i < 1000 {
+    let number int := roll(&dice, 5);
+    assert_true number >= 0 && number < 5;
+    i := i + 1;
+  }
+}
+
+func letter_of(word string, index int) int {
+  return strings::code(strings::letter(word, index));
+}
+
+func tiles_spell_word(puzzle *Puzzle) bool {
+  let i int := 0;
+  while i < puzzle.length {
+    if puzzle.tiles[i] != letter_of(puzzle.word, i) {
+      return false;
+    }
+    i := i + 1;
+  }
+  return true;
+}
+
+func swap_tiles(puzzle *Puzzle, first int, second int) {
+  let letter int := puzzle.tiles[first];
+  puzzle.tiles[first] := puzzle.tiles[second];
+  puzzle.tiles[second] := letter;
+}
+
+func clear_boxes(puzzle *Puzzle) {
+  let i int := 0;
+  while i < LONGEST_WORD {
+    puzzle.boxes[i] := NO_TILE;
+    i := i + 1;
+  }
+  puzzle.filled := 0;
+}
+
+func new_puzzle(word string, dice *Dice) Puzzle {
+  let puzzle Puzzle := Puzzle{word: word, length: strings::length(word)};
+  clear_boxes(&puzzle);
+  let i int := 0;
+  while i < puzzle.length {
+    puzzle.tiles[i] := letter_of(word, i);
+    i := i + 1;
+  }
+  while tiles_spell_word(&puzzle) {
+    i := puzzle.length - 1;
+    while i > 0 {
+      swap_tiles(&puzzle, i, roll(dice, i + 1));
+      i := i - 1;
+    }
+  }
+  return puzzle;
+}
+
+test "new_puzzle never shows the word itself" {
+  let dice Dice := Dice{seed: 1};
+  let i int := 0;
+  while i < 200 {
+    let puzzle Puzzle := new_puzzle("ZOO", &dice);
+    assert_false tiles_spell_word(&puzzle);
+    i := i + 1;
+  }
+}
+
+test "new_puzzle keeps all the letters" {
+  let dice Dice := Dice{seed: 1};
+  let puzzle Puzzle := new_puzzle("LIT", &dice);
+  let sum int := puzzle.tiles[0] + puzzle.tiles[1] + puzzle.tiles[2];
+  assert_equal sum, 76 + 73 + 84;
+}
+
+test "new_puzzle starts with empty boxes" {
+  let dice Dice := Dice{seed: 1};
+  let puzzle Puzzle := new_puzzle("LIT", &dice);
+  assert_equal puzzle.filled, 0;
+  assert_equal puzzle.boxes[0], NO_TILE;
+}
+
+func is_used(puzzle *Puzzle, tile int) bool {
+  let i int := 0;
+  while i < puzzle.filled {
+    if puzzle.boxes[i] = tile {
+      return true;
+    }
+    i := i + 1;
+  }
+  return false;
+}
+
+func length_of_word(place int) int {
+  return SHORTEST_WORD + place / 2;
+}
+
+test "length_of_word starts with the shortest words" {
+  assert_equal length_of_word(0), SHORTEST_WORD;
+}
+
+test "length_of_word ends with the longest words" {
+  assert_equal length_of_word(WORDS_IN_A_ROUND - 1), LONGEST_WORD;
+}
+
+func start_puzzle(round *Round) {
+  let word string :=
+      word_at(length_of_word(round.stars), round.words[round.stars]);
+  round.puzzle := new_puzzle(word, &round.dice);
+  round.state := PLAYING;
+  round.refused_tile := NO_TILE;
+}
+
+func is_chosen(round *Round, place int, index int) bool {
+  let i int := 0;
+  while i < place {
+    if length_of_word(i) = length_of_word(place) && round.words[i] = index {
+      return true;
+    }
+    i := i + 1;
+  }
+  return false;
+}
+
+func choose_words(round *Round) {
+  let place int := 0;
+  while place < WORDS_IN_A_ROUND {
+    let count int := word_count(length_of_word(place));
+    let index int := roll(&round.dice, count);
+    while is_chosen(round, place, index) {
+      index := roll(&round.dice, count);
+    }
+    round.words[place] := index;
+    place := place + 1;
+  }
+}
+
+test "choose_words never repeats a word in a round" {
+  let round Round := Round{dice: Dice{seed: 1}};
+  let i int := 0;
+  while i < 200 {
+    choose_words(&round);
+    let place int := 0;
+    while place < WORDS_IN_A_ROUND {
+      assert_false is_chosen(&round, place, round.words[place]);
+      place := place + 1;
+    }
+    i := i + 1;
+  }
+}
+
+test "choose_words can give every short word" {
+  let round Round := Round{dice: Dice{seed: 1}};
+  let seen [30]bool;
+  let i int := 0;
+  while i < 500 {
+    choose_words(&round);
+    let index int := round.words[0];
+    seen[index] := true;
+    i := i + 1;
+  }
+  i := 0;
+  while i < WORDS_OF_3 {
+    assert_true seen[i];
+    i := i + 1;
+  }
+}
+
+func new_round(seed int) Round {
+  let round Round := Round{dice: Dice{seed: remainder(seed, 53125)}};
+  choose_words(&round);
+  start_puzzle(&round);
+  return round;
+}
+
+test "new_round starts with a short word and no stars" {
+  let round Round := new_round(1);
+  assert_equal round.puzzle.length, 3;
+  assert_equal round.stars, 0;
+  assert_equal round.state, PLAYING;
+}
+
+func pick_tile(round *Round, tile int) {
+  if round.state != PLAYING || is_used(&round.puzzle, tile) {
+    return;
+  }
+  let box int := round.puzzle.filled;
+  if round.puzzle.tiles[tile] != letter_of(round.puzzle.word, box) {
+    round.refused_tile := tile;
+    round.seconds_left := REFUSED_SECONDS;
+    return;
+  }
+  round.refused_tile := NO_TILE;
+  round.puzzle.boxes[box] := tile;
+  round.puzzle.filled := box + 1;
+  if round.puzzle.filled = round.puzzle.length {
+    round.state := RIGHT;
+    round.stars := round.stars + 1;
+    round.seconds_left := MESSAGE_SECONDS;
+  }
+}
+
+test "pick_tile puts the right letter in the box" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 1);
+  assert_equal round.puzzle.boxes[0], 1;
+  assert_equal round.puzzle.filled, 1;
+}
+
+test "pick_tile refuses a wrong letter" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 2);
+  assert_equal round.puzzle.filled, 0;
+  assert_equal round.refused_tile, 2;
+}
+
+test "pick_tile forgets the refused letter after a right one" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 2);
+  pick_tile(&round, 1);
+  assert_equal round.refused_tile, NO_TILE;
+  assert_equal round.puzzle.filled, 1;
+}
+
+test "pick_tile does not use a tile twice" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 1);
+  pick_tile(&round, 1);
+  assert_equal round.puzzle.filled, 1;
+  assert_equal round.refused_tile, NO_TILE;
+}
+
+func pick_letter(round *Round, letter int) {
+  if letter >= 97 && letter <= 122 {
+    letter := letter - 32;
+  }
+  let i int := 0;
+  while i < round.puzzle.length {
+    if round.puzzle.tiles[i] = letter && !is_used(&round.puzzle, i) {
+      pick_tile(round, i);
+      return;
+    }
+    i := i + 1;
+  }
+}
+
+test "pick_letter gives a star for the right word" {
+  let round Round := new_round(1);
+  round.puzzle := new_puzzle("LIT", &round.dice);
+  pick_letter(&round, 76);
+  pick_letter(&round, 73);
+  pick_letter(&round, 84);
+  assert_equal round.state, RIGHT;
+  assert_equal round.stars, 1;
+}
+
+test "pick_letter accepts small letters" {
+  let round Round := new_round(1);
+  round.puzzle := new_puzzle("LIT", &round.dice);
+  pick_letter(&round, 108);
+  assert_equal round.puzzle.filled, 1;
+}
+
+test "pick_letter ignores a letter that is not there" {
+  let round Round := new_round(1);
+  round.puzzle := new_puzzle("LIT", &round.dice);
+  pick_letter(&round, 90);
+  assert_equal round.puzzle.filled, 0;
+}
+
+test "pick_letter uses both tiles of a double letter" {
+  let round Round := new_round(1);
+  round.puzzle := new_puzzle("ZOO", &round.dice);
+  pick_letter(&round, 90);
+  pick_letter(&round, 79);
+  pick_letter(&round, 79);
+  assert_equal round.state, RIGHT;
+}
+
+func next_word(round *Round) {
+  if round.state != RIGHT {
+    return;
+  }
+  if round.stars >= WORDS_IN_A_ROUND {
+    round.state := FINISHED;
+    return;
+  }
+  start_puzzle(round);
+}
+
+func play_again(round *Round) {
+  if round.state != FINISHED {
+    return;
+  }
+  round.stars := 0;
+  choose_words(round);
+  start_puzzle(round);
+}
+
+func solve(round *Round) {
+  let i int := 0;
+  while i < round.puzzle.length {
+    pick_letter(round, letter_of(round.puzzle.word, i));
+    i := i + 1;
+  }
+}
+
+test "next_word waits for the right word" {
+  let round Round := new_round(1);
+  let word string := round.puzzle.word;
+  next_word(&round);
+  assert_equal round.puzzle.word, word;
+}
+
+test "next_word gives longer words after some stars" {
+  let round Round := new_round(1);
+  while round.stars < 3 {
+    solve(&round);
+    next_word(&round);
+  }
+  assert_equal round.puzzle.length, 4;
+}
+
+test "next_word finishes after ten words" {
+  let round Round := new_round(1);
+  let i int := 0;
+  while i < WORDS_IN_A_ROUND {
+    solve(&round);
+    next_word(&round);
+    i := i + 1;
+  }
+  assert_equal round.state, FINISHED;
+  assert_equal round.stars, 10;
+}
+
+test "play_again starts a new round" {
+  let round Round := new_round(1);
+  round.state := FINISHED;
+  round.stars := 10;
+  play_again(&round);
+  assert_equal round.state, PLAYING;
+  assert_equal round.stars, 0;
+}
+
+func update(round *Round, seconds float) {
+  if round.state != RIGHT && round.refused_tile = NO_TILE {
+    return;
+  }
+  round.seconds_left := round.seconds_left - seconds;
+  if round.seconds_left > 0.0 {
+    return;
+  }
+  round.refused_tile := NO_TILE;
+  next_word(round);
+}
+
+test "update gives the next word after a right word" {
+  let round Round := new_round(1);
+  solve(&round);
+  update(&round, 2.0);
+  assert_equal round.state, PLAYING;
+  assert_equal round.stars, 1;
+  assert_equal round.puzzle.filled, 0;
+}
+
+test "update shows the right word for a moment" {
+  let round Round := new_round(1);
+  solve(&round);
+  update(&round, 0.5);
+  assert_equal round.state, RIGHT;
+}
+
+test "update shows the refused letter for a moment" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 2);
+  update(&round, 0.5);
+  assert_equal round.refused_tile, 2;
+}
+
+test "update keeps the right letters after a refused one" {
+  let round Round := new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  pick_tile(&round, 1);
+  pick_tile(&round, 2);
+  update(&round, 2.0);
+  assert_equal round.refused_tile, NO_TILE;
+  assert_equal round.puzzle.filled, 1;
+}

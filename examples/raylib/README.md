@@ -1,15 +1,19 @@
-# Pong with raylib
+# Games with raylib
 
-A small game that calls [raylib](https://www.raylib.com), a C library, through
-`dep`.
+Two small games that call [raylib](https://www.raylib.com), a C library, through
+`dep`: Pong, and a French word game for children.
 
 ```sh
 ./examples/raylib/setup.sh
 swa run examples/raylib/pong.swa
+swa run examples/raylib/words.swa
 ```
 
 `setup.sh` downloads raylib 5.5 for Linux on x86_64 into `vendor`, which git
-ignores.
+ignores. It also downloads [Andika](https://software.sil.org/andika/), a free
+font made for children who learn to read, for the word game.
+
+## Pong
 
 | Key | Does |
 |---|---|
@@ -31,6 +35,24 @@ swa build pong.swa --release
 The program finds raylib in the `vendor` folder next to it, so copy both to
 move the game.
 
+## Trouve le mot
+
+The letters of a French word are mixed up, and the player puts them back in
+order. It is made for a child of about 7: there is no clock and no way to lose.
+
+| Input | Does |
+|---|---|
+| click on a letter, or type it | put it in the next box |
+| click, or space | play again at the end |
+| escape | close the window |
+
+A wrong letter turns orange and stays where it is. Each word gives a star, and
+the next word comes by itself. A round has 10 words, from 3 letters at the start
+to 7 at the end, chosen at random among 183 usual words. To change the words,
+edit `word_at` in `word_rules.swa`: capital letters without accents, and no word
+whose letters also make another one, such as CHIEN and NICHE. When you add a
+word, change the size of the list and its count, such as `WORDS_OF_3`.
+
 ## Files
 
 - `raylib.swa` declares the raylib functions that the game uses. They are called
@@ -40,6 +62,10 @@ move the game.
   The speeds and sizes are at the top. `swa test examples/raylib/rules.swa` does
   not need raylib.
 - `pong.swa` reads the keyboard and draws.
+- `word_rules.swa` is the word game without a window: the words, the mixing and
+  the stars. `swa test examples/raylib/word_rules.swa` does not need raylib.
+- `font.swa` loads the letters of Andika and draws text with them.
+- `words.swa` reads the mouse and the keyboard, and draws the word game.
 
 raylib functions that take or return a struct by value, such as `DrawTexture` or
 `GetMousePosition`, cannot be declared yet. A `Color` works as an `int` because

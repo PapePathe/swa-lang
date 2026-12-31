@@ -681,6 +681,73 @@ TEST_F(CliTest, Pong_Example_Rules) {
                  "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(CliTest, Word_Game_Example_Rules) {
+  std::string out, err;
+  EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
+                             "/examples/raylib/word_rules.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(
+      out,
+      "[RUN] swa_test_remainder_of_a_division\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_remainder_of_an_exact_division\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_word_at_gives_words_of_the_length_asked_for\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_roll_stays_below_the_limit\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_new_puzzle_never_shows_the_word_itself\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_new_puzzle_keeps_all_the_letters\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_new_puzzle_starts_with_empty_boxes\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_length_of_word_starts_with_the_shortest_words\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_length_of_word_ends_with_the_longest_words\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_choose_words_never_repeats_a_word_in_a_round\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_choose_words_can_give_every_short_word\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_new_round_starts_with_a_short_word_and_no_stars\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_tile_puts_the_right_letter_in_the_box\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_tile_refuses_a_wrong_letter\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_tile_forgets_the_refused_letter_after_a_right_one\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_tile_does_not_use_a_tile_twice\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_gives_a_star_for_the_right_word\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_accepts_small_letters\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_ignores_a_letter_that_is_not_there\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_uses_both_tiles_of_a_double_letter\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_next_word_waits_for_the_right_word\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_next_word_gives_longer_words_after_some_stars\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_next_word_finishes_after_ten_words\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_play_again_starts_a_new_round\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_update_gives_the_next_word_after_a_right_word\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_update_shows_the_right_word_for_a_moment\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_update_shows_the_refused_letter_for_a_moment\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_update_keeps_the_right_letters_after_a_refused_one\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(CliTest, Postgres_Example_Tests) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
