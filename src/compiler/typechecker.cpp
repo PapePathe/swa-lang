@@ -1,4 +1,5 @@
 #include <ast/any.h>
+#include <ast/constant.h>
 #include <ast/symboltable.h>
 #include <ast/type.h>
 #include <ast/visitor.h>
@@ -488,14 +489,13 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   }
 
   if (expr->Constant) {
-    if (canBeConstant(expr->T.get()) &&
-        !IsConstantExpression(expr->Value.get())) {
+    if (canBeConstant(expr->T.get()) && !isConstant(expr->Value.get())) {
       errors.push_back(ConstantNotKnown(expr->Value->span));
     }
     return;
   }
 
-  if (functionDepth == 0 && !IsConstantExpression(expr->Value.get())) {
+  if (functionDepth == 0 && !isConstant(expr->Value.get())) {
     errors.push_back(GlobalNotConstant(expr->Value->span));
   }
 }
@@ -1635,53 +1635,6 @@ void TypeCheckVisitor::Visit(Test_Expr *expr) {
   --functionDepth;
 }
 
-bool TypeCheckVisitor::IsConstantExpression(const Expr *expr) const {
-  if (auto *any = dynamic_cast<const ToAnyExpr *>(expr)) {
-    return IsConstantExpression(any->Value.get());
-  }
-
-  const bool isArray =
-      expr->datatype && expr->datatype->GetKind() == TypeKind::Array;
-  if (auto *name = dynamic_cast<const IdExpr *>(expr)) {
-    return name->Constant;
-  }
-  if (isArray && !dynamic_cast<const Array_Init_Expr *>(expr)) {
-    return false;
-  }
-
-  if (auto *error = dynamic_cast<const ErrorExpr *>(expr)) {
-    return dynamic_cast<const StrExpr *>(error->Message.get());
-  }
-
-  if (dynamic_cast<const NumberExpr *>(expr) ||
-      dynamic_cast<const ByteExpr *>(expr) ||
-      dynamic_cast<const ZeroExpr *>(expr) ||
-      dynamic_cast<const FloatExpr *>(expr) ||
-      dynamic_cast<const StrExpr *>(expr) ||
-      dynamic_cast<const BoolExpr *>(expr)) {
-    return true;
-  }
-
-  if (auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr)) {
-    return IsConstantExpression(minus->Right.get());
-  }
-
-  if (const auto *arithmetic = dynamic_cast<const ArithmeticExpr *>(expr)) {
-    return IsConstantExpression(arithmetic->Left.get()) &&
-           IsConstantExpression(arithmetic->Right.get());
-  }
-
-  if (auto *array = dynamic_cast<const Array_Init_Expr *>(expr)) {
-    for (const auto &element : array->Elements) {
-      if (!IsConstantExpression(element.get())) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  return false;
-}
 void TypeCheckVisitor::Visit(Assert_Equal_Expr *expr) {
   ValidateComparison(expr->Left, expr->Right, expr->span, "=", true);
 }

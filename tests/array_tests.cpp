@@ -441,6 +441,20 @@ TEST_F(JITOutputTest, Array_Maths_On_Matrix_Rows) {
   assertSwaOutput(program, "11 55 3 15 10");
 }
 
+TEST_F(JITOutputTest, Array_Maths_On_A_Constant_In_A_Matrix) {
+  std::string program = R"(
+    dialect:english;
+    const ROW [2]int := [1, 2];
+    start() int {
+      let grid [2][2]int := [ROW * 2, [3, 4]];
+      print(grid);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[[2, 4], [3, 4]]");
+}
+
 TEST_F(JITOutputTest, Array_Maths_On_Large_Arrays) {
   std::string program = R"(
     dialect:english;

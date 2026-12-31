@@ -2259,6 +2259,28 @@ TEST_F(CliTest, Run_And_Test_Write_No_Files) {
   EXPECT_EQ(files, std::vector<std::string>{"examples"});
 }
 
+TEST_F(CliTest, Array_Maths_On_A_Constant_Is_Generated_Once) {
+  auto path = writeSource("matrix.swa", R"(
+    dialect:english;
+    const ROW [2]int := [1, 2];
+    start() int {
+      let grid [2][2]int := [ROW * 2, [3, 4]];
+      return grid[0][0] - 2;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"run", path, "--emit-llvm"}, out, err), 0) << out;
+
+  std::ifstream file("matrix.ll");
+  std::string ir((std::istreambuf_iterator<char>(file)), {});
+  const std::string multiplication = "= mul <2 x i32>";
+  const size_t first = ir.find(multiplication);
+  ASSERT_NE(first, std::string::npos) << ir;
+  EXPECT_EQ(ir.find(multiplication, first + 1), std::string::npos) << ir;
+}
+
 TEST_F(CliTest, Emit_LLVM) {
   auto path = writeSource("hello.swa", R"(
     dialect:english;
