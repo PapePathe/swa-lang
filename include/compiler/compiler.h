@@ -10,7 +10,14 @@
 #include <set>
 #include <string>
 
+class SwaCompilerDriver;
+
 class SwaCompiler {
+private:
+  std::unique_ptr<SwaCompilerDriver> compile(const std::string &source,
+                                             const std::string &sourceName,
+                                             SourceManager &sm, bool testMode);
+
 public:
   bool Debug = false;
   bool EmitDebugInfo = false;
