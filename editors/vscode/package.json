@@ -1,8 +1,8 @@
 {
   "name": "swa-vscode",
   "displayName": "Swa",
-  "description": "Syntax highlighting for the Swa programming language, in all its dialects.",
-  "version": "0.1.0",
+  "description": "Syntax highlighting and Run, Build and Test commands for the Swa programming language, in all its dialects.",
+  "version": "0.2.0",
   "publisher": "papepathe",
   "repository": {
     "type": "git",
@@ -15,6 +15,20 @@
   "categories": [
     "Programming Languages"
   ],
+  "main": "./extension.js",
+  "capabilities": {
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Programs can only run from files on this computer."
+    },
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Programs can only run in a trusted folder.",
+      "restrictedConfigurations": [
+        "swa.compilerPath"
+      ]
+    }
+  },
   "contributes": {
     "languages": [
       {
@@ -35,11 +49,125 @@
         "scopeName": "source.swa",
         "path": "./syntaxes/swa.tmLanguage.json"
       }
+    ],
+    "commands": [
+      {
+        "command": "swa.run",
+        "title": "Run File",
+        "category": "Swa",
+        "icon": "$(play)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "swa.test",
+        "title": "Test File",
+        "category": "Swa",
+        "icon": "$(beaker)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "swa.build",
+        "title": "Build File",
+        "category": "Swa",
+        "icon": "$(tools)",
+        "enablement": "isWorkspaceTrusted"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "swa.run",
+          "when": "isWorkspaceTrusted && resourceLangId == swa",
+          "group": "navigation@1"
+        },
+        {
+          "command": "swa.test",
+          "when": "isWorkspaceTrusted && resourceLangId == swa",
+          "group": "navigation@2"
+        },
+        {
+          "command": "swa.build",
+          "when": "isWorkspaceTrusted && resourceLangId == swa",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "swa.run",
+          "when": "editorLangId == swa"
+        },
+        {
+          "command": "swa.test",
+          "when": "editorLangId == swa"
+        },
+        {
+          "command": "swa.build",
+          "when": "editorLangId == swa"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Swa",
+      "properties": {
+        "swa.compilerPath": {
+          "type": "string",
+          "default": "swa",
+          "scope": "machine-overridable",
+          "markdownDescription": "The Swa compiler: a command such as `swa`, or a full path such as `/usr/bin/swa`."
+        }
+      }
+    },
+    "taskDefinitions": [
+      {
+        "type": "swa",
+        "required": [
+          "command",
+          "file"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "run",
+              "test",
+              "build"
+            ],
+            "description": "What to do with the file"
+          },
+          "file": {
+            "type": "string",
+            "description": "The full path of the Swa file"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "swa",
+        "label": "Swa compiler",
+        "owner": "swa",
+        "source": "swa",
+        "severity": "error",
+        "applyTo": "allDocuments",
+        "fileLocation": "absolute",
+        "pattern": [
+          {
+            "regexp": "^(?:\\x1b\\[[0-9;]*m)*[^\\x1b:]+(?:\\x1b\\[[0-9;]*m)*: (.+)$",
+            "message": 1
+          },
+          {
+            "regexp": "^\\s+--> (.+):(\\d+):(\\d+)\\s*$",
+            "file": 1,
+            "line": 2,
+            "column": 3
+          }
+        ]
+      }
     ]
   },
   "scripts": {
     "grammar": "node scripts/grammar.js",
-    "test": "node scripts/grammar.js --check && node --test test/grammar.test.js",
+    "test": "node scripts/grammar.js --check && node --test test/grammar.test.js test/problems.test.js",
     "package": "npx --yes @vscode/vsce package --skip-license"
   },
   "devDependencies": {
