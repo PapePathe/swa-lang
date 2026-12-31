@@ -569,6 +569,70 @@ TEST_F(CliTest, Sqlite_Example) {
                  "friends in the table: 1\n");
 }
 
+TEST_F(CliTest, Custom_Map_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/maps/custom.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "Moussa is 15\n"
+                 "after remove: this name is not in the map\n"
+                 "Awa is 12\n"
+                 "Fatou is 9\n");
+}
+
+TEST_F(CliTest, Custom_Map_Example_Tests) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/maps/custom.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_set_then_get\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_set_replaces_the_value\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_get_a_missing_name\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_has\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_remove_the_first_name\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_remove_the_only_name\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_remove_a_missing_name\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_release\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Release_Map_Example) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"run", std::string(SWA_SOURCE_DIR) + "/examples/maps/release.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "before release: 2 ages\n"
+                 "after release: 0 ages\n");
+}
+
+TEST_F(CliTest, Release_Map_Example_Tests) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/maps/release.swa"},
+          out, err),
+      0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_release\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_write_after_release\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_release_an_empty_map\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(CliTest, Slice_Of_Structs_Example) {
   std::string out, err;
   EXPECT_EQ(
