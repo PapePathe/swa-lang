@@ -20,7 +20,11 @@ const FILE string := "vendor/Andika-Bold.ttf";
 const FILE_FROM_ROOT string := "examples/raylib/vendor/Andika-Bold.ttf";
 
 const FIRST_LETTER int := 32;
-const LETTERS int := 224;
+const LETTERS int := 226;
+const LATIN_LETTERS int := 224;
+const CAPITAL_OE int := 338;
+const SMALL_OE int := 339;
+const NO_LETTER int := -1;
 const LOADED_HEIGHT int := 128;
 const MOST_PIXELS int := 32768;
 
@@ -54,7 +58,7 @@ struct Glyph {
 }
 
 struct Glyphs {
-  at [224]Glyph,
+  at [226]Glyph,
 }
 
 struct FontLetter {
@@ -67,7 +71,7 @@ struct FontLetter {
 }
 
 struct Font {
-  letters [224]FontLetter,
+  letters [226]FontLetter,
 }
 
 func load_texture(glyph *Glyph, pixels *Pixels) int {
@@ -107,6 +111,35 @@ func find_file() string {
   return FILE;
 }
 
+func letter_at(index int) int {
+  if index < LATIN_LETTERS {
+    return FIRST_LETTER + index;
+  }
+  return CAPITAL_OE + index - LATIN_LETTERS;
+}
+
+func index_of(letter int) int {
+  if letter = CAPITAL_OE || letter = SMALL_OE {
+    return LATIN_LETTERS + letter - CAPITAL_OE;
+  }
+  if letter < FIRST_LETTER || letter >= FIRST_LETTER + LATIN_LETTERS {
+    return NO_LETTER;
+  }
+  return letter - FIRST_LETTER;
+}
+
+test "index_of finds every letter of the font" {
+  let index int := 0;
+  while index < LETTERS {
+    assert_equal index_of(letter_at(index)), index;
+    index := index + 1;
+  }
+}
+
+test "index_of a letter that is not in the font" {
+  assert_equal index_of(960), NO_LETTER;
+}
+
 func load(font *Font) error {
   let path string := find_file();
   if !FileExists(path) {
@@ -117,16 +150,21 @@ func load(font *Font) error {
   if data = zero {
     return error("vendor/Andika-Bold.ttf cannot be read");
   }
-  let every_letter *int := zero;
+  let letters [226]int;
+  let i int := 0;
+  while i < LETTERS {
+    letters[i] := letter_at(i);
+    i := i + 1;
+  }
   let glyphs *Glyphs :=
-      LoadFontData(data, bytes, LOADED_HEIGHT, every_letter, LETTERS, 0);
+      LoadFontData(data, bytes, LOADED_HEIGHT, &letters[0], LETTERS, 0);
   UnloadFileData(data);
   if glyphs = zero {
     return error("vendor/Andika-Bold.ttf is not a font: run examples/raylib/setup.sh again");
   }
 
   let pixels Pixels;
-  let i int := 0;
+  i := 0;
   while i < LETTERS {
     let glyph *Glyph := &glyphs.at[i];
     font.letters[i].advance := floats::from_int(glyph.advance);
@@ -185,8 +223,8 @@ func write(font *Font, text string, x float, y float, scale float,
     if count = 0 {
       return x;
     }
-    let index int := letter - FIRST_LETTER;
-    if index >= 0 && index < LETTERS {
+    let index int := index_of(letter);
+    if index != NO_LETTER {
       if visible && font.letters[index].texture != 0 {
         draw_glyph(&font.letters[index], x, y, scale);
       }
@@ -232,8 +270,8 @@ func draw_centered(font *Font, text string, center int, y int, height int,
 
 func draw_letter(font *Font, letter int, center int, y int, height int,
                  paint int) {
-  let index int := letter - FIRST_LETTER;
-  if index < 0 || index >= LETTERS {
+  let index int := index_of(letter);
+  if index = NO_LETTER {
     return;
   }
   let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);

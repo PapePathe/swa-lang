@@ -451,6 +451,13 @@ test "pick_letter accepts E when only É is left" {
   assert_equal round.puzzle.filled, 1;
 }
 
+test "pick_letter accepts O for Œ" {
+  let round Round := new_round(word_lists::SURPRISE, 1);
+  round.puzzle := new_puzzle("ŒUF", &round.dice);
+  pick_letter(&round, 111);
+  assert_equal round.puzzle.filled, 1;
+}
+
 test "pick_letter does not take E for É when both are there" {
   let round Round := new_round(word_lists::SURPRISE, 1);
   round.puzzle := new_puzzle("ÉCOLE", &round.dice);
