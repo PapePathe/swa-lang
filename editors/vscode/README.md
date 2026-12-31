@@ -4,8 +4,8 @@ Syntax highlighting for `.swa` files, in every dialect: English, French,
 Malinke, Soussou, Wolof, Igbo, Swahili and Yoruba.
 
 The first line of a file, such as `dialect:english;` or `làkk:wolof;`, chooses
-the words that are coloured. Without that line, only strings, bytes and numbers
-are coloured.
+the words that are coloured. Without that line, only comments, strings, bytes
+and numbers are coloured.
 
 ## Install
 

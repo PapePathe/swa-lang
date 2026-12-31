@@ -105,6 +105,7 @@ function dialectRules(dialect, keywords) {
       },
       end: "(?!)",
       patterns: [
+        include("comments"),
         include(`${dialect}-print-format`),
         include(`${dialect}-definitions`),
         keywordRule,
@@ -186,7 +187,12 @@ function dialectRules(dialect, keywords) {
         {
           begin: "(?<=\\))\\s+\\(",
           end: "\\)",
-          patterns: [keywordRule, typeName, include("operators")],
+          patterns: [
+            include("comments"),
+            keywordRule,
+            typeName,
+            include("operators"),
+          ],
         },
       ],
     },
@@ -194,6 +200,9 @@ function dialectRules(dialect, keywords) {
 }
 
 const SHARED_RULES = {
+  comments: {
+    patterns: [{ name: "comment.line.number-sign.swa", match: "#.*$" }],
+  },
   literals: {
     patterns: [
       {
@@ -265,6 +274,7 @@ function buildGrammar(dialects) {
     scopeName: "source.swa",
     patterns: [
       ...[...dialects.keys()].map((dialect) => include(`${dialect}-file`)),
+      include("comments"),
       include("literals"),
     ],
     repository: { ...repository, ...SHARED_RULES },
