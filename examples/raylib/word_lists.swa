@@ -7,8 +7,8 @@ const WORDS_IN_A_THEME int := 15;
 const SHORTEST_WORD int := 3;
 const LONGEST_WORD int := 7;
 
-const WORDS_OF_3 int := 37;
-const WORDS_OF_4 int := 47;
+const WORDS_OF_3 int := 39;
+const WORDS_OF_4 int := 51;
 const WORDS_OF_5 int := 53;
 const WORDS_OF_6 int := 40;
 const WORDS_OF_7 int := 42;
@@ -27,12 +27,12 @@ func theme_word(theme int, index int) string {
     "DEMAIN", "SOIRÉE", "BONJOUR", "BONSOIR", "PLAISIR", "JOURNÉE", "BIENTÔT"
   ];
   let friends [15]string := [
-    "AMI", "JEU", "RIRE", "FÊTE", "JOUER", "AIDER", "CÂLIN", "COPAIN", "COPINE",
-    "GENTIL", "PARLER", "AMITIÉ", "PARTAGE", "SOURIRE", "INVITER"
+    "AMI", "JEU", "RIRE", "FÊTE", "CŒUR", "JOUER", "AIDER", "CÂLIN", "COPAIN",
+    "COPINE", "GENTIL", "PARLER", "AMITIÉ", "PARTAGE", "SOURIRE"
   ];
   let family [15]string := [
-    "PAPA", "PAPI", "FILS", "MÈRE", "PÈRE", "BÉBÉ", "MAMAN", "MAMIE", "TANTE",
-    "ONCLE", "FILLE", "FRÈRE", "COUSIN", "COUSINE", "PARENTS"
+    "PAPA", "PAPI", "FILS", "MÈRE", "PÈRE", "BÉBÉ", "SŒUR", "MAMAN", "MAMIE",
+    "TANTE", "ONCLE", "FILLE", "FRÈRE", "COUSIN", "COUSINE"
   ];
   let school [15]string := [
     "LIRE", "STYLO", "LIVRE", "GOMME", "COLLE", "ÉCOLE", "ÉLÈVE", "RÈGLE",
@@ -43,8 +43,8 @@ func theme_word(theme int, index int) string {
     "ZÈBRE", "GIRAFE", "COCHON", "CHÈVRE", "ABEILLE", "POISSON"
   ];
   let food [15]string := [
-    "RIZ", "PAIN", "LAIT", "POMME", "SOUPE", "PIZZA", "CRÊPE", "PÂTES",
-    "BANANE", "TOMATE", "POULET", "SALADE", "GÂTEAU", "FROMAGE", "CAROTTE"
+    "RIZ", "ŒUF", "PAIN", "LAIT", "POMME", "SOUPE", "PIZZA", "CRÊPE", "PÂTES",
+    "BANANE", "TOMATE", "SALADE", "GÂTEAU", "FROMAGE", "CAROTTE"
   ];
   if theme = 0 {
     return greetings[index];
@@ -94,19 +94,19 @@ func word_count(length int) int {
 }
 
 func word_at(length int, index int) string {
-  let three [37]string := [
+  let three [39]string := [
     "RIZ", "FEU", "EAU", "COQ", "JUS", "ZOO", "DOS", "BOL", "MUR", "JEU", "OIE",
     "BEC", "OUI", "RUE", "FIL", "COU", "SIX", "DIX", "BON", "BUT", "DUR", "ICI",
     "BUS", "ROI", "MER", "SKI", "MOI", "TOI", "VER", "VIS", "ÉTÉ", "ÂNE", "CLÉ",
-    "THÉ", "FÉE", "BLÉ", "ÎLE"
+    "THÉ", "FÉE", "BLÉ", "ÎLE", "ŒUF", "ŒIL"
   ];
-  let four [47]string := [
+  let four [51]string := [
     "LUNE", "VERT", "PIED", "PONT", "JUPE", "JOUR", "GRIS", "MOTO", "PARC",
     "JOLI", "DEUX", "CINQ", "HUIT", "NEUF", "DOUX", "GROS", "FOUR", "BOIS",
     "RIRE", "JEUX", "YEUX", "COUR", "VENT", "JUIN", "PULL", "MIDI", "KIWI",
     "HIER", "VITE", "TAXI", "CUBE", "JOUE", "NOIX", "CHAT", "OURS", "LOUP",
     "PAIN", "BLEU", "LAIT", "CIEL", "FÊTE", "ZÉRO", "CAFÉ", "MÈRE", "PÈRE",
-    "TÊTE", "BÉBÉ"
+    "TÊTE", "BÉBÉ", "CŒUR", "SŒUR", "BŒUF", "NŒUD"
   ];
   let five [53]string := [
     "VACHE", "POMME", "LIVRE", "AVION", "JAUNE", "ROBOT", "GLACE", "PLAGE",

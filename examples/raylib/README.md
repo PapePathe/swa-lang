@@ -49,22 +49,22 @@ order. It is made for a child of about 7: there is no clock and no way to lose.
 | escape | close the window |
 
 The menu has six levels, each with a theme: greetings, friends, family, school,
-animals and food. The seventh, Surprise, mixes 219 usual words. A level has 8
+animals and food. The seventh, Surprise, mixes 225 usual words. A level has 8
 words chosen at random, the shortest first, and a finished level gets a star in
 the menu until the window closes.
 
-É and E are two different letters. On a keyboard without É, typing E picks É
-when no E is left, and a click always works.
+É and E are two different letters, and Œ is a single one. On a keyboard without
+them, typing E picks É when no E is left, and typing O picks Œ in the same way.
+A click always works.
 
 A wrong letter turns orange and stays where it is. After three mistakes on the
 same letter, the right one turns green and wiggles. Each word gives a star and
 some confetti, and the next word comes by itself.
 
 To change the words, edit `word_lists.swa`: capital letters, with their accents,
-from 3 to 7 letters. Œ is not in the font table, so CŒUR does not work. A theme
-has 15 words. In the lists of Surprise, avoid words whose letters also make
-another one, such as CHIEN and NICHE, and change the count, such as
-`WORDS_OF_3`, when you add a word.
+from 3 to 7 letters. A theme has 15 words. In the lists of Surprise, avoid words
+whose letters also make another one, such as CHIEN and NICHE, and change the
+count, such as `WORDS_OF_3`, when you add a word.
 
 ## Files
 
