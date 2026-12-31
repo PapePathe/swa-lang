@@ -132,10 +132,10 @@ static std::optional<KnownNumber> knownNumber(const Expr *expr) {
   return std::nullopt;
 }
 
-std::optional<std::vector<KnownNumber>> knownNumbers(const Expr *expr) {
+std::optional<std::vector<KnownNumber>> calculateConstant(const Expr *expr) {
   if (const auto *name = dynamic_cast<const IdExpr *>(expr);
       name && name->ConstantValue) {
-    return knownNumbers(name->ConstantValue);
+    return calculateConstant(name->ConstantValue);
   }
 
   const auto *array = dynamic_cast<const Array_Init_Expr *>(expr);
