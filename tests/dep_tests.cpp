@@ -39,6 +39,74 @@ TEST_F(JITOutputTest, Module_And_Program_Declare_Same_Dep_Function) {
   assertSwaOutput(program, "2.000000 2.000000");
 }
 
+TEST_F(JITOutputTest, Dep_Function_Declared_With_Another_Argument_Type) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func memcpy(to *byte, from *byte, length int64) *byte;
+    }
+    start() int {
+      let a byte := 'a';
+      let b byte;
+      memcpy(&b, &a, 1);
+      print(strings::code(b));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "97");
+}
+
+TEST_F(JITOutputTest, Dep_Function_Declared_With_Another_Return_Type) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func strlen(text string) int64;
+    }
+    start() int {
+      print(strlen("Awa"), strings::length("Fatou"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 5");
+}
+
+TEST_F(JITOutputTest, Dep_Function_Declared_Differently_With_A_List) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func memcpy(to *byte, from *byte, length int64) *byte;
+    }
+    start() int {
+      let ages []int;
+      let err error := ints::add(&ages, 36);
+      print(ages[0], err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "36 no error");
+}
+
+TEST_F(JITOutputTest, Dep_Function_Declared_Differently_With_A_Map) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func memcpy(to *int, from *int, length int64) *int;
+    }
+    start() int {
+      let ages map[string]int;
+      ages["Awa"] := 36;
+      let age int, err error := ages["Awa"];
+      print(age, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "36 no error");
+}
+
 TEST_F(JITOutputTest, Module_Functions_Need_The_Module_Name) {
   std::string program = R"(
     dialect:english;

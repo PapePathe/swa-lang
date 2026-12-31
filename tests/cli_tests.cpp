@@ -2326,6 +2326,35 @@ TEST_F(CliTest, Local_Dep_Library_Is_Relative_To_Its_Module) {
   EXPECT_EQ(out, "18");
 }
 
+TEST_F(CliTest, Release_Build_With_Two_Declarations_Of_A_Dep_Function) {
+  writeSource("counts.swa", R"(
+    dialect:english;
+    dep "c" {
+      func labs(number int) int;
+    }
+    func distance(number int) int {
+      return labs(number);
+    }
+  )");
+  auto path = writeSource("program.swa", R"(
+    dialect:english;
+    dep "c" {
+      func labs(number int64) int64;
+    }
+    start() int {
+      print(labs(-5000000000), counts::distance(7));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "5000000000 7");
+}
+
 TEST_F(CliTest, Missing_Local_Dep_Library) {
   writeSource("missing.swa", R"(dialect:english;
 dep "./vendor/nothing" {
