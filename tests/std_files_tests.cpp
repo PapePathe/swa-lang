@@ -223,3 +223,103 @@ TEST_F(FilesTest, Delete_Keeps_A_Folder) {
   assertSwaOutput(program, "the file cannot be deleted");
   EXPECT_TRUE(std::filesystem::exists(dir / "photos"));
 }
+
+TEST_F(FilesTest, Create_Folder) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::create_folder("photos") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_TRUE(std::filesystem::is_directory(dir / "photos"));
+}
+
+TEST_F(FilesTest, Create_Folder_Twice) {
+  std::filesystem::create_directory(dir / "photos");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::create_folder("photos"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the folder already exists");
+}
+
+TEST_F(FilesTest, Delete_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::delete_folder("photos") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_FALSE(std::filesystem::exists(dir / "photos"));
+}
+
+TEST_F(FilesTest, Delete_Folder_Keeps_A_Full_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("photos/awa.txt", "Awa");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::delete_folder("photos"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "the folder cannot be deleted, check that it is empty");
+  EXPECT_EQ(readFile("photos/awa.txt"), "Awa");
+}
+
+TEST_F(FilesTest, Is_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("notes.txt", "Awa");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::is_folder("photos"), files::is_folder("notes.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true false");
+}
+
+TEST_F(FilesTest, Is_Folder_With_A_Link) {
+  std::filesystem::create_directory(dir / "photos");
+  std::filesystem::create_directory_symlink(dir / "photos", dir / "link");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::is_folder("link"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+}
+
+TEST_F(FilesTest, Is_Folder_Without_Permission) {
+  std::filesystem::create_directory(dir / "secret");
+  std::filesystem::permissions(dir / "secret", std::filesystem::perms::none);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::is_folder("secret"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  std::filesystem::permissions(dir / "secret",
+                               std::filesystem::perms::owner_all);
+}
