@@ -1,0 +1,2053 @@
+{
+  "name": "Swa",
+  "scopeName": "source.swa",
+  "patterns": [
+    {
+      "include": "#english-file"
+    },
+    {
+      "include": "#french-file"
+    },
+    {
+      "include": "#malinke-file"
+    },
+    {
+      "include": "#soussou-file"
+    },
+    {
+      "include": "#wolof-file"
+    },
+    {
+      "include": "#igbo-file"
+    },
+    {
+      "include": "#swahili-file"
+    },
+    {
+      "include": "#yoruba-file"
+    },
+    {
+      "include": "#literals"
+    }
+  ],
+  "repository": {
+    "english-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dialect)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(english)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#english-print-format"
+        },
+        {
+          "include": "#english-definitions"
+        },
+        {
+          "include": "#english-keywords"
+        },
+        {
+          "include": "#english-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "english-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:break|continue|else|if|return|while)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dialect)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|or)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:func)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:struct)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:let)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:const|variadic)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|bool|byte|error|float|int|int64|map|string)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:false|true|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:main|start)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:print|print_f|size)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "english-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:print_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "english-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:func)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:struct)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "english-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#english-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:and|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|break|byte|const|continue|dep|dialect|else|error|false|float|func|if|int|int64|let|main|map|or|print|print_f|return|size|start|string|struct|test|true|variadic|while|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#english-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "french-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dialecte)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(french)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#french-print-format"
+        },
+        {
+          "include": "#french-definitions"
+        },
+        {
+          "include": "#french-keywords"
+        },
+        {
+          "include": "#french-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "french-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:arreter|continuer|retourner|si|sinon|tantque)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dialecte)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:et|ou)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:fonction)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:structure)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:variable)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:constante|variadique)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|booleen|chaine|decimal|entier|entier64|erreur|map|octet)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:faux|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:demarrer)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|taille)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "french-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "french-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:fonction)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:structure)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "french-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#french-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:afficher|afficher_f|any|arreter|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|booleen|chaine|constante|continuer|decimal|demarrer|dep|dialecte|entier|entier64|erreur|et|faux|fonction|map|octet|ou|retourner|si|sinon|structure|taille|tantque|test|variable|variadique|vrai|zero)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#french-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "malinke-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kan)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(malinke)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#malinke-print-format"
+        },
+        {
+          "include": "#malinke-definitions"
+        },
+        {
+          "include": "#malinke-keywords"
+        },
+        {
+          "include": "#malinke-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "malinke-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:lo|ni|segin|taanye|tuma|wala)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kan)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|walima)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:baara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:joyoro)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:atö)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:caaman|tintin)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|fili|jate|jate64|jatelen|map|octet|seben|tinyejate)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:foy|tinye|wouya)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:daminen)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:size|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "malinke-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "malinke-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:baara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:joyoro)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "malinke-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#malinke-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ani|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|atö|baara|caaman|daminen|dep|fili|foy|jate|jate64|jatelen|joyoro|kan|lo|map|ni|octet|seben|segin|size|taanye|test|tintin|tinye|tinyejate|tuma|wala|walima|wouya|yira|yira_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#malinke-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "soussou-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:khuien)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(soussou)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#soussou-print-format"
+        },
+        {
+          "include": "#soussou-definitions"
+        },
+        {
+          "include": "#soussou-keywords"
+        },
+        {
+          "include": "#soussou-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "soussou-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:be|gbilen|siga|ti|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:khuien)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:hanma|nun)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:wali)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:fokhi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kouicé)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:danyi|gbegbe)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|bool|desimali|foutoura|konti|konti64|map|octet|sèbèli)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:false|maba|true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:sodé)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:masen|masen_f|size)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "soussou-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:masen_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "soussou-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:wali)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:fokhi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "soussou-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#soussou-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|be|bool|danyi|dep|desimali|false|fokhi|foutoura|gbegbe|gbilen|hanma|khuien|konti|konti64|kouicé|maba|map|masen|masen_f|nun|octet|siga|size|sodé|sèbèli|test|ti|true|wali|xa|xamuara)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#soussou-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "wolof-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:làkk)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(wolof)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#wolof-print-format"
+        },
+        {
+          "include": "#wolof-definitions"
+        },
+        {
+          "include": "#wolof-keywords"
+        },
+        {
+          "include": "#wolof-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "wolof-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:delloo|feek|sudee|sudul|taxaw|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:làkk)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|mbaa)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:doxalin)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:mbooloo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dencukaay)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:bari|sax)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|bool|fukkeel|lëmm|lëmm64|map|mbind|njumte|octet)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dëgg|safaan|tus)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:tàmbali)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dayo|wone|wone_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "wolof-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:wone_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "wolof-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:doxalin)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:mbooloo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "wolof-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#wolof-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ak|any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bari|bool|dayo|delloo|dencukaay|dep|doxalin|dëgg|feek|fukkeel|làkk|lëmm|lëmm64|map|mbaa|mbind|mbooloo|njumte|octet|safaan|sax|sudee|sudul|taxaw|test|tus|tàmbali|wone|wone_f|wéy)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#wolof-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "igbo-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:oluasusu)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(igbo)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#igbo-print-format"
+        },
+        {
+          "include": "#igbo-definitions"
+        },
+        {
+          "include": "#igbo-keywords"
+        },
+        {
+          "include": "#igbo-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "igbo-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dika|gaba|kwụsị|maobu|oburu|weghachi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:oluasusu)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:mobu|na)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:oru)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:nhazi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ka)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ogidi|ogologo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|ederede|ezigha|map|mkpụrụ|njehie|ofe|onuogugu|onuogugu64)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:efu|ezigbo|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:mbido)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:deputa|deputa_f|nha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "igbo-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:deputa_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "igbo-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:oru)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:nhazi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "igbo-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#igbo-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|dep|deputa|deputa_f|dika|ederede|efu|ezigbo|ezigha|gaba|ka|kwụsị|maobu|map|mbido|mkpụrụ|mobu|na|nha|nhazi|njehie|oburu|ofe|ogidi|ogologo|oluasusu|onuogugu|onuogugu64|oru|test|weghachi|ụgha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#igbo-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "swahili-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:lahaja)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(swahili)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#swahili-print-format"
+        },
+        {
+          "include": "#swahili-definitions"
+        },
+        {
+          "include": "#swahili-keywords"
+        },
+        {
+          "include": "#swahili-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "swahili-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:endelea|kama|rudisha|sitisha|sivyo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:lahaja)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:au|na)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kazi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:muundo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:anuwai|thabiti)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|baiti|bool|desimali|kosa|maneno|map|namba|namba64)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kweli|sifuri|uongo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:anza)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:chapisha|chapisha_f|ukubwa)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "swahili-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:chapisha_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "swahili-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:kazi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:muundo)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "swahili-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#swahili-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:acha|anuwai|any|anza|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|au|baiti|bool|chapisha|chapisha_f|dep|desimali|endelea|kama|kazi|kosa|kweli|lahaja|maneno|map|muundo|na|namba|namba64|rudisha|sifuri|sitisha|sivyo|test|thabiti|ukubwa|uongo|wakati)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#swahili-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "yoruba-file": {
+      "begin": "^\\s*((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:èdè)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*(:)\\s*(yoruba)\\s*(;)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.dialect.swa"
+        },
+        "2": {
+          "name": "punctuation.separator.swa"
+        },
+        "3": {
+          "name": "constant.language.dialect.swa"
+        },
+        "4": {
+          "name": "punctuation.terminator.swa"
+        }
+      },
+      "end": "(?!)",
+      "patterns": [
+        {
+          "include": "#yoruba-print-format"
+        },
+        {
+          "include": "#yoruba-definitions"
+        },
+        {
+          "include": "#yoruba-keywords"
+        },
+        {
+          "include": "#yoruba-types"
+        },
+        {
+          "include": "#literals"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#operators"
+        }
+      ]
+    },
+    "yoruba-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:bí|dúró|míràn|nígbàtí|padà|tẹ̀síwájú)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dialect.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:èdè)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.dep.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dep)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.other.test.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:test)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "keyword.operator.wordlike.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:tàbí|àti)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:iṣẹ́)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.struct.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ètò)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.type.variable.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:jẹ́)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "storage.modifier.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:dandan|oríṣiríṣi)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.type.primitive.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|bool|byte|float|map|nọ́mbà|nọ́mbà64|àṣìṣe|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "constant.language.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:irọ́|òdo|òtítọ́)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "entity.name.function.main.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:bẹ̀rẹ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.builtin.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:tẹ̀jáde|tẹ̀jáde_f|ìwọ̀n)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "support.function.assert.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        }
+      ]
+    },
+    "yoruba-print-format": {
+      "begin": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:tẹ̀jáde_f)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s*\\(\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "support.function.builtin.swa"
+        },
+        "2": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "string.quoted.double.swa"
+        }
+      },
+      "contentName": "string.quoted.double.swa",
+      "patterns": [
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "constant.other.placeholder.swa",
+          "match": "%(?:%|[-+#0]*(?:[0-9]+|\\*)?(?:\\.(?:[0-9]+|\\*))?(?:hh|h|ll|l|z)?[diouxXeEfFgGaAcsp])"
+        }
+      ]
+    },
+    "yoruba-definitions": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:iṣẹ́)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.swa"
+            },
+            "2": {
+              "name": "entity.name.function.swa"
+            }
+          }
+        },
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:ètò)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))\\s+((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.swa"
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        }
+      ]
+    },
+    "yoruba-types": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s+((?:\\*|\\[[0-9]*\\]|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:map)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])\\[(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\])*)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#names"
+                }
+              ]
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#yoruba-keywords"
+                },
+                {
+                  "name": "entity.name.type.swa",
+                  "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+                },
+                {
+                  "include": "#literals"
+                },
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "3": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\))\\s*(\\**)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "match": "(?<=\\[\\])(\\*+)((?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)",
+          "captures": {
+            "1": {
+              "patterns": [
+                {
+                  "include": "#operators"
+                }
+              ]
+            },
+            "2": {
+              "name": "entity.name.type.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<=\\])(?!(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])(?:any|assert_equal|assert_false|assert_greater_than|assert_greater_than_or_equals|assert_less_than|assert_less_than_or_equals|assert_not_equal|assert_true|bool|byte|bí|bẹ̀rẹ̀|dandan|dep|dúró|float|irọ́|iṣẹ́|jẹ́|map|míràn|nígbàtí|nọ́mbà|nọ́mbà64|oríṣiríṣi|padà|test|tàbí|tẹ̀jáde|tẹ̀jáde_f|tẹ̀síwájú|àti|àṣìṣe|èdè|ètò|ìwọ̀n|òdo|òtítọ́|ọ̀rọ̀)(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}]))(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        },
+        {
+          "begin": "(?<=\\))\\s+\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#yoruba-keywords"
+            },
+            {
+              "name": "entity.name.type.swa",
+              "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+            },
+            {
+              "include": "#operators"
+            }
+          ]
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.swa",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "include": "#escapes"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.swa",
+          "match": "'(?:(\\\\[ntr0\"'\\\\])|[\\x00-\\x26\\x28-\\x5B\\x5D-\\x7F])'",
+          "captures": {
+            "1": {
+              "name": "constant.character.escape.swa"
+            }
+          }
+        },
+        {
+          "name": "constant.numeric.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[0-9]+(?:\\.[0-9]*)?"
+        }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.swa",
+          "match": "\\\\[ntr\"\\\\]"
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "match": "((?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*)\\s*(::)",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.swa"
+            },
+            "2": {
+              "name": "punctuation.accessor.swa"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*(?=\\s*\\{\\s*(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*\\s*:(?![:=]))|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Z][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*(?=\\{)"
+        },
+        {
+          "name": "entity.name.function.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*(?=\\s*\\()"
+        },
+        {
+          "name": "variable.other.property.swa",
+          "match": "(?<=\\.)(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*|(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*(?=\\s*:(?![:=]))"
+        },
+        {
+          "name": "variable.other.constant.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Z][A-Z0-9_]+(?![0-9A-Za-z_\\x{80}-\\x{10FFFF}])"
+        },
+        {
+          "name": "variable.other.swa",
+          "match": "(?<![0-9A-Za-z_\\x{80}-\\x{10FFFF}])[A-Za-z_\\x{80}-\\x{10FFFF}][0-9A-Za-z_\\x{80}-\\x{10FFFF}]*"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.variadic.swa",
+          "match": "\\.\\.\\."
+        },
+        {
+          "name": "keyword.operator.assignment.swa",
+          "match": ":=|[-+*]="
+        },
+        {
+          "name": "keyword.operator.comparison.swa",
+          "match": "[!<>]=|[<>=]"
+        },
+        {
+          "name": "keyword.operator.logical.swa",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.address.swa",
+          "match": "&"
+        },
+        {
+          "name": "keyword.operator.arithmetic.swa",
+          "match": "\\*\\*|[-+*/]"
+        }
+      ]
+    }
+  }
+}
