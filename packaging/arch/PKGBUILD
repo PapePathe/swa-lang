@@ -11,7 +11,8 @@ license=('GPL-3.0-only AND MIT')
 depends=('llvm21-libs' 'clang')
 makedepends=('llvm21' 'cmake' 'ninja' 'gtest' 'git')
 checkdepends=('sqlite' 'postgresql-libs')
-optdepends=('sqlite: for the sqlite standard library module')
+optdepends=('sqlite: for the sqlite standard library module'
+            'raylib: for the raylib standard library module')
 
 _repo="$startdir/../.."
 

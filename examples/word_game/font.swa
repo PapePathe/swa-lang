@@ -18,7 +18,7 @@ dep "./vendor/raylib" {
 }
 
 const FILE string := "vendor/Andika-Bold.ttf";
-const FILE_FROM_ROOT string := "examples/raylib/vendor/Andika-Bold.ttf";
+const FILE_FROM_ROOT string := "examples/word_game/vendor/Andika-Bold.ttf";
 
 const FIRST_LETTER int := 32;
 const LETTERS int := 226;
@@ -150,7 +150,7 @@ test "index_of a letter that is not in the font" {
 func load(font *Font) error {
   let path string := find_file();
   if !FileExists(path) {
-    return error("vendor/Andika-Bold.ttf is missing: run examples/raylib/setup.sh, then start the game from the root of the repository or from examples/raylib");
+    return error("vendor/Andika-Bold.ttf is missing: run examples/word_game/setup.sh, then start the game from the root of the repository or from examples/word_game");
   }
   let bytes int := 0;
   let data *byte := LoadFileData(path, &bytes);
@@ -167,7 +167,7 @@ func load(font *Font) error {
       LoadFontData(data, bytes, LOADED_HEIGHT, &letters[0], LETTERS, 0);
   UnloadFileData(data);
   if glyphs = zero {
-    return error("vendor/Andika-Bold.ttf is not a font: run examples/raylib/setup.sh again");
+    return error("vendor/Andika-Bold.ttf is not a font: run examples/word_game/setup.sh again");
   }
 
   let pixels Pixels;
