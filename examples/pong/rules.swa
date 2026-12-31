@@ -208,8 +208,8 @@ test "touches nothing when the ball is below the paddle" {
 }
 
 func slope_after_hit(ball *Ball, paddle_y float) float {
-  let half float := PADDLE_HEIGHT / 2.0;
-  let place float := (ball.y - paddle_y - half) / half;
+  const HALF float := PADDLE_HEIGHT / 2.0;
+  let place float := (ball.y - paddle_y - HALF) / HALF;
   let slope float := limit(place, -1.0, 1.0) * MOST_SLOPE;
   if math::fabs(slope) >= LEAST_SLOPE {
     return slope;

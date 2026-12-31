@@ -69,7 +69,9 @@ start() int {
 
     BeginDrawing();
     rlPushMatrix();
-    raylib::fit_to_window(rules::WIDTH, rules::HEIGHT);
+    if raylib::fit_to_window(rules::WIDTH, rules::HEIGHT) != zero {
+      return 1;
+    }
     draw(&game);
     rlPopMatrix();
     EndDrawing();

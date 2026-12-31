@@ -12,10 +12,10 @@ start() int {
   ];
 
   let my_weight float := 30.0;
-  let light_speed float := 17.987547;
+  const LIGHT_SPEED float := 17.987547;
 
   let weight [8]float := gravity / 9.8 * my_weight;
-  let light_minutes [8]float := million_km / light_speed;
+  let light_minutes [8]float := million_km / LIGHT_SPEED;
 
   let i int := 0;
   while i < 8 {

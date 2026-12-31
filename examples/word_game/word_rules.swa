@@ -35,7 +35,11 @@ struct Round {
 }
 
 func remainder(number int, divisor int) int {
-  return number - number / divisor * divisor;
+  let share int, err error := ints::divide(number, divisor);
+  if err != zero {
+    io::die(string(err));
+  }
+  return number - share * divisor;
 }
 
 test "remainder of a division" {

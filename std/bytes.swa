@@ -186,7 +186,11 @@ func divide_each(bytes []byte, divisors []byte) error {
 
   i := 0;
   while i < size(bytes) {
-    bytes[i] := bytes[i] / divisors[i];
+    let share byte, err error := divide(bytes[i], divisors[i]);
+    if err != zero {
+      return err;
+    }
+    bytes[i] := share;
     i := i + 1;
   }
   return zero;

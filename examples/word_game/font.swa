@@ -9,6 +9,7 @@ const CAPITAL_OE int := 338;
 const SMALL_OE int := 339;
 const NO_LETTER int := -1;
 const LOADED_HEIGHT int := 128;
+const FULL_SCALE float := 128.0;
 const MOST_PIXELS int := 32768;
 
 struct Pixels {
@@ -193,7 +194,7 @@ func write(font *Font, text string, x float, y float, scale float,
 }
 
 func measure(font *Font, text string, height int) float {
-  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  let scale float := floats::from_int(height) / FULL_SCALE;
   return write(font, text, 0.0, 0.0, scale, false);
 }
 
@@ -218,7 +219,7 @@ test "measure counts a letter with an accent once" {
 
 func draw_centered(font *Font, text string, center int, y int, height int,
                    paint int) {
-  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  let scale float := floats::from_int(height) / FULL_SCALE;
   let left float :=
       floats::from_int(center) - measure(font, text, height) / 2.0;
   set_color(paint);
@@ -231,7 +232,7 @@ func draw_letter(font *Font, letter int, center int, y int, height int,
   if index = NO_LETTER {
     return;
   }
-  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  let scale float := floats::from_int(height) / FULL_SCALE;
   let glyph *FontLetter := &font.letters[index];
   set_color(paint);
   draw_glyph(glyph, floats::from_int(center) - glyph.advance * scale / 2.0,
