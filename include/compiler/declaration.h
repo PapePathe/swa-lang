@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ast/empty_expr_visitor.h>
 #include <ast/expr.h>
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
@@ -19,7 +20,7 @@ llvm::Function *createFunction(SwaCompilerDriver &driver,
                                std::vector<llvm::Type *> argTypes,
                                llvm::Type *returnType);
 
-class DeclarationVisitor : public ExprVisitor, public TypeLoweringVisitor {
+class DeclarationVisitor : public EmptyExprVisitor, public TypeLoweringVisitor {
 private:
   llvm::Function *lastFunc;
   void setLastFunc(llvm::Function *v);
@@ -28,62 +29,9 @@ public:
   DeclarationVisitor(std::unique_ptr<SwaCompilerDriver> d)
       : TypeLoweringVisitor(std::move(d)) {}
 
-  void Visit(AddExpr *expr) {}
-  void Visit(BoolExpr *expr) {}
-  void Visit(BlockExpr *expr);
-  void Visit(DeclarationExpr *expr) {}
-  void Visit(DivExpr *expr) {}
-  void Visit(EqExpr *expr) {}
-  void Visit(NotEqExpr *expr) {}
-  void Visit(IdExpr *expr) {}
-  void Visit(IfExpr *expr) {}
-  void Visit(WhileExpr *expr) {}
-  void Visit(BreakExpr *expr) {}
-  void Visit(ContinueExpr *expr) {}
-  void Visit(ZeroExpr *expr) {}
-  void Visit(ByteExpr *expr) {}
-  void Visit(ToAnyExpr *expr) {}
-  void Visit(FromAnyExpr *expr) {}
-  void Visit(SizeExpr *expr) {}
-  void Visit(ErrorExpr *expr) {}
-  void Visit(ToStringExpr *expr) {}
-  void Visit(TupleExpr *expr) {}
-  void Visit(MultiDeclarationExpr *expr) {}
-  void Visit(MultiAssignExpr *expr) {}
-  void Visit(AddressOfExpr *expr) {}
-  void Visit(FieldAccessExpr *expr) {}
-  void Visit(StructLiteralExpr *expr) {}
-  void Visit(AssignExpr *expr) {}
-  void Visit(GTExpr *expr) {}
-  void Visit(GTEExpr *expr) {}
-  void Visit(LTExpr *expr) {}
-  void Visit(LTEExpr *expr) {}
-  void Visit(FuncExpr *expr);
-  void Visit(DepExpr *expr);
-  void Visit(NumberExpr *expr) {}
-  void Visit(MulExpr *expr) {}
-  void Visit(Formatted_Print_Expr *expr) {}
-  void Visit(PrintExpr *expr) {}
-  void Visit(ProtoExpr *expr);
-  void Visit(ReturnExpr *expr) {}
-  void Visit(StrExpr *expr) {}
-  void Visit(StructDefExpr *expr);
-  void Visit(SubExpr *expr) {}
-  void Visit(UnaryMinusExpr *expr) {}
-  void Visit(UnaryNotExpr *expr) {}
-  void Visit(CallExpr *expr) {}
-  void Visit(Logical_Or_Expr *expr) {}
-  void Visit(Logical_And_Expr *expr) {}
-  void Visit(Test_Expr *expr) {}
-  void Visit(Assert_Equal_Expr *expr) {}
-  void Visit(Assert_Not_Equal_Expr *expr) {}
-  void Visit(Assert_True_Expr *expr) {}
-  void Visit(Assert_False_Expr *expr) {}
-  void Visit(Assert_Less_Than_Expr *expr) {}
-  void Visit(Assert_Less_Than_Equal_Expr *expr) {}
-  void Visit(Assert_Greater_Than_Expr *expr) {}
-  void Visit(Assert_Greater_Than_Equals_Expr *expr) {}
-  void Visit(Array_Access_Expr *expr) {};
-  void Visit(Array_Init_Expr *expr) {};
-  void Visit(FloatExpr *expr) {};
+  void Visit(BlockExpr *expr) override;
+  void Visit(FuncExpr *expr) override;
+  void Visit(DepExpr *expr) override;
+  void Visit(ProtoExpr *expr) override;
+  void Visit(StructDefExpr *expr) override;
 };
