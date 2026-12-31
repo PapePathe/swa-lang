@@ -262,7 +262,7 @@ TEST_F(JITOutputTest, Array_Maths_Subtract_Multiply_Divide) {
     dialect:english;
     start() int {
       let a [3]int := [10, 20, 30];
-      let b [3]int := [2, 5, 7];
+      const b [3]int := [2, 5, 7];
       let less [3]int := a - b;
       let times [3]int := a * b;
       let shared [3]int := a / b;

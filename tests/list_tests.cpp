@@ -1125,7 +1125,11 @@ TEST_F(JITOutputTest, Slice_Passed_To_Another_Function) {
       return total;
     }
     func average(a []int) int {
-      return sum(a) / size(a);
+      let share int, err error := ints::divide(sum(a), size(a));
+      if err != zero {
+        return 0;
+      }
+      return share;
     }
     start() int {
       print(average([10, 20, 30]));

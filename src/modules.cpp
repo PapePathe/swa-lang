@@ -139,6 +139,24 @@ void qualifyNames(ParsedFile &file, const std::string &module) {
   }
 }
 
+void allowDivisions(ParsedFile &file, const std::filesystem::path &path,
+                    const std::filesystem::path &stdDirectory) {
+  const std::set<std::string> numberModules = {"bytes", "ints", "int64s",
+                                               "floats"};
+  if (stdDirectory.empty() || !numberModules.count(path.stem().string()) ||
+      std::filesystem::weakly_canonical(path).parent_path() !=
+          std::filesystem::weakly_canonical(stdDirectory)) {
+    return;
+  }
+
+  for (auto &stmt : file.program->Exprs) {
+    auto *function = dynamic_cast<FuncExpr *>(stmt.get());
+    if (function && function->Proto->Name == "divide") {
+      function->MayDivideByAnything = true;
+    }
+  }
+}
+
 void addReferences(std::vector<ModuleReference> &pending,
                    const ParsedFile &file,
                    const std::filesystem::path &directory) {
@@ -201,13 +219,14 @@ LoadedProgram loadProgram(const std::string &source,
   sm.setDialect(dialect.name.value);
   auto main = parseFile(source, 0, dialect);
   const auto mainDirectory = std::filesystem::path(sourceName).parent_path();
+  const std::filesystem::path stdDirectory = findStdDirectory();
   resolveLibraries(main, mainDirectory);
+  allowDivisions(main, sourceName, stdDirectory);
   std::vector<ModuleReference> pending;
   addReferences(pending, main, mainDirectory);
 
   LoadedProgram loaded{std::move(main.program), std::move(main.tests)};
   std::set<std::string> loadedModules;
-  const std::filesystem::path stdDirectory = findStdDirectory();
 
   for (size_t i = 0; i < pending.size(); ++i) {
     ModuleReference module = pending[i];
@@ -240,6 +259,7 @@ LoadedProgram loadProgram(const std::string &source,
     size_t base = sm.addFile(contents, path.string());
     auto file = parseFile(contents, base, readDialectLine(contents, base));
     resolveLibraries(file, path.parent_path());
+    allowDivisions(file, path, stdDirectory);
     qualifyNames(file, module.name);
     addReferences(pending, file, path.parent_path());
 

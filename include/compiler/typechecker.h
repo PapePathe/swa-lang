@@ -54,6 +54,7 @@ private:
   size_t listCount = 0;
   bool assigning = false;
   int functionDepth = 0;
+  bool mayDivideByAnything = false;
   int loopDepth = 0;
   void ValidateInsideLoop(const Span &span, TokenType keyword);
   std::ofstream debugLog;
@@ -62,6 +63,7 @@ private:
   void ValidateArithmetic(std::unique_ptr<Expr> &left,
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
+  void checkDivisor(const DivExpr *expr);
   SwaSymbol *resolve(IdExpr *name);
   void checkGlobals(BlockExpr *program);
   void checkGlobal(DeclarationExpr *global);

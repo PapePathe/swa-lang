@@ -53,6 +53,7 @@ class IdExpr : public Expr {
 public:
   std::string Name = "";
   bool Constant = false;
+  const Expr *ConstantValue = nullptr;
   IdExpr(std::string n, Span s) : Name(std::move(n)), Expr(s) {}
   void Accept(ExprVisitor &visitor) override { visitor.Visit(this); }
 };
@@ -354,6 +355,7 @@ public:
   std::unique_ptr<ProtoExpr> Proto;
   std::unique_ptr<BlockExpr> Body;
   std::string Module = "";
+  bool MayDivideByAnything = false;
   FuncExpr(std::unique_ptr<ProtoExpr> p, std::unique_ptr<BlockExpr> b, Span s)
       : Proto(std::move(p)), Body(std::move(b)), Expr(s) {}
 

@@ -234,19 +234,19 @@ TEST_F(JITOutputTest, FunctionCalls2) {
     func mul(a int, b int)int {
       return a * b;
     }
-    func div(a int, b int)int {
-      return a / b;
+    func half(a int)int {
+      return a / 2;
     }
     start() int {
       print("Add", add(4,2), "\n");
       print("Sub", sub(4,2), "\n");
       print("Mul", mul(4,2), "\n");
-      print("Div", div(4,2), "\n");
+      print("Half", half(4), "\n");
       return 0;
     }
   )";
 
-  assertSwaOutput(program, "Add 6 \nSub 2 \nMul 8 \nDiv 2 \n");
+  assertSwaOutput(program, "Add 6 \nSub 2 \nMul 8 \nHalf 2 \n");
 }
 
 TEST_F(JITOutputTest, FunctionCalls3) {
