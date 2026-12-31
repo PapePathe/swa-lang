@@ -215,6 +215,13 @@ func find(table *SwaMapPairs, shape *SwaMapShape, key *byte) *byte {
   return &pairs.at[pair * shape.pair_length + shape.value_start];
 }
 
+func memory_used(table *SwaMapPairs, shape *SwaMapShape) int {
+  if table.count = 0 {
+    return 0;
+  }
+  return room_for(table.count) * (shape.pair_length + 8);
+}
+
 func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
   if room > 2147483647 / (shape.pair_length + 8) {
     return error("the map is too big");
@@ -501,6 +508,17 @@ test "an empty text is a key" {
   assert_equal number_at(find(&table, &shape, place_of_text(&key))), 36;
   free(key);
   release(&table);
+}
+
+test "memory_used counts the pairs and their slots" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  assert_equal memory_used(&table, &shape), 0;
+  table.count := 1;
+  assert_equal memory_used(&table, &shape), 128;
+  table.count := 9;
+  assert_equal memory_used(&table, &shape), 256;
 }
 
 test "resize refuses a map that is too big" {

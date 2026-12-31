@@ -45,6 +45,7 @@ add_executable(swa
     src/compiler/list_ownership.cpp
     src/compiler/type_lowering.cpp
     src/compiler/typechecker.cpp
+    src/compiler/value_copy.cpp
     src/compiler.cpp
     src/debug_info.cpp
     src/modules.cpp
@@ -81,6 +82,7 @@ add_executable(compiler_tests
   src/compiler/list_ownership.cpp
   src/compiler/type_lowering.cpp
   src/compiler/typechecker.cpp
+  src/compiler/value_copy.cpp
   src/cli.cpp
 
   tests/any_tests.cpp
@@ -117,6 +119,7 @@ add_executable(compiler_tests
   tests/translation_tests.cpp
   tests/type_tests.cpp
   tests/typechecker_tests.cpp
+  tests/value_copy_tests.cpp
   tests/main.cpp
 )
 target_link_libraries(compiler_tests

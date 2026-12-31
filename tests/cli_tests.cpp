@@ -1598,6 +1598,28 @@ TEST_F(CliTest, Bytes_Add_Text_Without_Memory_Keeps_The_List) {
   EXPECT_EQ(readFile("out.txt"), "there is no memory left  true 97");
 }
 
+TEST_F(CliTest, Copy_Without_Memory_Stops_The_Program) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row []int;
+      if ints::resize(&row, 30000000) != zero { return 2; }
+      let other []int := row;
+      print(size(other));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system(
+                "ulimit -v 200000; ./program > out.txt 2> err.txt")),
+            1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"), "there is no memory left\n");
+}
+
 TEST_F(CliTest, Ints_To_String_Without_Memory_Returns_An_Error) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
@@ -2567,13 +2589,13 @@ TEST_F(CliTest, Build_Without_Linker) {
 TEST_F(CliTest, Sanitize_Reports_A_List_Used_After_Release) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
-    struct Box { items []int }
+    dep "c" { func free(data *int); }
     start() int {
-      let box Box;
-      if ints::add(&box.items, 1) != zero { return 1; }
-      let view []int := box.items;
-      ints::release(&box.items);
-      print(view[0]);
+      let row []int;
+      if ints::add(&row, 1) != zero { return 1; }
+      let first *int := &row[0];
+      free(first);
+      print(row[0]);
       return 0;
     }
   )swa");
@@ -2590,13 +2612,13 @@ TEST_F(CliTest, Sanitize_Reports_A_List_Used_After_Release) {
 TEST_F(CliTest, Sanitize_Reports_A_List_Released_Twice) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
-    struct Box { items []int }
+    dep "c" { func free(data *int); }
     start() int {
-      let box Box;
-      if ints::add(&box.items, 1) != zero { return 1; }
-      let same []int := box.items;
-      ints::release(&box.items);
-      ints::release(&same);
+      let row []int;
+      if ints::add(&row, 1) != zero { return 1; }
+      let first *int := &row[0];
+      free(first);
+      ints::release(&row);
       return 0;
     }
   )swa");

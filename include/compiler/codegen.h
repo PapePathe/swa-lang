@@ -67,6 +67,20 @@ private:
   void declareGlobal(DeclarationExpr *expr, llvm::Type *type);
   void initializeStorage(llvm::Value *storage, llvm::Type *type, Expr *value);
   void copyInto(llvm::Value *storage, llvm::Value *source, llvm::Type *type);
+  std::set<const llvm::Value *> parameters;
+  std::set<const Expr *> handedOver;
+  void handOver(const Expr *returned);
+  void ownStoredValue(llvm::Value *storage, const Expr *value);
+  bool holdsCollection(const Type *type) const;
+  void replaceWithCopy(llvm::Value *storage, const Type *type);
+  llvm::Function *copyFunction(const Type *type);
+  llvm::Function *copyMemoryFunction();
+  void emitCopy(llvm::Value *storage, const Type *type);
+  void copyList(llvm::Value *list, const Type *element);
+  void copyMap(llvm::Value *map, const TypeMap *type);
+  void copyAny(llvm::Value *any);
+  void emitLoopOver(llvm::Value *count,
+                    const std::function<void(llvm::Value *)> &emitBody);
   void emitArrayLiteralInto(Array_Init_Expr *literal, llvm::Value *storage,
                             llvm::ArrayType *type);
   llvm::Constant *constantElement(Expr *element, llvm::Type *elementType);

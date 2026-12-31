@@ -1057,6 +1057,7 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
   } else {
     builder.CreateStore(loadIfAddress(source), storage);
   }
+  ownStoredValue(storage, value);
 }
 
 llvm::Constant *CodeGenVisitor::constantElement(Expr *element,
@@ -1407,6 +1408,7 @@ void CodeGenVisitor::Visit(AssignExpr *expr) {
   } else {
     driver->Builder.CreateStore(loadIfAddress(value), storage);
   }
+  ownStoredValue(storage, expr->Value.get());
 }
 
 void CodeGenVisitor::Visit(IfExpr *expr) {
@@ -1558,6 +1560,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
       driver->Builder.CreateStore(value, storage);
     }
     driver->currentSymbols->define(ArgName, storage, type);
+    parameters.insert(storage);
     if (debug) {
       debug->declareParameter(storage, ArgName, Idx,
                               expr->Proto->ArgsTypes[Idx - 1].get(),
@@ -1596,6 +1599,8 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentReturnStorage = nullptr;
   currentReturnType = nullptr;
   currentFunctionSymbols = nullptr;
+  parameters.clear();
+  handedOver.clear();
   functionBody = nullptr;
   if (debug) {
     debug->endFunction(driver->Builder);
@@ -1683,6 +1688,7 @@ void CodeGenVisitor::Visit(ProtoExpr *expr) {
 }
 void CodeGenVisitor::Visit(ReturnExpr *expr) {
   if (currentReturnStorage) {
+    handOver(expr->Value.get());
     initializeStorage(currentReturnStorage, currentReturnType,
                       expr->Value.get());
   }
