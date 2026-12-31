@@ -5,9 +5,6 @@ const HEIGHT int := 450;
 
 const TILE int := 90;
 const GAP int := 16;
-const BLOCK float := 80.0;
-const SUNK float := 7.0;
-const BLOCK_FOOT int := 7;
 const BOXES_Y int := 90;
 const TILES_Y int := 240;
 const STARS_Y int := 410;
@@ -26,7 +23,7 @@ func tile_x(length int, index int) int {
 }
 
 func tile_under(x int, y int, length int) int {
-  if y < TILES_Y || y >= TILES_Y + TILE + BLOCK_FOOT {
+  if y < TILES_Y || y >= TILES_Y + TILE {
     return -1;
   }
   let i int := 0;
@@ -52,11 +49,6 @@ test "tile_under finds the last tile" {
   assert_equal tile_under(tile_x(7, 6) + 5, TILES_Y + 5, 7), 6;
 }
 
-test "tile_under finds the bottom of a block" {
-  let bottom int := TILES_Y + TILE + BLOCK_FOOT - 1;
-  assert_equal tile_under(tile_x(3, 0) + 45, bottom, 3), 0;
-}
-
 test "tile_under finds nothing between two tiles" {
   assert_equal tile_under(tile_x(3, 1) - 5, TILES_Y + 5, 3), -1;
 }
@@ -65,33 +57,23 @@ test "tile_under finds nothing above the row" {
   assert_equal tile_under(tile_x(3, 0) + 5, TILES_Y - 5, 3), -1;
 }
 
-func block_at(letter int, x int, y int, red int, green int, blue int) Block {
-  return Block{
-    letter: letter,
-    x: floats::from_int(x + TILE / 2),
-    y: floats::from_int(y + TILE / 2),
-    edge: BLOCK,
-    paint: Paint{red: red, green: green, blue: blue}
-  };
+func draw_letter(letters *Font, letter int, x int, y int, paint int) {
+  font::draw_letter(letters, letter, x + TILE / 2, y - 9, 130, paint);
 }
 
 func draw_boxes(letters *Font, round *Round) {
-  let empty int := raylib::color(205, 215, 230, 255);
+  let empty int := raylib::color(225, 232, 244, 255);
+  let ink int := raylib::color(40, 50, 80, 255);
+  if round.state = word_rules::RIGHT {
+    ink := raylib::color(40, 150, 80, 255);
+  }
   let i int := 0;
   while i < round.puzzle.length {
     let x int := tile_x(round.puzzle.length, i);
-    if i >= round.puzzle.filled {
-      DrawRectangle(x, BOXES_Y, TILE, TILE, empty);
-    } else {
+    DrawRectangle(x, BOXES_Y, TILE, TILE, empty);
+    if i < round.puzzle.filled {
       let tile int := round.puzzle.boxes[i];
-      let block Block := block_at(round.puzzle.tiles[tile], x, BOXES_Y, 60, 120,
-                                  220);
-      if round.state = word_rules::RIGHT {
-        block.paint := Paint{red: 50, green: 165, blue: 90};
-        blocks::spin(&block, word_rules::MESSAGE_SECONDS - round.seconds_left,
-                     i);
-      }
-      blocks::draw(letters, &block);
+      draw_letter(letters, round.puzzle.tiles[tile], x, BOXES_Y, ink);
     }
     i := i + 1;
   }
@@ -103,17 +85,16 @@ func draw_tiles(letters *Font, round *Round, seconds float) {
   let i int := 0;
   while i < puzzle.length {
     if !word_rules::is_used(puzzle, i) {
-      let block Block := block_at(puzzle.tiles[i], tile_x(puzzle.length, i),
-                                  TILES_Y, 60, 120, 220);
+      let x int := tile_x(puzzle.length, i);
+      let paint int := raylib::color(50, 105, 210, 255);
       if i = round.refused_tile {
-        block.paint := Paint{red: 235, green: 125, blue: 45};
-        block.y := block.y + SUNK;
+        paint := raylib::color(230, 110, 30, 255);
       }
       if i = help {
-        block.paint := Paint{red: 40, green: 160, blue: 90};
-        block.turn := math::sin(seconds * 8.0) * 0.4;
+        paint := raylib::color(40, 160, 90, 255);
+        x := x + ints::from_float(math::sin(seconds * 12.0) * 6.0);
       }
-      blocks::draw(letters, &block);
+      draw_letter(letters, puzzle.tiles[i], x, TILES_Y, paint);
     }
     i := i + 1;
   }
@@ -225,7 +206,7 @@ func update_confetti(confetti *Confetti, round *Round, seconds float) {
 func draw_back(letters *Font) {
   DrawRectangle(BACK_MARGIN, BACK_MARGIN, BACK, BACK,
                 raylib::color(205, 215, 230, 255));
-  font::draw_centered(letters, "<", BACK_MARGIN + BACK / 2, BACK_MARGIN - 12,
+  font::draw_centered(letters, "<", BACK_MARGIN + BACK / 2, BACK_MARGIN - 6,
                       80, raylib::color(40, 50, 80, 255));
 }
 
@@ -243,7 +224,7 @@ func draw_menu(letters *Font, play *Play) {
       draw_star(floats::from_int(x + 36), floats::from_int(y + 37), 24.0, true);
       middle := middle + 24;
     }
-    font::draw_centered(letters, word_lists::title(level), middle, y + 8, 50,
+    font::draw_centered(letters, word_lists::title(level), middle, y + 13, 50,
                         raylib::WHITE);
     level := level + 1;
   }
@@ -417,11 +398,23 @@ func save_stars(path string, play *Play) {
   }
 }
 
+func go_to_game_folder() {
+  if FileExists("examples/word_game/fonts/Kalam-Bold.ttf") {
+    ChangeDirectory("examples/word_game");
+    return;
+  }
+  if !FileExists("fonts/Kalam-Bold.ttf") {
+    ChangeDirectory(GetApplicationDirectory());
+  }
+}
+
 start() int {
   SetTraceLogLevel(raylib::LOG_WARNING);
+  SetConfigFlags(raylib::SMOOTH_EDGES);
   InitWindow(WIDTH, HEIGHT, "Trouve le mot");
   SetTargetFPS(60);
 
+  go_to_game_folder();
   let letters Font;
   let err error := font::load(&letters);
   if err != zero {

@@ -1,24 +1,6 @@
 dialect:english;
 
-dep "./vendor/raylib" {
-  func ChangeDirectory(path string) int;
-  func FileExists(path string) bool;
-  func GetApplicationDirectory() string;
-  func LoadFileData(path string, bytes *int) *byte;
-  func UnloadFileData(data *byte);
-  func LoadFontData(data *byte, bytes int, height int, letters *int, count int,
-                    kind int) *Glyphs;
-  func UnloadFontData(glyphs *Glyphs, count int);
-  func rlLoadTexture(pixels *Pixels, width int, height int, format int,
-                     smaller_copies int) int;
-  func rlTextureParameters(texture int, name int, value int);
-  func rlSetTexture(texture int);
-  func rlGetTextureIdDefault() int;
-  func rlTexCoord2f(x float, y float);
-}
-
-const FILE string := "vendor/Andika-Bold.ttf";
-const FILE_FROM_ROOT string := "examples/word_game/vendor/Andika-Bold.ttf";
+const FILE string := "fonts/Kalam-Bold.ttf";
 
 const FIRST_LETTER int := 32;
 const LETTERS int := 226;
@@ -26,41 +8,11 @@ const LATIN_LETTERS int := 224;
 const CAPITAL_OE int := 338;
 const SMALL_OE int := 339;
 const NO_LETTER int := -1;
-const MIDDLE_OF_CAPITALS float := 0.54;
 const LOADED_HEIGHT int := 128;
 const MOST_PIXELS int := 32768;
 
-const RGBA int := 7;
-const QUADS int := 7;
-const MAG_FILTER int := 10240;
-const MIN_FILTER int := 10241;
-const LINEAR int := 9729;
-const WRAP_S int := 10242;
-const WRAP_T int := 10243;
-const CLAMP int := 33071;
-
-struct Coverage {
-  at [32768]byte,
-}
-
 struct Pixels {
   at [32768]int,
-}
-
-struct Glyph {
-  letter int,
-  left int,
-  top int,
-  advance int,
-  coverage *Coverage,
-  width int,
-  height int,
-  smaller_copies int,
-  format int,
-}
-
-struct Glyphs {
-  at [226]Glyph,
 }
 
 struct FontLetter {
@@ -72,16 +24,11 @@ struct FontLetter {
   height float,
 }
 
-struct Spot {
-  x float,
-  y float,
-}
-
 struct Font {
   letters [226]FontLetter,
 }
 
-func load_texture(glyph *Glyph, pixels *Pixels) int {
+func load_texture(glyph *RaylibGlyph, pixels *Pixels) int {
   let width int := glyph.width + 2;
   let height int := glyph.height + 2;
   let i int := 0;
@@ -100,22 +47,13 @@ func load_texture(glyph *Glyph, pixels *Pixels) int {
     }
     y := y + 1;
   }
-  let texture int := rlLoadTexture(pixels, width, height, RGBA, 1);
-  rlTextureParameters(texture, MAG_FILTER, LINEAR);
-  rlTextureParameters(texture, MIN_FILTER, LINEAR);
-  rlTextureParameters(texture, WRAP_S, CLAMP);
-  rlTextureParameters(texture, WRAP_T, CLAMP);
+  let texture int := rlLoadTexture(&pixels.at[0], width, height,
+                                   raylib::FORMAT_RGBA, 1);
+  rlTextureParameters(texture, raylib::TEXTURE_MAG_FILTER, raylib::FILTER_LINEAR);
+  rlTextureParameters(texture, raylib::TEXTURE_MIN_FILTER, raylib::FILTER_LINEAR);
+  rlTextureParameters(texture, raylib::TEXTURE_WRAP_S, raylib::WRAP_CLAMP);
+  rlTextureParameters(texture, raylib::TEXTURE_WRAP_T, raylib::WRAP_CLAMP);
   return texture;
-}
-
-func find_file() string {
-  if FileExists(FILE_FROM_ROOT) {
-    return FILE_FROM_ROOT;
-  }
-  if !FileExists(FILE) {
-    ChangeDirectory(GetApplicationDirectory());
-  }
-  return FILE;
 }
 
 func letter_at(index int) int {
@@ -147,50 +85,58 @@ test "index_of a letter that is not in the font" {
   assert_equal index_of(960), NO_LETTER;
 }
 
+func keep_letter(font *Font, glyph *RaylibGlyph, pixels *Pixels) {
+  let index int := index_of(glyph.letter);
+  if index = NO_LETTER {
+    return;
+  }
+  let letter *FontLetter := &font.letters[index];
+  letter.advance := floats::from_int(glyph.advance);
+  if glyph.coverage = zero ||
+     (glyph.width + 2) * (glyph.height + 2) > MOST_PIXELS {
+    return;
+  }
+  letter.texture := load_texture(glyph, pixels);
+  letter.left := floats::from_int(glyph.left - 1);
+  letter.top := floats::from_int(glyph.top - 1);
+  letter.width := floats::from_int(glyph.width + 2);
+  letter.height := floats::from_int(glyph.height + 2);
+}
+
 func load(font *Font) error {
-  let path string := find_file();
-  if !FileExists(path) {
-    return error("vendor/Andika-Bold.ttf is missing: run examples/word_game/setup.sh, then start the game from the root of the repository or from examples/word_game");
+  if !FileExists(FILE) {
+    return error("fonts/Kalam-Bold.ttf is missing: start the game from the root of the repository, or keep the folder fonts next to the program");
   }
   let bytes int := 0;
-  let data *byte := LoadFileData(path, &bytes);
+  let data *byte := LoadFileData(FILE, &bytes);
   if data = zero {
-    return error("vendor/Andika-Bold.ttf cannot be read");
+    return error("fonts/Kalam-Bold.ttf cannot be read");
   }
   let letters [226]int;
   let i int := 0;
   while i < LETTERS {
     letters[i] := letter_at(i);
+    if letters[i] >= 127 && letters[i] < 160 {
+      letters[i] := FIRST_LETTER;
+    }
     i := i + 1;
   }
-  let glyphs *Glyphs :=
-      LoadFontData(data, bytes, LOADED_HEIGHT, &letters[0], LETTERS, 0);
+  let found int := LETTERS;
+  let glyphs *RaylibGlyphs := LoadFontData(data, bytes, LOADED_HEIGHT,
+                                           &letters[0], LETTERS, 0, &found);
   UnloadFileData(data);
   if glyphs = zero {
-    return error("vendor/Andika-Bold.ttf is not a font: run examples/word_game/setup.sh again");
+    return error("fonts/Kalam-Bold.ttf is not a font");
   }
 
   let pixels Pixels;
   i := 0;
-  while i < LETTERS {
-    let glyph *Glyph := &glyphs.at[i];
-    font.letters[i].advance := floats::from_int(glyph.advance);
-    if glyph.coverage != zero &&
-       (glyph.width + 2) * (glyph.height + 2) <= MOST_PIXELS {
-      font.letters[i].texture := load_texture(glyph, &pixels);
-      font.letters[i].left := floats::from_int(glyph.left - 1);
-      font.letters[i].top := floats::from_int(glyph.top - 1);
-      font.letters[i].width := floats::from_int(glyph.width + 2);
-      font.letters[i].height := floats::from_int(glyph.height + 2);
-    }
+  while i < found {
+    keep_letter(font, &glyphs.at[i], &pixels);
     i := i + 1;
   }
-  UnloadFontData(glyphs, LETTERS);
+  UnloadFontData(glyphs, found);
   return zero;
-}
-
-func use_plain_color() {
-  rlSetTexture(rlGetTextureIdDefault());
 }
 
 func set_color(paint int) {
@@ -211,7 +157,7 @@ func draw_glyph(letter *FontLetter, x float, y float, scale float) {
   let right float := left + letter.width * scale;
   let bottom float := top + letter.height * scale;
   rlSetTexture(letter.texture);
-  rlBegin(QUADS);
+  rlBegin(raylib::QUADS);
   rlTexCoord2f(0.0, 0.0);
   rlVertex2f(left, top);
   rlTexCoord2f(0.0, 1.0);
@@ -279,35 +225,15 @@ func draw_centered(font *Font, text string, center int, y int, height int,
   write(font, text, left, floats::from_int(y), scale, true);
 }
 
-func side_corner(middle *Spot, right *Spot, down *Spot, across float,
-                 along float) {
-  rlVertex2f(middle.x + right.x * across + down.x * along,
-             middle.y + right.y * across + down.y * along);
-}
-
-func draw_on_side(font *Font, letter int, middle *Spot, right *Spot,
-                  down *Spot, height float, paint int) {
+func draw_letter(font *Font, letter int, center int, y int, height int,
+                 paint int) {
   let index int := index_of(letter);
   if index = NO_LETTER {
     return;
   }
+  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
   let glyph *FontLetter := &font.letters[index];
-  let scale float := height / floats::from_int(LOADED_HEIGHT);
-  let first float := (glyph.left - glyph.advance / 2.0) * scale;
-  let last float := first + glyph.width * scale;
-  let top float := glyph.top * scale - height * MIDDLE_OF_CAPITALS;
-  let bottom float := top + glyph.height * scale;
   set_color(paint);
-  rlSetTexture(glyph.texture);
-  rlBegin(QUADS);
-  rlTexCoord2f(0.0, 0.0);
-  side_corner(middle, right, down, first, top);
-  rlTexCoord2f(0.0, 1.0);
-  side_corner(middle, right, down, first, bottom);
-  rlTexCoord2f(1.0, 1.0);
-  side_corner(middle, right, down, last, bottom);
-  rlTexCoord2f(1.0, 0.0);
-  side_corner(middle, right, down, last, top);
-  rlEnd();
-  rlSetTexture(0);
+  draw_glyph(glyph, floats::from_int(center) - glyph.advance * scale / 2.0,
+             floats::from_int(y), scale);
 }

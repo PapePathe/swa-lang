@@ -1,16 +1,14 @@
 # Trouve le mot
 
-A French word game for children, with letters on toy blocks. It uses
-[raylib](https://www.raylib.com), a C library.
+A French word game for children, with handwritten letters. It uses the `raylib` module
+of the standard library. Install [raylib](https://www.raylib.com) 5.5 or newer
+first, for example with `sudo pacman -S raylib`.
 
 ```sh
-./examples/word_game/setup.sh
 swa run examples/word_game/words.swa
 ```
 
-`setup.sh` downloads raylib 5.5 for Linux on x86_64 into `vendor`, which git
-ignores. It also downloads [Andika](https://software.sil.org/andika/), a free
-font made for children who learn to read.
+To move a built game, keep the folder `fonts` next to it.
 
 ## How to play
 
@@ -57,6 +55,7 @@ count, such as `WORDS_OF_3`, when you add a word.
 - `progress.swa` keeps the stars of the menu in a file.
 - `menu.swa` knows where the buttons of the levels are.
 - `confetti.swa` moves the pieces of confetti, also without a window.
-- `blocks.swa` draws the letters as toy blocks and makes them spin.
-- `font.swa` loads the letters of Andika and draws text with them.
+- `fonts/` has [Kalam](https://fonts.google.com/specimen/Kalam), a free
+  handwritten font, and its licence.
+- `font.swa` loads the letters of Kalam and draws text with them.
 - `words.swa` reads the mouse and the keyboard, and draws the word game.
