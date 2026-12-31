@@ -3,9 +3,9 @@ dialect:english;
 dep "c" {
   func memmove(bytes *[]byte, same *[]byte, length int) *ByteParts;
   func memcpy(bytes *[]byte, same *[]byte, length int) *ByteBox;
-  func realloc(data *byte, length *byte) *byte;
+  func realloc(data *byte, length int64) *byte;
   func free(data *byte);
-  func strndup(data *byte, length *byte) string;
+  func strndup(data *byte, length int64) string;
 }
 
 struct ByteParts {
@@ -26,9 +26,8 @@ func resize(bytes *[]byte, count int) error {
     return zero;
   }
 
-  let none []byte;
   let parts *ByteParts := memmove(bytes, bytes, 0);
-  let data *byte := realloc(parts.data, &none[count]);
+  let data *byte := realloc(parts.data, int64s::from_int(count));
   if data = zero {
     return error("there is no memory left");
   }
@@ -119,8 +118,7 @@ func to_string(bytes []byte) (string, error) {
   if size(bytes) > 0 {
     first := &bytes[0];
   }
-  let none []byte;
-  let text string := strndup(first, &none[size(bytes)]);
+  let text string := strndup(first, int64s::from_int(size(bytes)));
   if strings::letters(text) = zero {
     return "", error("there is no memory left");
   }

@@ -1420,3 +1420,35 @@ TEST_F(JITOutputTest, Slices_Of_Different_Types_Are_Incompatible) {
 
   assertSwaOutput(program, expected_diagnostic);
 }
+
+TEST_F(JITOutputTest, Every_Kind_Of_List_With_A_Map) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      ages["Awa"] := 36;
+
+      let numbers []int;
+      let prices []float;
+      let letters []byte;
+      let names []string;
+      let values []any;
+      let i int := 0;
+      while i < 1000 {
+        if ints::add(&numbers, i) != zero { return 1; }
+        if floats::add(&prices, 1.5) != zero { return 1; }
+        if bytes::add(&letters, 'a') != zero { return 1; }
+        if string_lists::add(&names, "Awa") != zero { return 1; }
+        if lists::add(&values, i) != zero { return 1; }
+        i := i + 1;
+      }
+
+      let last int, err error := values[999];
+      if err != zero { return 1; }
+      print(numbers[999], prices[999], strings::code(letters[999]), names[999], last, size(ages));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "999 1.5 97 Awa 999 1");
+}

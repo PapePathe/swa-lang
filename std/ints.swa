@@ -3,9 +3,9 @@ dialect:english;
 dep "c" {
   func memmove(numbers *[]int, same *[]int, bytes int) *IntParts;
   func memcpy(numbers *[]int, same *[]int, bytes int) *IntBox;
-  func realloc(data *int, bytes *int) *int;
+  func realloc(data *int, bytes int64) *int;
   func free(data *int);
-  func strndup(letters *byte, length *byte) string;
+  func strndup(letters *byte, length int64) string;
 }
 
 dep "m" {
@@ -85,8 +85,8 @@ func to_string(number int) (string, error) {
     letters[first] := '-';
   }
 
-  let none []byte;
-  let text string := strndup(&letters[first], &none[size(letters) - first]);
+  let text string :=
+      strndup(&letters[first], int64s::from_int(size(letters) - first));
   if strings::letters(text) = zero {
     return "", error("there is no memory left");
   }
@@ -386,9 +386,8 @@ func resize(numbers *[]int, count int) error {
     return zero;
   }
 
-  let none []int;
   let parts *IntParts := memmove(numbers, numbers, 0);
-  let data *int := realloc(parts.data, &none[count]);
+  let data *int := realloc(parts.data, int64s::from_int(count) * 4);
   if data = zero {
     return error("there is no memory left");
   }
