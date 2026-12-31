@@ -4,7 +4,6 @@
 #include <ast/visitor.h>
 #include <compiler/compiler.h>
 #include <compiler/declaration.h>
-#include <errors/codegen_errors.h>
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/Function.h>
@@ -23,12 +22,6 @@ bool passedByAddress(const Type *type) {
   }
   return type->GetKind() == TypeKind::Array ||
          type->GetKind() == TypeKind::Struct;
-}
-
-llvm::StructType *anyStorage(llvm::LLVMContext &context) {
-  auto *int32 = llvm::Type::getInt32Ty(context);
-  return llvm::StructType::get(
-      context, {int32, int32, llvm::Type::getInt64Ty(context)});
 }
 
 llvm::Function *createFunction(SwaCompilerDriver &driver,
@@ -127,97 +120,4 @@ void DeclarationVisitor::Visit(BlockExpr *expr) {
   driver->currentSymbols = oldTable;
 }
 
-void DeclarationVisitor::setLastType(llvm::Type *t) { lastType = t; }
-llvm::Type *DeclarationVisitor::getLastType() {
-  auto old = lastType;
-  lastType = nullptr;
-  return old;
-}
-
 void DeclarationVisitor::setLastFunc(llvm::Function *v) { lastFunc = v; }
-
-llvm::Type *DeclarationVisitor::evaluate(Type *expr) {
-  if (!expr)
-    return nullptr;
-  expr->Accept(*this);
-  return getLastType();
-}
-//
-// Types
-
-void DeclarationVisitor::Visit(TypeSlice *expr) {
-  setLastType(
-      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
-                                              driver->Builder.getInt32Ty()}));
-}
-
-void DeclarationVisitor::Visit(TypeMap *expr) {
-  setLastType(
-      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
-                                              driver->Builder.getInt32Ty()}));
-}
-
-void DeclarationVisitor::Visit(TypeTuple *expr) {
-  std::vector<llvm::Type *> types;
-  for (auto &type : expr->Types) {
-    types.push_back(evaluate(type.get()));
-  }
-  setLastType(llvm::StructType::get(driver->Context, types));
-}
-
-void DeclarationVisitor::Visit(TypeArray *expr) {
-  auto inner = evaluate(expr->T.get());
-
-  auto t = llvm::ArrayType::get(inner, expr->Size);
-  setLastType(t);
-}
-
-void DeclarationVisitor::Visit(TypeInt *expr) {
-  auto t = llvm::Type::getInt32Ty(driver->Context);
-  setLastType(t);
-}
-
-void DeclarationVisitor::Visit(TypeInt64 *expr) {
-  setLastType(llvm::Type::getInt64Ty(driver->Context));
-}
-
-void DeclarationVisitor::Visit(TypeFloat *expr) {
-  auto t = llvm::Type::getFloatTy(driver->Context);
-  setLastType(t);
-}
-void DeclarationVisitor::Visit(TypeAny *expr) {
-  setLastType(anyStorage(driver->Context));
-}
-void DeclarationVisitor::Visit(TypeError *expr) {
-  setLastType(driver->Builder.getPtrTy());
-}
-
-void DeclarationVisitor::Visit(TypeString *expr) {
-  auto t = llvm::PointerType::get(llvm::Type::getInt8Ty(driver->Context), 0);
-  setLastType(t);
-}
-void DeclarationVisitor::Visit(TypeVoid *expr) {
-  auto t = llvm::Type::getVoidTy(driver->Context);
-  setLastType(t);
-}
-void DeclarationVisitor::Visit(TypeBool *expr) {
-  auto t = llvm::Type::getInt1Ty(driver->Context);
-  setLastType(t);
-}
-void DeclarationVisitor::Visit(TypeByte *expr) {
-  auto t = llvm::Type::getInt8Ty(driver->Context);
-  setLastType(t);
-}
-void DeclarationVisitor::Visit(TypeStruct *expr) {
-  llvm::StructType *structDef =
-      llvm::StructType::getTypeByName(driver->Context, expr->Name);
-  if (!structDef) {
-    throw UndefinedStruct(expr->span, expr->Name);
-  }
-
-  setLastType(structDef);
-}
-
-void DeclarationVisitor::Visit(TypePointer *expr) {
-  setLastType(llvm::PointerType::getUnqual(driver->Context));
-}

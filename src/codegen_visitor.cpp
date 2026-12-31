@@ -286,16 +286,9 @@ void CodeGenVisitor::emitPrintArray(llvm::Value *address, TypeArray *type) {
 
 void CodeGenVisitor::setLastFunc(llvm::Function *v) { lastFunc = v; }
 void CodeGenVisitor::setLastValue(llvm::Value *v) { lastValue = v; }
-void CodeGenVisitor::setLastType(llvm::Type *t) { lastType = t; }
 llvm::Value *CodeGenVisitor::getLastValue() {
   auto old = lastValue;
   lastValue = nullptr;
-  return old;
-}
-// FIXME this should be named getlastType
-llvm::Type *CodeGenVisitor::setLastType() {
-  auto old = lastType;
-  lastType = nullptr;
   return old;
 }
 llvm::Function *CodeGenVisitor::getLastFunc() {
@@ -308,13 +301,6 @@ llvm::Value *CodeGenVisitor::evaluate(Expr *expr) {
     return nullptr;
   expr->Accept(*this);
   return getLastValue();
-}
-
-llvm::Type *CodeGenVisitor::evaluate(Type *expr) {
-  if (!expr)
-    return nullptr;
-  expr->Accept(*this);
-  return setLastType();
 }
 
 llvm::Value *CodeGenVisitor::loadIfAddress(llvm::Value *value) {
@@ -406,10 +392,6 @@ static llvm::CmpInst::Predicate
 integerPredicate(llvm::CmpInst::Predicate predicate, llvm::Value *operand) {
   return isByte(operand) ? llvm::ICmpInst::getUnsignedPredicate(predicate)
                          : predicate;
-}
-
-llvm::StructType *CodeGenVisitor::anyType() {
-  return anyStorage(driver->Context);
 }
 
 llvm::Value *CodeGenVisitor::toAny(llvm::Value *value, const Type *type) {
@@ -2168,8 +2150,7 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
     return;
   }
 
-  expr->Array->datatype->Accept(*this);
-  auto t = setLastType();
+  auto *t = evaluate(expr->Array->datatype.get());
 
   llvm::Value *zero = llvm::ConstantInt::get(driver->Builder.getInt32Ty(), 0);
   auto *elemPtr = driver->Builder.Insert(
@@ -2188,75 +2169,6 @@ void CodeGenVisitor::Visit(Array_Init_Expr *expr) {
 void CodeGenVisitor::Visit(FloatExpr *expr) {
   auto val = llvm::ConstantFP::get(driver->Builder.getFloatTy(), expr->Value);
   setLastValue(val);
-}
-
-// Types
-
-void CodeGenVisitor::Visit(TypeSlice *expr) {
-  setLastType(
-      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
-                                              driver->Builder.getInt32Ty()}));
-}
-void CodeGenVisitor::Visit(TypeMap *expr) {
-  setLastType(
-      llvm::StructType::get(driver->Context, {driver->Builder.getPtrTy(),
-                                              driver->Builder.getInt32Ty()}));
-}
-void CodeGenVisitor::Visit(TypeArray *expr) {
-  auto inner = evaluate(expr->T.get());
-
-  auto t = llvm::ArrayType::get(inner, expr->Size);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeInt *expr) {
-  auto t = llvm::Type::getInt32Ty(driver->Context);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeInt64 *expr) {
-  setLastType(llvm::Type::getInt64Ty(driver->Context));
-}
-void CodeGenVisitor::Visit(TypeFloat *expr) {
-  auto t = llvm::Type::getFloatTy(driver->Context);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeTuple *expr) {
-  std::vector<llvm::Type *> types;
-  for (auto &type : expr->Types) {
-    types.push_back(evaluate(type.get()));
-  }
-  setLastType(llvm::StructType::get(driver->Context, types));
-}
-void CodeGenVisitor::Visit(TypeAny *expr) { setLastType(anyType()); }
-void CodeGenVisitor::Visit(TypeError *expr) {
-  setLastType(driver->Builder.getPtrTy());
-}
-void CodeGenVisitor::Visit(TypeString *expr) {
-  auto t = llvm::PointerType::get(llvm::Type::getInt8Ty(driver->Context), 0);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeVoid *expr) {
-  auto t = llvm::Type::getVoidTy(driver->Context);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeBool *expr) {
-  auto t = llvm::Type::getInt1Ty(driver->Context);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeByte *expr) {
-  auto t = llvm::Type::getInt8Ty(driver->Context);
-  setLastType(t);
-}
-void CodeGenVisitor::Visit(TypeStruct *expr) {
-  llvm::StructType *structDef =
-      llvm::StructType::getTypeByName(driver->Context, expr->Name);
-  if (!structDef) {
-    throw UndefinedStruct(expr->span, expr->Name);
-  }
-  setLastType(structDef);
-}
-
-void CodeGenVisitor::Visit(TypePointer *expr) {
-  setLastType(llvm::PointerType::getUnqual(driver->Context));
 }
 
 void CodeGenVisitor::emitScopeCleanup(SymbolTable *scope) {
