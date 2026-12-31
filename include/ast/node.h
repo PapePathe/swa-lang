@@ -360,16 +360,6 @@ public:
   void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
 };
 
-class MainExpr : public Expr {
-public:
-  std::unique_ptr<BlockExpr> Body = {};
-  std::unique_ptr<ProtoExpr> Proto = {};
-  MainExpr(std::unique_ptr<BlockExpr> b, Span s)
-      : Body(std::move(b)), Expr(s) {}
-
-  void Accept(ASTVisitor &visitor) override { visitor.Visit(this); }
-};
-
 class DeclarationExpr : public Expr {
 public:
   std::string Name;

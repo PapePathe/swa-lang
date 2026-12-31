@@ -78,8 +78,6 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
       expr->Name, std::make_unique<SwaSymbol>(
                       expr->Ret->Clone(), SwaSymbolKind::Function, expr));
 }
-// FIXME main expr should be removed at it's not used
-void DeclarationVisitor::Visit(MainExpr *expr) {}
 void DeclarationVisitor::Visit(FuncExpr *expr) { expr->Proto->Accept(*this); }
 void DeclarationVisitor::Visit(DepExpr *expr) {
   driver->DepLibraries.insert(expr->Library);

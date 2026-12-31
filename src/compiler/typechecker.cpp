@@ -1205,7 +1205,6 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   currentReturnType = enclosingReturnType;
   driver->currentSymbols = enclosingSymbols;
 }
-void TypeCheckVisitor::Visit(MainExpr *expr) {}
 void TypeCheckVisitor::Visit(MulExpr *expr) {
   log("Visit MulExpr");
   ValidateArithmetic(expr->Left, expr->Right, expr->span, "*");

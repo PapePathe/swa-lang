@@ -167,7 +167,6 @@ public:
   void Visit(LTEExpr *expr);
   void Visit(FuncExpr *expr);
   void Visit(DepExpr *expr);
-  void Visit(MainExpr *expr);
   void Visit(NumberExpr *expr);
   void Visit(MulExpr *expr);
   void Visit(Formatted_Print_Expr *expr);

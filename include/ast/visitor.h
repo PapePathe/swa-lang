@@ -41,7 +41,6 @@ class GTEExpr;
 class LTEExpr;
 class ProtoExpr;
 class FuncExpr;
-class MainExpr;
 class StrExpr;
 class UnaryMinusExpr;
 class UnaryNotExpr;
@@ -115,7 +114,6 @@ public:
   virtual void Visit(FieldAccessExpr *expr) = 0;
   virtual void Visit(StructLiteralExpr *expr) = 0;
   virtual void Visit(AssignExpr *expr) = 0;
-  virtual void Visit(MainExpr *expr) = 0;
   virtual void Visit(NumberExpr *expr) = 0;
   virtual void Visit(MulExpr *expr) = 0;
   virtual void Visit(Formatted_Print_Expr *expr) = 0;
