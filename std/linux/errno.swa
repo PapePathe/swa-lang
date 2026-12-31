@@ -1,0 +1,46 @@
+dialect:english;
+
+dep "c" {
+  func __errno_location() *LastErrorCode;
+  func strerror(code int) string;
+  func strdup(text string) string;
+}
+
+struct LastErrorCode {
+  value int,
+}
+
+func code() int {
+  let last *LastErrorCode := __errno_location();
+  return last.value;
+}
+
+test "code can be read" {
+  assert_equal code() >= 0, true;
+}
+
+func text(code int) (string, error) {
+  let copy string := strdup(strerror(code));
+  if strings::letters(copy) = zero {
+    return "", error("there is no memory left");
+  }
+  return copy, zero;
+}
+
+test "text" {
+  let reason string, err error := text(2);
+  assert_equal err, zero;
+  assert_equal reason, "No such file or directory";
+  strings::release(&reason);
+}
+
+test "text keeps an earlier reason" {
+  let first string, err error := text(2);
+  assert_equal err, zero;
+  let second string, err error := text(13);
+  assert_equal err, zero;
+  assert_equal first, "No such file or directory";
+  assert_equal second, "Permission denied";
+  strings::release(&first);
+  strings::release(&second);
+}
