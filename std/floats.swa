@@ -3,7 +3,7 @@ dialect:english;
 dep "c" {
   func memmove(numbers *[]float, same *[]float, bytes int) *FloatParts;
   func memcpy(numbers *[]float, same *[]float, bytes int) *FloatBox;
-  func realloc(data *float, bytes *float) *float;
+  func realloc(data *float, bytes int64) *float;
   func free(data *float);
   func wmemcpy(to *float, from *int, count int) *float;
 }
@@ -292,9 +292,8 @@ func resize(numbers *[]float, count int) error {
     return zero;
   }
 
-  let none []float;
   let parts *FloatParts := memmove(numbers, numbers, 0);
-  let data *float := realloc(parts.data, &none[count]);
+  let data *float := realloc(parts.data, int64s::from_int(count) * 4);
   if data = zero {
     return error("there is no memory left");
   }

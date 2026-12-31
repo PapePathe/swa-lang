@@ -3,7 +3,7 @@ dialect:english;
 dep "c" {
   func memmove(values *[]any, same *[]any, bytes int) *AnyParts;
   func memcpy(values *[]any, same *[]any, bytes int) *AnyBox;
-  func realloc(data *any, bytes *any) *any;
+  func realloc(data *any, bytes int64) *any;
   func free(data *any);
 }
 
@@ -25,9 +25,8 @@ func resize(values *[]any, count int) error {
     return zero;
   }
 
-  let none []any;
   let parts *AnyParts := memmove(values, values, 0);
-  let data *any := realloc(parts.data, &none[count]);
+  let data *any := realloc(parts.data, int64s::from_int(count) * 16);
   if data = zero {
     return error("there is no memory left");
   }

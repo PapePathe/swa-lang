@@ -10,6 +10,10 @@ struct PersonParts {
   count int,
 }
 
+struct ManyPeople {
+  at [2147483647]Person,
+}
+
 struct PersonBox {
   all []Person,
 }
@@ -22,9 +26,9 @@ dep "c" {
 }
 
 func add(people *[]Person, person Person) error {
-  let none []Person;
+  let none *ManyPeople := zero;
   let parts *PersonParts := memmove(people, people, 0);
-  let data *Person := realloc(parts.data, &none[parts.count + 1]);
+  let data *Person := realloc(parts.data, &none.at[parts.count + 1]);
   if data = zero {
     return error("there is no memory left");
   }
