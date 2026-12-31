@@ -323,3 +323,80 @@ TEST_F(FilesTest, Is_Folder_Without_Permission) {
   std::filesystem::permissions(dir / "secret",
                                std::filesystem::perms::owner_all);
 }
+
+TEST_F(FilesTest, Read_Line_Until_The_End) {
+  writeFile("notes.txt", "Awa\n\nMoussa\r\nBonjour é");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let file *byte, err error := files::open("notes.txt");
+      if err != zero {
+        return 1;
+      }
+      while true {
+        let line string, found bool, err error := files::read_line(file);
+        if err != zero || !found {
+          break;
+        }
+        print_f("[%s]", line);
+        strings::release(&line);
+      }
+      print(files::close(file) = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[Awa][][Moussa][Bonjour é]true");
+}
+
+TEST_F(FilesTest, Read_Line_Longer_Than_A_Buffer) {
+  writeFile("notes.txt", std::string(100000, 'a') + "\nAwa\n");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let file *byte, err error := files::open("notes.txt");
+      if err != zero {
+        return 1;
+      }
+      let long string, found bool, err error := files::read_line(file);
+      if err != zero {
+        return 1;
+      }
+      let short string, found bool, err error := files::read_line(file);
+      if err != zero {
+        return 1;
+      }
+      print(strings::length(long), short);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "100000 Awa");
+}
+
+TEST_F(FilesTest, Open_A_Missing_File) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let file *byte, err error := files::open("notes.txt");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the file does not exist");
+}
+
+TEST_F(FilesTest, Open_A_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let file *byte, err error := files::open("photos");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "this is a folder, not a file");
+}
