@@ -280,6 +280,13 @@ public:
   void Accept(ExprVisitor &visitor) override { visitor.Visit(this); }
 };
 
+class CommentExpr : public Expr {
+public:
+  std::string Text;
+  CommentExpr(std::string text, Span s) : Expr(s), Text(std::move(text)) {}
+  void Accept(ExprVisitor &visitor) override { visitor.Visit(this); }
+};
+
 class WhileExpr : public Expr {
 public:
   std::unique_ptr<Expr> Cond;

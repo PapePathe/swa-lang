@@ -12,7 +12,9 @@
 
 class Parser {
   std::vector<Token> tokens;
+  std::vector<Token> comments;
   size_t pos = 0;
+  size_t nextComment = 0;
 
   Token current();
   Token previous();
@@ -22,7 +24,7 @@ class Parser {
   bool isAtEnd();
 
 public:
-  Parser(std::vector<Token> t) : tokens(t) {}
+  explicit Parser(std::vector<Token> source);
 
   std::vector<std::unique_ptr<Test_Expr>> Tests();
   const std::vector<std::pair<std::string, Span>> &ModuleReferences() const {
@@ -43,6 +45,7 @@ private:
   void trace(std::string msg);
   void debug(std::string msg);
   void parseDialect();
+  void addComments(std::vector<std::unique_ptr<Expr>> &statements);
   std::unique_ptr<Expr> parseArrayAccess(std::unique_ptr<Expr> sequence);
   std::unique_ptr<Expr> parseFieldAccess(std::unique_ptr<Expr> object);
   bool startsStructLiteral();

@@ -782,7 +782,7 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
 
   codegenvisittrace("start block expr");
   for (auto &e : expr->Exprs) {
-    if (!e) {
+    if (!e || dynamic_cast<CommentExpr *>(e.get())) {
       continue;
     }
 

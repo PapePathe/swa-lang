@@ -721,3 +721,47 @@ TEST(LexerSpanTest, Span_Details) {
 
   AssertTokenSpan(tokens[21], TokenType::END_OF_FILE, "", 87, 87);
 }
+
+TEST_F(LexerTest, Comment) {
+  auto tokens = getTokens("a # total\nb", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 4);
+  AssertTokenSpan(tokens[0], TokenType::IDENTIFIER, "a", 0, 1);
+  AssertTokenSpan(tokens[1], TokenType::COMMENT, " total", 2, 9);
+  AssertTokenSpan(tokens[2], TokenType::IDENTIFIER, "b", 10, 11);
+  AssertTokenSpan(tokens[3], TokenType::END_OF_FILE, "", 11, 11);
+}
+
+TEST_F(LexerTest, Comment_At_The_End_Of_The_File) {
+  auto tokens = getTokens("# prix payé", KEYWORDS_FRENCH);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::COMMENT, " prix payé", 0, 12);
+  AssertTokenSpan(tokens[1], TokenType::END_OF_FILE, "", 12, 12);
+}
+
+TEST_F(LexerTest, Comment_Without_Text) {
+  auto tokens = getTokens("#\n", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 2);
+  AssertTokenSpan(tokens[0], TokenType::COMMENT, "", 0, 1);
+  AssertTokenSpan(tokens[1], TokenType::END_OF_FILE, "", 2, 2);
+}
+
+TEST_F(LexerTest, Comment_With_A_Windows_Line_Ending) {
+  auto tokens = getTokens("# total\r\nb", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 3);
+  AssertTokenSpan(tokens[0], TokenType::COMMENT, " total", 0, 7);
+  AssertTokenSpan(tokens[1], TokenType::IDENTIFIER, "b", 9, 10);
+  AssertTokenSpan(tokens[2], TokenType::END_OF_FILE, "", 10, 10);
+}
+
+TEST_F(LexerTest, Hash_In_A_String_Or_A_Byte) {
+  auto tokens = getTokens("\"#1\" '#'", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 3);
+  AssertTokenSpan(tokens[0], TokenType::STRING_LITERAL, "#1", 0, 4);
+  AssertTokenSpan(tokens[1], TokenType::BYTE_LITERAL, "#", 5, 8);
+  AssertTokenSpan(tokens[2], TokenType::END_OF_FILE, "", 8, 8);
+}

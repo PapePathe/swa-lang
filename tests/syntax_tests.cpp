@@ -209,3 +209,95 @@ TEST_F(JITOutputTest, MissingCloseParentInFunctionCall) {
       "to match the open parenthesis\n   | \x1B[1;36mhelp\x1B[0m: add a "
       "closing parenthesis to terminate the call parameters list\n\n");
 }
+
+TEST_F(JITOutputTest, Comments) {
+  std::string program = R"(
+    # The dialect comes next; not here.
+    dialect:english; # chosen
+    # Adds two numbers.
+    func add(
+      a int, # first
+      b int  # second
+    ) int {
+      return a + b; # the sum
+      # never reached
+    }
+    let limit int := 3; # a global
+    start() int {
+      # let hidden int := 1;
+      if add(1, 2) = limit { # equal
+        print("#", add(1, # one
+          2));
+      } # done
+      else {
+        # nothing
+      }
+      return 0;
+    }
+    # end)";
+
+  assertSwaOutput(program, "# 3");
+}
+
+TEST_F(JITOutputTest, French_Comments) {
+  std::string program = R"(#!/usr/bin/env -S swa run
+    dialecte:french;
+    # Point d'entrée
+    demarrer() entier {
+      afficher("Salut"); # à l'écran
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "Salut");
+}
+
+TEST_F(JITOutputTest, Comments_In_A_Test_Block) {
+  std::string program = R"(
+    dialect:english;
+    # Checks the sum.
+    test "sum" {
+      # one and two
+      assert_equal 1 + 2, 3; # three
+    }
+  )";
+
+  assertSwaTestOutput(program, "[RUN] swa_test_sum\n  -> "
+                               "\x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(JITOutputTest, Error_After_A_Comment) {
+  std::string program = R"(dialect:english;
+start() int {
+  # one line
+  print("test") # no semicolon
+}
+)";
+
+  assertSwaOutput(
+      program,
+      "\x1B[1;31merror\x1B[0m: print statement must be terminated by a semi "
+      "colon\n"
+      "  --> swa_source:4:15\n"
+      "   |\n"
+      " 4 |   print(\"test\") # no semicolon\n"
+      "   |               \x1B[1;31m^\x1B[0m\n"
+      "   | \x1B[1;36mhelp\x1B[0m: add ; after the print statement\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Comment_Without_Dialect_Line) {
+  std::string program = "# dialect:english;\nstart() int { return 0; }";
+
+  assertSwaOutput(
+      program, "\x1B[1;31merror\x1B[0m: missing dialect line\n"
+               "  --> swa_source:2:1\n"
+               "   |\n"
+               " 2 | start() int { return 0; }\n"
+               "   | "
+               "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+               "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+               "   | \x1B[1;36mhelp\x1B[0m: start the file with a line such as "
+               "dialect:english;\n"
+               "\n");
+}

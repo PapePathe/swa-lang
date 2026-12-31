@@ -153,6 +153,7 @@ public:
   void Visit(IfExpr *expr);
   void Visit(WhileExpr *expr);
   void Visit(BreakExpr *expr);
+  void Visit(CommentExpr *expr) {}
   void Visit(ContinueExpr *expr);
   void Visit(ZeroExpr *expr);
   void Visit(ByteExpr *expr);
