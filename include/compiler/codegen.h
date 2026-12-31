@@ -5,6 +5,7 @@
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/driver.h>
+#include <compiler/type_lowering.h>
 
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/Function.h>
@@ -22,12 +23,10 @@
 #include <utility>
 #include <vector>
 
-class CodeGenVisitor : public ASTVisitor {
+class CodeGenVisitor : public TypeLoweringVisitor {
 private:
-  std::unique_ptr<SwaCompilerDriver> driver;
   llvm::Value *lastValue = nullptr;
   llvm::Function *lastFunc = nullptr;
-  llvm::Type *lastType = nullptr;
   std::ofstream debugLog;
   llvm::BasicBlock *currentExitBlock = nullptr;
   llvm::Value *currentReturnStorage = nullptr;
@@ -46,12 +45,10 @@ private:
   void emitCleanupUpTo(SymbolTable *outermostScope);
   void setLastFunc(llvm::Function *v);
   void setLastValue(llvm::Value *v);
-  void setLastType(llvm::Type *t);
-  llvm::Type *setLastType();
   llvm::Value *getLastValue();
   llvm::Function *getLastFunc();
   llvm::Value *evaluate(Expr *expr);
-  llvm::Type *evaluate(Type *expr);
+  using TypeLoweringVisitor::evaluate;
   llvm::Value *loadIfAddress(llvm::Value *value);
   BlockExpr *functionBody = nullptr;
   llvm::AllocaInst *createEntryAlloca(llvm::Type *type,
@@ -82,7 +79,6 @@ private:
   void emitStructLiteralInto(StructLiteralExpr *literal, llvm::Value *storage,
                              llvm::Type *type);
   llvm::Value *errorText(llvm::Value *error);
-  llvm::StructType *anyType();
   llvm::Value *toAny(llvm::Value *value, const Type *type);
   llvm::Value *fromAny(llvm::Value *any, AnyKind kind);
   llvm::Value *anyReadError(llvm::Value *kind, AnyKind expected);
@@ -135,7 +131,7 @@ private:
 
 public:
   explicit CodeGenVisitor(std::unique_ptr<SwaCompilerDriver> d)
-      : driver(std::move(d)) {
+      : TypeLoweringVisitor(std::move(d)) {
     if (driver->Debug) {
       debugLog.open("codegen_debug.log", std::ios::out | std::ios::trunc);
       if (!debugLog.is_open()) {
@@ -148,8 +144,6 @@ public:
   visitProgram(BlockExpr *program,
                const std::vector<std::unique_ptr<Test_Expr>> &tests = {});
 
-  std::unique_ptr<SwaCompilerDriver> finalize() { return std::move(driver); }
-
   void generateTestEntrypoint(const std::vector<std::string> &testNames);
 
   void log(const std::string &msg) {
@@ -159,6 +153,7 @@ public:
     }
   }
 
+  using TypeLoweringVisitor::Visit;
   void Visit(AddExpr *expr);
   void Visit(BoolExpr *expr);
   void Visit(BlockExpr *expr);
@@ -218,20 +213,4 @@ public:
   void Visit(Array_Access_Expr *expr);
   void Visit(Array_Init_Expr *expr);
   void Visit(FloatExpr *expr);
-
-  virtual void Visit(TypeSlice *expr);
-  virtual void Visit(TypeMap *expr);
-  virtual void Visit(TypeTuple *expr);
-  virtual void Visit(TypeArray *expr);
-  virtual void Visit(TypeInt *expr);
-  virtual void Visit(TypeInt64 *expr);
-  virtual void Visit(TypeFloat *expr);
-  virtual void Visit(TypeString *expr);
-  virtual void Visit(TypeAny *expr);
-  virtual void Visit(TypeError *expr);
-  virtual void Visit(TypeVoid *expr);
-  virtual void Visit(TypeBool *expr);
-  virtual void Visit(TypeByte *expr);
-  virtual void Visit(TypeStruct *expr);
-  virtual void Visit(TypePointer *expr);
 };

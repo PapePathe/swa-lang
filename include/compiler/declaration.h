@@ -4,6 +4,7 @@
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/driver.h>
+#include <compiler/type_lowering.h>
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
@@ -13,27 +14,21 @@
 #include <vector>
 
 bool passedByAddress(const Type *type);
-llvm::StructType *anyStorage(llvm::LLVMContext &context);
 llvm::Function *createFunction(SwaCompilerDriver &driver,
                                const ProtoExpr &proto,
                                std::vector<llvm::Type *> argTypes,
                                llvm::Type *returnType);
 
-class DeclarationVisitor : public ASTVisitor {
+class DeclarationVisitor : public TypeLoweringVisitor {
 private:
-  llvm::Type *lastType;
   llvm::Function *lastFunc;
-  llvm::Type *evaluate(Type *expr);
   void setLastFunc(llvm::Function *v);
-  void setLastType(llvm::Type *t);
-  llvm::Type *getLastType();
 
 public:
-  std::unique_ptr<SwaCompilerDriver> driver;
-  std::unique_ptr<SwaCompilerDriver> finalize() { return std::move(driver); }
-
   DeclarationVisitor(std::unique_ptr<SwaCompilerDriver> d)
-      : driver(std::move(d)) {}
+      : TypeLoweringVisitor(std::move(d)) {}
+
+  using TypeLoweringVisitor::Visit;
   void Visit(AddExpr *expr) {}
   void Visit(BoolExpr *expr) {}
   void Visit(BlockExpr *expr);
@@ -93,20 +88,4 @@ public:
   void Visit(Array_Access_Expr *expr) {};
   void Visit(Array_Init_Expr *expr) {};
   void Visit(FloatExpr *expr) {};
-
-  void Visit(TypeSlice *expr);
-  void Visit(TypeMap *expr);
-  void Visit(TypeTuple *expr);
-  void Visit(TypeArray *expr);
-  void Visit(TypeInt *expr);
-  void Visit(TypeInt64 *expr);
-  void Visit(TypeFloat *expr);
-  void Visit(TypeString *expr);
-  void Visit(TypeAny *expr);
-  void Visit(TypeError *expr);
-  void Visit(TypeVoid *expr);
-  void Visit(TypeBool *expr);
-  void Visit(TypeByte *expr);
-  void Visit(TypeStruct *expr);
-  void Visit(TypePointer *expr);
 };
