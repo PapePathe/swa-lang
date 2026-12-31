@@ -15,8 +15,8 @@ protected:
   const std::string USAGE =
       "Usage: swa run <file> [--emit-llvm] [--debug]\n"
       "       swa test <file> [--emit-llvm] [--debug]\n"
-      "       swa build <file> [-o <output>] [--release] [--emit-llvm] "
-      "[--debug]\n"
+      "       swa build <file> [-o <output>] [--release | --sanitize] "
+      "[--emit-llvm] [--debug]\n"
       "       swa --version\n";
 
   std::filesystem::path dir;

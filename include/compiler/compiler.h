@@ -21,6 +21,7 @@ private:
 public:
   bool Debug = false;
   bool EmitDebugInfo = false;
+  bool Sanitize = false;
   std::string LLVMOutputPath;
 
   SwaCompiler() {}
@@ -34,7 +35,8 @@ public:
 };
 
 void link(const std::string &objectFile, const std::string &executableName,
-          const std::set<std::string> &libraries = {});
+          const std::set<std::string> &libraries = {}, bool sanitize = false);
+void addSanitizer(llvm::Module *module, llvm::TargetMachine *targetMachine);
 void verifyModule(llvm::Module *module);
 void dumpModuleToFile(llvm::Module *module, const std::string &filename);
 void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,

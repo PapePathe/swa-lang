@@ -2563,3 +2563,138 @@ TEST_F(CliTest, Build_Without_Linker) {
   EXPECT_EQ(out, "Building in debug mode...\n");
   EXPECT_EQ(err, "error: cannot find clang, cc or gcc to link with\n");
 }
+
+TEST_F(CliTest, Sanitize_Reports_A_List_Used_After_Release) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { items []int }
+    start() int {
+      let box Box;
+      if ints::add(&box.items, 1) != zero { return 1; }
+      let view []int := box.items;
+      ints::release(&box.items);
+      print(view[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_NE(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  const std::string report = readFile("err.txt");
+  EXPECT_NE(report.find("heap-use-after-free"), std::string::npos) << report;
+  EXPECT_NE(report.find("program.swa:9"), std::string::npos) << report;
+}
+
+TEST_F(CliTest, Sanitize_Reports_A_List_Released_Twice) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { items []int }
+    start() int {
+      let box Box;
+      if ints::add(&box.items, 1) != zero { return 1; }
+      let same []int := box.items;
+      ints::release(&box.items);
+      ints::release(&same);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_NE(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  const std::string report = readFile("err.txt");
+  EXPECT_NE(report.find("attempting double-free"), std::string::npos) << report;
+  EXPECT_NE(report.find("program.swa:9"), std::string::npos) << report;
+}
+
+TEST_F(CliTest, Sanitize_Reports_An_Index_Outside_A_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int) int {
+      return row[i];
+    }
+    start() int {
+      print(pick([1, 2], 2));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_NE(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  const std::string report = readFile("err.txt");
+  EXPECT_NE(report.find("stack-buffer-overflow"), std::string::npos) << report;
+  EXPECT_NE(report.find("program.swa:4"), std::string::npos) << report;
+}
+
+TEST_F(CliTest, Sanitize_Is_Silent_For_A_Correct_Program) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row []int;
+      if ints::add(&row, 7) != zero { return 1; }
+      print(row[0]);
+      ints::release(&row);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "7");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Sanitize_Does_Not_Report_A_Forgotten_Release) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row []int;
+      if ints::add(&row, 7) != zero { return 1; }
+      print(row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "7");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Sanitize_Is_Refused_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  EXPECT_EQ(run({"build", path, "--release", "--sanitize"}, out, err), 1);
+  EXPECT_EQ(out, "");
+  EXPECT_EQ(err, "error: --sanitize is only for testing; build without --release\n");
+  EXPECT_FALSE(std::filesystem::exists("program"));
+}
+
+TEST_F(CliTest, Sanitize_Is_Only_For_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path, "--sanitize"}, out, err), 1);
+  EXPECT_EQ(err, "Unknown option: --sanitize\n" + USAGE);
+}
