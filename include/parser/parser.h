@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,8 @@ private:
   std::vector<std::pair<std::string, Span>> moduleReferences;
   std::vector<IdExpr *> calledNames;
   std::optional<Span> firstMap;
+  std::set<std::string> changedNames;
+  std::set<std::string> addressedNames;
 
   void trace(std::string msg);
   void debug(std::string msg);
@@ -51,6 +54,7 @@ private:
   std::unique_ptr<Expr> parseFloat();
   std::unique_ptr<Expr> parseIf();
   std::unique_ptr<Expr> parseWhile();
+  void rememberChange(const Expr *target);
   std::unique_ptr<Expr> parseLoopJump();
   std::unique_ptr<Expr> parseAssignment(std::unique_ptr<Expr> target,
                                         Location start);

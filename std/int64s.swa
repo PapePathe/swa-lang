@@ -114,8 +114,11 @@ func divide(total int64, divisor int64) (int64, error) {
   if divisor = 0 {
     return 0, error("cannot divide by zero");
   }
-  if divisor = -1 && total = -9223372036854775808 {
-    return 0, error("the result does not fit in an int64");
+  if divisor = -1 {
+    if total = -9223372036854775808 {
+      return 0, error("the result does not fit in an int64");
+    }
+    return -total, zero;
   }
   return total / divisor, zero;
 }

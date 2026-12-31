@@ -290,6 +290,11 @@ static const Messages ENGLISH = {
           "this value is only known at run time, and it may be zero",
           "use {module}::divide, which returns an error, such as: let share "
           "{type}, err error := {module}::divide(total, count);"}},
+        {ErrorId::DivisorMayBeMinusOne,
+         {"This division may be impossible",
+          "this value may be -1, and the result may not fit",
+          "check that it is not -1 too, such as: count > 0, or use "
+          "{module}::divide, which returns an error"}},
         {ErrorId::UnknownDivisorOfArray,
          {"This division may be impossible",
           "this value is only known at run time, and it may contain a zero",
@@ -718,6 +723,11 @@ static const Messages FRENCH = {
           "cette valeur n'est connue qu'à l'exécution, et elle peut être zéro",
           "utilisez {module}::divide, qui renvoie une erreur, comme : variable "
           "part {type}, err erreur := {module}::divide(total, nombre);"}},
+        {ErrorId::DivisorMayBeMinusOne,
+         {"cette division peut être impossible",
+          "cette valeur peut être -1, et le résultat peut être trop grand",
+          "vérifiez aussi qu'elle n'est pas -1, comme : nombre > 0, ou "
+          "utilisez {module}::divide, qui renvoie une erreur"}},
         {ErrorId::UnknownDivisorOfArray,
          {"cette division peut être impossible",
           "cette valeur n'est connue qu'à l'exécution, et elle peut contenir "

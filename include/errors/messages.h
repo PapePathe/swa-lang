@@ -89,6 +89,7 @@ enum class ErrorId {
   DivisionByZero,
   DivisionByMinusOne,
   UnknownDivisor,
+  DivisorMayBeMinusOne,
   UnknownDivisorOfArray,
   ArithmeticOnBools,
   UnsupportedMinus,

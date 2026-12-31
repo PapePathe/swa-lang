@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 
 struct UnavailableList {
   enum Reason { GivenAway, ReadFromAny, ReadFromMap };
@@ -21,6 +22,7 @@ struct ListOwnership {
   std::map<size_t, UnavailableList> unavailable;
   std::set<size_t> renewedInLoop;
   bool reachable = true;
+  std::set<std::pair<size_t, int>> impossibleValues;
 
   void renew(size_t list);
   void merge(const ListOwnership &other);
