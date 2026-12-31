@@ -605,7 +605,7 @@ TEST_F(CliTest, Slice_Of_Structs_Example_Tests) {
 TEST_F(CliTest, Pong_Example_Rules) {
   std::string out, err;
   EXPECT_EQ(
-      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/raylib/rules.swa"},
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/pong/rules.swa"},
           out, err),
       0)
       << err;
@@ -684,7 +684,7 @@ TEST_F(CliTest, Pong_Example_Rules) {
 TEST_F(CliTest, Word_Game_Example_Rules) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
-                             "/examples/raylib/word_rules.swa"},
+                             "/examples/word_game/word_rules.swa"},
                 out, err),
             0)
       << err;
@@ -765,7 +765,7 @@ TEST_F(CliTest, Word_Game_Example_Rules) {
 TEST_F(CliTest, Word_Game_Example_Spelling) {
   std::string out, err;
   EXPECT_EQ(run({"test",
-                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/spelling.swa"},
+                 std::string(SWA_SOURCE_DIR) + "/examples/word_game/spelling.swa"},
                 out, err),
             0)
       << err;
@@ -800,7 +800,7 @@ TEST_F(CliTest, Word_Game_Example_Spelling) {
 TEST_F(CliTest, Word_Game_Example_Lists) {
   std::string out, err;
   EXPECT_EQ(run({"test", std::string(SWA_SOURCE_DIR) +
-                             "/examples/raylib/word_lists.swa"},
+                             "/examples/word_game/word_lists.swa"},
                 out, err),
             0)
       << err;
@@ -814,7 +814,7 @@ TEST_F(CliTest, Word_Game_Example_Lists) {
 TEST_F(CliTest, Word_Game_Example_Menu) {
   std::string out, err;
   EXPECT_EQ(
-      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/raylib/menu.swa"},
+      run({"test", std::string(SWA_SOURCE_DIR) + "/examples/word_game/menu.swa"},
           out, err),
       0)
       << err;
@@ -830,7 +830,7 @@ TEST_F(CliTest, Word_Game_Example_Menu) {
 TEST_F(CliTest, Word_Game_Example_Progress) {
   std::string out, err;
   EXPECT_EQ(run({"test",
-                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/progress.swa"},
+                 std::string(SWA_SOURCE_DIR) + "/examples/word_game/progress.swa"},
                 out, err),
             0)
       << err;
@@ -852,7 +852,7 @@ TEST_F(CliTest, Word_Game_Example_Progress) {
 TEST_F(CliTest, Word_Game_Example_Confetti) {
   std::string out, err;
   EXPECT_EQ(run({"test",
-                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/confetti.swa"},
+                 std::string(SWA_SOURCE_DIR) + "/examples/word_game/confetti.swa"},
                 out, err),
             0)
       << err;

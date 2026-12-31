@@ -1,41 +1,18 @@
-# Games with raylib
+# Trouve le mot
 
-Two small games that call [raylib](https://www.raylib.com), a C library, through
-`dep`: Pong, and a French word game for children.
+A French word game for children, with letters on toy blocks. It uses
+[raylib](https://www.raylib.com), a C library.
 
 ```sh
-./examples/raylib/setup.sh
-swa run examples/raylib/pong.swa
-swa run examples/raylib/words.swa
+./examples/word_game/setup.sh
+swa run examples/word_game/words.swa
 ```
 
 `setup.sh` downloads raylib 5.5 for Linux on x86_64 into `vendor`, which git
 ignores. It also downloads [Andika](https://software.sil.org/andika/), a free
-font made for children who learn to read, for the word game.
+font made for children who learn to read.
 
-## Pong
-
-| Key | Does |
-|---|---|
-| up, down | move the green paddle |
-| space | play again when the game is over |
-| escape | close the window |
-
-The first to 5 points wins. The ball gets faster at each hit, and where it
-touches the paddle changes its direction.
-
-To build the game, and keep it next to the library:
-
-```sh
-cd examples/raylib
-swa build pong.swa --release
-./pong
-```
-
-The program finds raylib in the `vendor` folder next to it, so copy both to
-move the game.
-
-## Trouve le mot
+## How to play
 
 The letters of a French word are mixed up, and the player puts them back in
 order. It is made for a child of about 7: there is no clock and no way to lose.
@@ -61,10 +38,9 @@ again without stars.
 them, typing E picks É when no E is left, and typing O picks Œ in the same way.
 A click always works.
 
-A wrong letter turns orange, sinks, and stays where it is. After three mistakes
-on the same letter, the right one turns green and wiggles. For each right word
-the blocks spin, and the player gets a star and some confetti, and the next word
-comes by itself.
+A wrong letter turns orange and stays where it is. After three mistakes on the
+same letter, the right one turns green and wiggles. Each word gives a star and
+some confetti, and the next word comes by itself.
 
 To change the words, edit `word_lists.swa`: capital letters, with their accents,
 from 3 to 7 letters. A theme has 15 words. In the lists of Surprise, avoid words
@@ -73,16 +49,9 @@ count, such as `WORDS_OF_3`, when you add a word.
 
 ## Files
 
-- `raylib.swa` declares the raylib functions that the game uses. They are called
-  by their own names, such as `DrawText`. Constants and functions written in Swa
-  need the module: `raylib::KEY_UP`, `raylib::color(255, 0, 0, 255)`.
-- `rules.swa` is the game without a window: the ball, the paddles and the score.
-  The speeds and sizes are at the top. `swa test examples/raylib/rules.swa` does
-  not need raylib.
-- `pong.swa` reads the keyboard and draws.
 - `word_lists.swa` has the levels and their words.
 - `word_rules.swa` is the word game without a window: choosing and mixing the
-  words, the mistakes and the stars. `swa test examples/raylib/word_rules.swa`
+  words, the mistakes and the stars. `swa test examples/word_game/word_rules.swa`
   does not need raylib.
 - `spelling.swa` counts and finds letters in words with accents.
 - `progress.swa` keeps the stars of the menu in a file.
@@ -91,7 +60,3 @@ count, such as `WORDS_OF_3`, when you add a word.
 - `blocks.swa` draws the letters as toy blocks and makes them spin.
 - `font.swa` loads the letters of Andika and draws text with them.
 - `words.swa` reads the mouse and the keyboard, and draws the word game.
-
-raylib functions that take or return a struct by value, such as `DrawTexture` or
-`GetMousePosition`, cannot be declared yet. A `Color` works as an `int` because
-it is four bytes.

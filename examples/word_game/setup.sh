@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads raylib, and the font of the word game, into the vendor folder.
+# Downloads raylib and the font Andika into the vendor folder.
 set -euo pipefail
 
 NAME=raylib-5.5_linux_amd64

@@ -1,0 +1,151 @@
+dialect:english;
+
+dep "raylib" {
+  func SetTraceLogLevel(level int);
+  func SetConfigFlags(flags int);
+  func InitWindow(width int, height int, title string);
+  func CloseWindow();
+  func WindowShouldClose() bool;
+  func GetScreenWidth() int;
+  func GetScreenHeight() int;
+  func SetTargetFPS(frames int);
+  func GetFrameTime() float;
+  func IsKeyDown(key int) bool;
+  func IsKeyPressed(key int) bool;
+  func GetCharPressed() int;
+  func IsMouseButtonPressed(button int) bool;
+  func GetMouseX() int;
+  func GetMouseY() int;
+  func GetRandomValue(low int, high int) int;
+  func BeginDrawing();
+  func EndDrawing();
+  func ClearBackground(paint int);
+  func DrawRectangle(x int, y int, width int, height int, paint int);
+  func DrawCircle(x int, y int, radius float, paint int);
+  func DrawText(text string, x int, y int, height int, paint int);
+  func MeasureText(text string, height int) int;
+  func rlPushMatrix();
+  func rlPopMatrix();
+  func rlTranslatef(x float, y float, z float);
+  func rlScalef(x float, y float, z float);
+  func rlBegin(shape int);
+  func rlEnd();
+  func rlColor4f(red float, green float, blue float, alpha float);
+  func rlVertex2f(x float, y float);
+  func rlVertex3f(x float, y float, z float);
+  func rlTexCoord2f(x float, y float);
+  func rlRotatef(degrees float, x float, y float, z float);
+  func rlEnableDepthTest();
+  func rlDisableDepthTest();
+  func rlDrawRenderBatchActive();
+  func rlSetTexture(texture int);
+  func rlLoadTexture(pixels *int, width int, height int, format int,
+                     smaller_copies int) int;
+  func rlTextureParameters(texture int, name int, value int);
+  func FileExists(path string) bool;
+  func ChangeDirectory(path string) int;
+  func GetApplicationDirectory() string;
+  func LoadFileData(path string, bytes *int) *byte;
+  func UnloadFileData(data *byte);
+  func LoadFontData(data *byte, bytes int, height int, letters *int, count int,
+                    kind int, found *int) *RaylibGlyphs;
+  func UnloadFontData(glyphs *RaylibGlyphs, count int);
+}
+
+struct RaylibCoverage {
+  at [2147483647]byte,
+}
+
+struct RaylibGlyph {
+  letter int,
+  left int,
+  top int,
+  advance int,
+  coverage *RaylibCoverage,
+  width int,
+  height int,
+  smaller_copies int,
+  format int,
+}
+
+struct RaylibGlyphs {
+  at [1000000]RaylibGlyph,
+}
+
+const KEY_SPACE int := 32;
+const KEY_DOWN int := 264;
+const KEY_UP int := 265;
+
+const MOUSE_LEFT int := 0;
+
+const TRIANGLES int := 4;
+const QUADS int := 7;
+
+const FORMAT_RGBA int := 7;
+const TEXTURE_MAG_FILTER int := 10240;
+const TEXTURE_MIN_FILTER int := 10241;
+const TEXTURE_WRAP_S int := 10242;
+const TEXTURE_WRAP_T int := 10243;
+const FILTER_LINEAR int := 9729;
+const WRAP_CLAMP int := 33071;
+
+const LOG_WARNING int := 4;
+
+const SMOOTH_EDGES int := 32;
+
+const WHITE int := -1;
+
+func color(red int, green int, blue int, alpha int) int {
+  if alpha > 127 {
+    alpha := alpha - 256;
+  }
+  return red + green * 256 + blue * 65536 + alpha * 16777216;
+}
+
+test "color puts red in the first byte" {
+  assert_equal color(255, 0, 0, 0), 255;
+}
+
+test "color puts green in the second byte" {
+  assert_equal color(0, 1, 0, 0), 256;
+}
+
+test "color puts blue in the third byte" {
+  assert_equal color(0, 0, 1, 0), 65536;
+}
+
+test "color of opaque white" {
+  assert_equal color(255, 255, 255, 255), WHITE;
+}
+
+func draw_centered(text string, center int, y int, height int, paint int) {
+  DrawText(text, center - MeasureText(text, height) / 2, y, height, paint);
+}
+
+func smaller(a float, b float) float {
+  if a < b {
+    return a;
+  }
+  return b;
+}
+
+func window_scale(width float, height float) float {
+  return smaller(floats::from_int(GetScreenWidth()) / width,
+                 floats::from_int(GetScreenHeight()) / height);
+}
+
+func fit_to_window(width float, height float) {
+  let scale float := window_scale(width, height);
+  rlTranslatef((floats::from_int(GetScreenWidth()) - width * scale) / 2.0,
+               (floats::from_int(GetScreenHeight()) - height * scale) / 2.0,
+               0.0);
+  rlScalef(scale, scale, 1.0);
+}
+
+func mouse_position(width float, height float) (float, float) {
+  let scale float := window_scale(width, height);
+  let left float := (floats::from_int(GetScreenWidth()) - width * scale) / 2.0;
+  let top float := (floats::from_int(GetScreenHeight()) - height * scale) / 2.0;
+  return (floats::from_int(GetMouseX()) - left) / scale,
+         (floats::from_int(GetMouseY()) - top) / scale;
+}
