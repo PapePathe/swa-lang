@@ -51,7 +51,11 @@ order. It is made for a child of about 7: there is no clock and no way to lose.
 The menu has six levels, each with a theme: greetings, friends, family, school,
 animals and food. The seventh, Surprise, mixes 225 usual words. A level has 8
 words chosen at random, the shortest first, and a finished level gets a star in
-the menu until the window closes.
+the menu.
+
+The stars of the menu are kept in `~/.local/share/swa-words/stars.txt`, or in
+`$XDG_DATA_HOME/swa-words/stars.txt` when it is set. Delete the file to start
+again without stars.
 
 É and E are two different letters, and Œ is a single one. On a keyboard without
 them, typing E picks É when no E is left, and typing O picks Œ in the same way.
@@ -80,6 +84,7 @@ count, such as `WORDS_OF_3`, when you add a word.
   words, the mistakes and the stars. `swa test examples/raylib/word_rules.swa`
   does not need raylib.
 - `spelling.swa` counts and finds letters in words with accents.
+- `progress.swa` keeps the stars of the menu in a file.
 - `menu.swa` knows where the buttons of the levels are.
 - `confetti.swa` moves the pieces of confetti, also without a window.
 - `font.swa` loads the letters of Andika and draws text with them.
