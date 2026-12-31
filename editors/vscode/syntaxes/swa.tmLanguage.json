@@ -27,6 +27,9 @@
       "include": "#yoruba-file"
     },
     {
+      "include": "#comments"
+    },
+    {
       "include": "#literals"
     }
   ],
@@ -49,6 +52,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#english-print-format"
         },
@@ -258,6 +264,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#english-keywords"
             },
             {
@@ -289,6 +298,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#french-print-format"
         },
@@ -498,6 +510,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#french-keywords"
             },
             {
@@ -529,6 +544,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#malinke-print-format"
         },
@@ -738,6 +756,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#malinke-keywords"
             },
             {
@@ -769,6 +790,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#soussou-print-format"
         },
@@ -978,6 +1002,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#soussou-keywords"
             },
             {
@@ -1009,6 +1036,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#wolof-print-format"
         },
@@ -1218,6 +1248,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#wolof-keywords"
             },
             {
@@ -1249,6 +1282,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#igbo-print-format"
         },
@@ -1458,6 +1494,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#igbo-keywords"
             },
             {
@@ -1489,6 +1528,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#swahili-print-format"
         },
@@ -1698,6 +1740,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#swahili-keywords"
             },
             {
@@ -1729,6 +1774,9 @@
       },
       "end": "(?!)",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#yoruba-print-format"
         },
@@ -1938,6 +1986,9 @@
           "end": "\\)",
           "patterns": [
             {
+              "include": "#comments"
+            },
+            {
               "include": "#yoruba-keywords"
             },
             {
@@ -1948,6 +1999,14 @@
               "include": "#operators"
             }
           ]
+        }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.swa",
+          "match": "#.*$"
         }
       ]
     },
