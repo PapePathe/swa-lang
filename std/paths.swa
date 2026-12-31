@@ -1,0 +1,274 @@
+dialect:english;
+
+func join(left string, right string) (string, error) {
+  let length int := strings::length(right);
+  if strings::length(left) = 0 {
+    return part(right, 0, length);
+  }
+  let end int := trim_slashes(left, strings::length(left));
+  let first int := skip_slashes(right);
+
+  let letters []byte;
+  let err error := add_part(&letters, left, 0, end);
+  if err = zero && (first < length || end = 0) {
+    err := bytes::add(&letters, '/');
+  }
+  if err = zero {
+    err := add_part(&letters, right, first, length);
+  }
+  if err != zero {
+    bytes::release(&letters);
+    return "", err;
+  }
+  let path string, err error := bytes::to_string(letters);
+  bytes::release(&letters);
+  return path, err;
+}
+
+test "join" {
+  let path string, err error := join("photos", "awa.jpg");
+  assert_equal err, zero;
+  assert_equal path, "photos/awa.jpg";
+  strings::release(&path);
+}
+
+test "join keeps one slash" {
+  let path string, err error := join("photos//", "/awa.jpg");
+  assert_equal err, zero;
+  assert_equal path, "photos/awa.jpg";
+  strings::release(&path);
+}
+
+test "join with the root folder" {
+  let path string, err error := join("/", "awa.jpg");
+  assert_equal err, zero;
+  assert_equal path, "/awa.jpg";
+  strings::release(&path);
+}
+
+test "join with nothing on the left" {
+  let path string, err error := join("", "/awa.jpg");
+  assert_equal err, zero;
+  assert_equal path, "/awa.jpg";
+  strings::release(&path);
+}
+
+test "join with nothing on the right" {
+  let path string, err error := join("photos/", "");
+  assert_equal err, zero;
+  assert_equal path, "photos";
+  strings::release(&path);
+}
+
+test "join the root folder with nothing" {
+  let path string, err error := join("/", "");
+  assert_equal err, zero;
+  assert_equal path, "/";
+  strings::release(&path);
+}
+
+test "join paths that were not set" {
+  let nothing string;
+  let path string, err error := join(nothing, nothing);
+  assert_equal err, zero;
+  assert_equal path, "";
+  strings::release(&path);
+}
+
+func name(path string) (string, error) {
+  let end int := trim_slashes(path, strings::length(path));
+  return part(path, name_start(path, end), end);
+}
+
+test "name" {
+  let text string, err error := name("photos/2026/awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, "awa.jpg";
+  strings::release(&text);
+}
+
+test "name without a folder" {
+  let text string, err error := name("awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, "awa.jpg";
+  strings::release(&text);
+}
+
+test "name with a slash at the end" {
+  let text string, err error := name("photos/2026/");
+  assert_equal err, zero;
+  assert_equal text, "2026";
+  strings::release(&text);
+}
+
+test "name of the root folder" {
+  let text string, err error := name("/");
+  assert_equal err, zero;
+  assert_equal text, "";
+  strings::release(&text);
+}
+
+func extension(path string) (string, error) {
+  let end int := trim_slashes(path, strings::length(path));
+  let letters *StringLetters := strings::letters(path);
+  let first int := name_start(path, end);
+  while first < end && letters.at[first] = '.' {
+    first := first + 1;
+  }
+
+  let dot int := end - 1;
+  while dot > first && letters.at[dot] != '.' {
+    dot := dot - 1;
+  }
+  if dot <= first || dot = end - 1 {
+    dot := end;
+  }
+  return part(path, dot, end);
+}
+
+test "extension" {
+  let text string, err error := extension("photos/awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, ".jpg";
+  strings::release(&text);
+}
+
+test "extension with two dots" {
+  let text string, err error := extension("photos.tar.gz");
+  assert_equal err, zero;
+  assert_equal text, ".gz";
+  strings::release(&text);
+}
+
+test "extension of a file without one" {
+  let text string, err error := extension("photos.old/awa");
+  assert_equal err, zero;
+  assert_equal text, "";
+  strings::release(&text);
+}
+
+test "extension of a hidden file" {
+  let text string, err error := extension("home/.bashrc");
+  assert_equal err, zero;
+  assert_equal text, "";
+  strings::release(&text);
+}
+
+test "extension with a dot at the end" {
+  let text string, err error := extension("awa.");
+  assert_equal err, zero;
+  assert_equal text, "";
+  strings::release(&text);
+}
+
+func folder(path string) (string, error) {
+  let end int := trim_slashes(path, strings::length(path));
+  let first int := name_start(path, end);
+  if first = 0 {
+    if end = 0 && strings::length(path) > 0 {
+      return part("/", 0, 1);
+    }
+    return part(".", 0, 1);
+  }
+  let last int := trim_slashes(path, first);
+  if last = 0 {
+    return part("/", 0, 1);
+  }
+  return part(path, 0, last);
+}
+
+test "folder" {
+  let text string, err error := folder("photos/2026/awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, "photos/2026";
+  strings::release(&text);
+}
+
+test "folder of a name alone" {
+  let text string, err error := folder("awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, ".";
+  strings::release(&text);
+}
+
+test "folder with a slash at the end" {
+  let text string, err error := folder("photos/2026/");
+  assert_equal err, zero;
+  assert_equal text, "photos";
+  strings::release(&text);
+}
+
+test "folder of a file in the root folder" {
+  let text string, err error := folder("/awa.jpg");
+  assert_equal err, zero;
+  assert_equal text, "/";
+  strings::release(&text);
+}
+
+test "folder of the root folder" {
+  let text string, err error := folder("/");
+  assert_equal err, zero;
+  assert_equal text, "/";
+  strings::release(&text);
+}
+
+test "folder of a path that was not set" {
+  let nothing string;
+  let text string, err error := folder(nothing);
+  assert_equal err, zero;
+  assert_equal text, ".";
+  strings::release(&text);
+}
+
+func skip_slashes(path string) int {
+  let letters *StringLetters := strings::letters(path);
+  let length int := strings::length(path);
+  let first int := 0;
+  while first < length && letters.at[first] = '/' {
+    first := first + 1;
+  }
+  return first;
+}
+
+func trim_slashes(path string, count int) int {
+  let letters *StringLetters := strings::letters(path);
+  let end int := count;
+  while end > 0 && letters.at[end - 1] = '/' {
+    end := end - 1;
+  }
+  return end;
+}
+
+func name_start(path string, end int) int {
+  let letters *StringLetters := strings::letters(path);
+  let first int := end;
+  while first > 0 && letters.at[first - 1] != '/' {
+    first := first - 1;
+  }
+  return first;
+}
+
+func add_part(letters *[]byte, path string, first int, end int) error {
+  let from *StringLetters := strings::letters(path);
+  let i int := first;
+  while i < end {
+    let err error := bytes::add(letters, from.at[i]);
+    if err != zero {
+      return err;
+    }
+    i := i + 1;
+  }
+  return zero;
+}
+
+func part(path string, first int, end int) (string, error) {
+  let letters []byte;
+  let err error := add_part(&letters, path, first, end);
+  if err != zero {
+    bytes::release(&letters);
+    return "", err;
+  }
+  let text string, err error := bytes::to_string(letters);
+  bytes::release(&letters);
+  return text, err;
+}
