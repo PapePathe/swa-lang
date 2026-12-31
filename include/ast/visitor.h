@@ -62,6 +62,7 @@ class Assert_Greater_Than_Equals_Expr;
 class Array_Access_Expr;
 class Array_Init_Expr;
 class FloatExpr;
+class CommentExpr;
 
 class TypeInt;
 class TypeInt64;
@@ -140,6 +141,7 @@ public:
   virtual void Visit(Array_Access_Expr *expr) = 0;
   virtual void Visit(Array_Init_Expr *expr) = 0;
   virtual void Visit(FloatExpr *expr) = 0;
+  virtual void Visit(CommentExpr *expr) = 0;
 };
 
 class TypeVisitor {

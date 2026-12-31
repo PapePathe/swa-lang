@@ -111,6 +111,7 @@ class Lexer {
   char peek();
   char get();
   Token readByte();
+  Token readComment();
 
 public:
   Lexer(std::string s, std::unordered_map<std::string, TokenType> k)

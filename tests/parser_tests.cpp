@@ -80,6 +80,16 @@ public:
     return casted;
   }
 
+  void ASSERT_EXPR_COMMENT(Expr *node, const std::string &text, size_t start,
+                           size_t end) {
+    ASSERT_NE(node, nullptr);
+    auto *casted = dynamic_cast<CommentExpr *>(node);
+    ASSERT_NE(casted, nullptr) << "Node is not a CommentExpr";
+    EXPECT_EQ(casted->Text, text);
+    EXPECT_EQ(casted->span.start.offset, start);
+    EXPECT_EQ(casted->span.end.offset, end);
+  }
+
   DeclarationExpr *ASSERT_EXPR_DECL(Expr *node, std::string expected) {
     EXPECT_NE(node, nullptr);
     auto *casted = dynamic_cast<DeclarationExpr *>(node);
@@ -1363,4 +1373,63 @@ TEST_F(ParserTests, Array_Access_Negative) {
 TEST_F(ParserTests, Array_Access_Negative_2) {
   AssertParserError("let x arr[1][2 := ;", "Unexpected token: ```[```", "", 9,
                     10);
+}
+
+TEST_F(ParserTests, Comments_Around_A_Statement) {
+  std::string input = "# before\nlet x int := 1; # beside\n# after";
+  auto stmts = PARSE_PROGRAM(input, 4);
+
+  ASSERT_EXPR_COMMENT(stmts[0].get(), " before", 0, 8);
+  ASSERT_EXPR_DECL(stmts[1].get(), "x");
+  ASSERT_EXPR_COMMENT(stmts[2].get(), " beside", 25, 33);
+  ASSERT_EXPR_COMMENT(stmts[3].get(), " after", 34, 41);
+}
+
+TEST_F(ParserTests, Comment_Inside_A_Statement) {
+  std::string input = "let x int := 1 + # one\n2;";
+  auto stmts = PARSE_PROGRAM(input, 2);
+
+  auto node = ASSERT_EXPR_DECL(stmts[0].get(), "x");
+  auto sum = ASSERT_EXPR_ADD(node->Value.get());
+  ASSERT_EXPR_NUMBER(sum->Left.get(), 1);
+  ASSERT_EXPR_NUMBER(sum->Right.get(), 2);
+  ASSERT_EXPR_COMMENT(stmts[1].get(), " one", 17, 22);
+}
+
+TEST_F(ParserTests, Comment_In_An_Empty_Block) {
+  auto stmts = PARSE_PROGRAM("while true {\n# wait\n}", 1);
+
+  auto *loop = dynamic_cast<WhileExpr *>(stmts[0].get());
+  ASSERT_NE(loop, nullptr);
+  ASSERT_EQ(loop->Body->Exprs.size(), 1);
+  ASSERT_EXPR_COMMENT(loop->Body->Exprs[0].get(), " wait", 13, 19);
+}
+
+TEST_F(ParserTests, Comment_In_A_Struct) {
+  auto stmts = PARSE_PROGRAM("struct Point {\nx int, # left\ny int\n}", 2);
+
+  auto *definition = dynamic_cast<StructDefExpr *>(stmts[0].get());
+  ASSERT_NE(definition, nullptr);
+  ASSERT_EQ(definition->FieldNames.size(), 2);
+  ASSERT_EXPR_COMMENT(stmts[1].get(), " left", 22, 28);
+}
+
+TEST_F(ParserTests, Comment_In_A_Struct_Literal) {
+  auto stmts = PARSE_PROGRAM("p := Point{ # origin\nx: 0};", 2);
+
+  auto *assignment = dynamic_cast<AssignExpr *>(stmts[0].get());
+  ASSERT_NE(assignment, nullptr);
+  ASSERT_NE(dynamic_cast<StructLiteralExpr *>(assignment->Value.get()),
+            nullptr);
+  ASSERT_EXPR_COMMENT(stmts[1].get(), " origin", 12, 20);
+}
+
+TEST_F(ParserTests, Comment_In_A_Dep_Block) {
+  auto stmts =
+      PARSE_PROGRAM("dep \"m\" {\n# root\nfunc sqrt(x float) float;\n}", 2);
+
+  auto *dep = dynamic_cast<DepExpr *>(stmts[0].get());
+  ASSERT_NE(dep, nullptr);
+  ASSERT_EQ(dep->Functions.size(), 1);
+  ASSERT_EXPR_COMMENT(stmts[1].get(), " root", 10, 16);
 }

@@ -2521,6 +2521,26 @@ TEST_F(CliTest, Array_Maths_On_A_Constant_Is_Generated_Once) {
   EXPECT_EQ(ir.find(multiplication, first + 1), std::string::npos) << ir;
 }
 
+TEST_F(CliTest, Debugger_Does_Not_Stop_On_A_Comment) {
+  auto path = writeSource("commented.swa", R"swa(dialect:english;
+start() int {
+  let i int := 0;
+  while i < 3 {
+    i := i + 1;
+    # next
+  }
+  return 0;
+}
+)swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "--emit-llvm"}, out, err), 0) << out;
+  const std::string ir = readFile("commented.ll");
+  EXPECT_NE(ir.find("!DILocation(line: 5,"), std::string::npos) << ir;
+  EXPECT_EQ(ir.find("!DILocation(line: 6,"), std::string::npos) << ir;
+}
+
 TEST_F(CliTest, Emit_LLVM) {
   auto path = writeSource("hello.swa", R"(
     dialect:english;

@@ -17,6 +17,13 @@
 #include <utility>
 #include <vector>
 
+Parser::Parser(std::vector<Token> source) {
+  for (auto &token : source) {
+    auto &destination = token.type == TokenType::COMMENT ? comments : tokens;
+    destination.push_back(std::move(token));
+  }
+}
+
 Token Parser::current() {
   if (pos >= tokens.size()) {
     return Token{TokenType::END_OF_FILE, "", {0}, {0}};
@@ -58,17 +65,29 @@ bool Parser::isAtEnd() {
   return pos >= tokens.size() || current().type == TokenType::END_OF_FILE;
 }
 
+void Parser::addComments(std::vector<std::unique_ptr<Expr>> &statements) {
+  const size_t end = current().span.start.offset;
+  while (nextComment < comments.size() &&
+         comments[nextComment].span.start.offset < end) {
+    const Token &comment = comments[nextComment++];
+    statements.push_back(
+        std::make_unique<CommentExpr>(comment.value, comment.span));
+  }
+}
+
 std::unique_ptr<BlockExpr> Parser::parseProgram() {
   std::vector<std::unique_ptr<Expr>> stmts;
   Span programSpan;
   programSpan.start = tokens.front().span.start;
 
+  addComments(stmts);
   while (!isAtEnd()) {
     auto stmt = parseStatement();
 
     if (stmt != nullptr) {
       stmts.push_back(std::move(stmt));
     }
+    addComments(stmts);
   }
   programSpan.end = pos > 0 ? previous().span.end : programSpan.start;
 
@@ -956,11 +975,13 @@ std::unique_ptr<Expr> Parser::parseDep() {
 std::unique_ptr<BlockExpr> Parser::parseBlock() {
   auto span = expect(TokenType::OPEN_CURLY).span;
   std::vector<std::unique_ptr<Expr>> stmts;
+  addComments(stmts);
   while (current().type != TokenType::CLOSE_CURLY && !isAtEnd()) {
     auto stmt = parseStatement();
     if (stmt != nullptr) {
       stmts.push_back(std::move(stmt));
     }
+    addComments(stmts);
   }
   // FIXME handle missing close curly
   auto lasttok = expect(TokenType::CLOSE_CURLY);

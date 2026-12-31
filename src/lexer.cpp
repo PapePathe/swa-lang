@@ -75,6 +75,19 @@ Token Lexer::readByte() {
   return Token(TokenType::BYTE_LITERAL, bytes, {start}, {pos});
 }
 
+Token Lexer::readComment() {
+  const size_t start = pos;
+  get();
+  std::string text;
+  while (pos < src.length() && peek() != '\n') {
+    text += get();
+  }
+  if (!text.empty() && text.back() == '\r') {
+    text.pop_back();
+  }
+  return Token(TokenType::COMMENT, text, {start}, {start + 1 + text.size()});
+}
+
 std::vector<Token> Lexer::tokenize() {
   std::vector<Token> tokens;
 
@@ -118,6 +131,11 @@ std::vector<Token> Lexer::tokenize() {
 
     if (c == '\'') {
       tokens.push_back(readByte());
+      continue;
+    }
+
+    if (c == '#') {
+      tokens.push_back(readComment());
       continue;
     }
 

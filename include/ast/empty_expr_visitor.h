@@ -62,4 +62,5 @@ public:
   void Visit(Array_Access_Expr *expr) override {}
   void Visit(Array_Init_Expr *expr) override {}
   void Visit(FloatExpr *expr) override {}
+  void Visit(CommentExpr *expr) override {}
 };

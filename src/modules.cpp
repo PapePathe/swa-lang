@@ -46,17 +46,21 @@ struct DialectLine {
 };
 
 DialectLine readDialectLine(const std::string &source, size_t base) {
-  const size_t end = source.find(';');
-  auto header = Lexer(source.substr(0, end), {}).tokenize();
+  auto header = Lexer(source, {}).tokenize();
+  header.erase(std::remove_if(header.begin(), header.end(),
+                              [](const Token &token) {
+                                return token.type == TokenType::COMMENT;
+                              }),
+               header.end());
   for (auto &token : header) {
     token.span.start.offset += base;
     token.span.end.offset += base;
   }
 
-  if (end == std::string::npos || header.size() != 4 ||
-      header[0].type != TokenType::IDENTIFIER ||
+  if (header.size() < 4 || header[0].type != TokenType::IDENTIFIER ||
       header[1].type != TokenType::COLON ||
-      header[2].type != TokenType::IDENTIFIER) {
+      header[2].type != TokenType::IDENTIFIER ||
+      header[3].type != TokenType::SEMICOLON) {
     throw MissingDialectLine(header[0].span);
   }
 
