@@ -19,7 +19,7 @@ llvm::Function *createFunction(SwaCompilerDriver &driver,
                                std::vector<llvm::Type *> argTypes,
                                llvm::Type *returnType);
 
-class DeclarationVisitor : public TypeLoweringVisitor {
+class DeclarationVisitor : public ExprVisitor, public TypeLoweringVisitor {
 private:
   llvm::Function *lastFunc;
   void setLastFunc(llvm::Function *v);
@@ -28,7 +28,6 @@ public:
   DeclarationVisitor(std::unique_ptr<SwaCompilerDriver> d)
       : TypeLoweringVisitor(std::move(d)) {}
 
-  using TypeLoweringVisitor::Visit;
   void Visit(AddExpr *expr) {}
   void Visit(BoolExpr *expr) {}
   void Visit(BlockExpr *expr);

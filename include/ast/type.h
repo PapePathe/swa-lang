@@ -39,7 +39,7 @@ public:
   Span span;
   explicit Type(Span s) : span(s) {}
   virtual ~Type() = default;
-  virtual void Accept(ASTVisitor &v) = 0;
+  virtual void Accept(TypeVisitor &v) = 0;
   virtual TypeKind GetKind() const = 0;
   virtual std::string GetName() const = 0;
   virtual bool IsEqual(const Type *other) const = 0;
@@ -49,7 +49,7 @@ public:
 class TypeInt : public Type {
 public:
   explicit TypeInt(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Int; }
   std::string GetName() const override { return "Int"; };
   bool IsEqual(const Type *other) const override {
@@ -67,7 +67,7 @@ public:
 class TypeInt64 : public Type {
 public:
   explicit TypeInt64(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Int64; }
   std::string GetName() const override { return "Int64"; };
   bool IsEqual(const Type *other) const override {
@@ -85,7 +85,7 @@ public:
 class TypeFloat : public Type {
 public:
   explicit TypeFloat(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Float; }
   std::string GetName() const override { return "Float"; };
   bool IsEqual(const Type *other) const override {
@@ -103,7 +103,7 @@ public:
 class TypeBool : public Type {
 public:
   explicit TypeBool(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Bool; }
   std::string GetName() const override { return "Bool"; };
   bool IsEqual(const Type *other) const override {
@@ -121,7 +121,7 @@ class TypeByte : public Type {
 
 public:
   explicit TypeByte(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Byte; }
   std::string GetName() const override { return "Byte"; };
   bool IsEqual(const Type *other) const override {
@@ -138,7 +138,7 @@ public:
 class TypeAny : public Type {
 public:
   explicit TypeAny(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Any; }
   std::string GetName() const override { return "Any"; };
   bool IsEqual(const Type *other) const override {
@@ -153,7 +153,7 @@ public:
 class TypeError : public Type {
 public:
   explicit TypeError(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Error; }
   std::string GetName() const override { return "Error"; };
   bool IsEqual(const Type *other) const override {
@@ -168,7 +168,7 @@ public:
 class TypeString : public Type {
 public:
   explicit TypeString(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::String; }
   std::string GetName() const override { return "String"; };
   bool IsEqual(const Type *other) const override {
@@ -186,7 +186,7 @@ public:
 class TypeVoid : public Type {
 public:
   explicit TypeVoid(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Void; }
   std::string GetName() const override { return "Void"; };
   bool IsEqual(const Type *other) const override {
@@ -204,7 +204,7 @@ public:
 class TypeDirty : public Type {
 public:
   explicit TypeDirty(Span s) : Type(s) {}
-  void Accept(ASTVisitor &v) override {
+  void Accept(TypeVisitor &v) override {
     throw std::runtime_error("why would you visit type dirty");
   };
   TypeKind GetKind() const override { return TypeKind::DirtyType; }
@@ -225,7 +225,7 @@ class TypeStruct : public Type {
 public:
   std::string Name;
   TypeStruct(std::string name, Span s) : Type(s), Name(name) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Struct; }
   std::string GetName() const override { return "Struct " + Name; };
   bool IsEqual(const Type *other) const override {
@@ -245,7 +245,7 @@ class TypePointer : public Type {
 public:
   std::unique_ptr<Type> T;
   TypePointer(std::unique_ptr<Type> t, Span s) : Type(s), T(std::move(t)) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Pointer; }
   std::string GetName() const override {
     return "Pointer[" + T->GetName() + "]";
@@ -274,7 +274,7 @@ public:
   std::unique_ptr<Type> T;
   TypeArray(size_t size, std::unique_ptr<Type> t, Span s)
       : Size(size), Type(s), T(std::move(t)) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Array; }
   std::string GetName() const override {
     return "Array[" + std::to_string(Size) + " * " + T->GetName() + "]";
@@ -303,7 +303,7 @@ public:
   std::vector<std::unique_ptr<Type>> Types;
   TypeTuple(std::vector<std::unique_ptr<Type>> types, Span s)
       : Type(s), Types(std::move(types)) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Tuple; }
   std::string GetName() const override {
     std::string name;
@@ -338,7 +338,7 @@ class TypeSlice : public Type {
 public:
   std::unique_ptr<Type> T;
   TypeSlice(std::unique_ptr<Type> t, Span s) : Type(s), T(std::move(t)) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Slice; }
   std::string GetName() const override {
     return "Slice[" + T->GetName() + "]";
@@ -362,7 +362,7 @@ public:
   std::unique_ptr<Type> Value;
   TypeMap(std::unique_ptr<Type> key, std::unique_ptr<Type> value, Span s)
       : Type(s), Key(std::move(key)), Value(std::move(value)) {}
-  void Accept(ASTVisitor &v) override { v.Visit(this); };
+  void Accept(TypeVisitor &v) override { v.Visit(this); };
   TypeKind GetKind() const override { return TypeKind::Map; }
   std::string GetName() const override {
     return "Map[" + Key->GetName() + ", " + Value->GetName() + "]";

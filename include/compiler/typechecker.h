@@ -29,7 +29,7 @@ public:
   void emitDiagnostic(const SourceManager &sm) const;
 };
 
-class TypeCheckVisitor : public ASTVisitor {
+class TypeCheckVisitor : public ExprVisitor {
 private:
   std::unique_ptr<SwaCompilerDriver> driver;
   std::vector<SwaError> errors;
@@ -193,20 +193,4 @@ public:
   void Visit(Array_Access_Expr *expr);
   void Visit(Array_Init_Expr *expr);
   void Visit(FloatExpr *expr);
-
-  virtual void Visit(TypeSlice *expr);
-  virtual void Visit(TypeMap *expr);
-  virtual void Visit(TypeTuple *expr);
-  virtual void Visit(TypeArray *expr);
-  virtual void Visit(TypeInt *expr);
-  virtual void Visit(TypeInt64 *expr);
-  virtual void Visit(TypeFloat *expr);
-  virtual void Visit(TypeString *expr);
-  virtual void Visit(TypeAny *expr);
-  virtual void Visit(TypeError *expr);
-  virtual void Visit(TypeVoid *expr);
-  virtual void Visit(TypeBool *expr);
-  virtual void Visit(TypeByte *expr);
-  virtual void Visit(TypeStruct *expr);
-  virtual void Visit(TypePointer *expr);
 };

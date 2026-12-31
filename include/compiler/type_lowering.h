@@ -10,7 +10,7 @@
 #include <memory>
 #include <utility>
 
-class TypeLoweringVisitor : public ASTVisitor {
+class TypeLoweringVisitor : public TypeVisitor {
 private:
   llvm::Type *lastType = nullptr;
   void setLastType(llvm::Type *t);
@@ -28,7 +28,6 @@ protected:
 public:
   std::unique_ptr<SwaCompilerDriver> finalize() { return std::move(driver); }
 
-  using ASTVisitor::Visit;
   void Visit(TypeSlice *expr) override;
   void Visit(TypeMap *expr) override;
   void Visit(TypeTuple *expr) override;
