@@ -10,6 +10,8 @@ dep "c" {
   func access(path string, mode int) int;
   func rename(from string, to string) int;
   func unlink(path string) int;
+  func mkdir(path string, permissions int) int;
+  func rmdir(path string) int;
 }
 
 func exists(path string) bool {
@@ -259,6 +261,142 @@ test "delete" {
 test "delete a missing file" {
   let err error := delete("swa_missing.txt");
   assert_equal string(err), "the file does not exist";
+}
+
+func is_folder(path string) bool {
+  if !exists(path) {
+    return false;
+  }
+  let letters []byte;
+  let err error := bytes::add_text(&letters, path);
+  if err = zero {
+    err := bytes::add(&letters, '/');
+  }
+  let inside string;
+  if err = zero {
+    inside, err := bytes::to_string(letters);
+  }
+  bytes::release(&letters);
+  if err != zero {
+    return false;
+  }
+  let found bool := exists(inside);
+  strings::release(&inside);
+  return found;
+}
+
+test "is_folder with a folder" {
+  assert_equal is_folder("."), true;
+}
+
+test "is_folder with a slash at the end" {
+  assert_equal is_folder("./"), true;
+}
+
+test "is_folder with a file" {
+  assert_equal write_text("swa_is_folder.txt", "Awa"), zero;
+  assert_equal is_folder("swa_is_folder.txt"), false;
+  assert_equal delete("swa_is_folder.txt"), zero;
+}
+
+test "is_folder with a missing folder" {
+  assert_equal is_folder("swa_missing"), false;
+}
+
+test "is_folder with an empty path" {
+  assert_equal is_folder(""), false;
+}
+
+test "is_folder with a path that was not set" {
+  let path string;
+  assert_equal is_folder(path), false;
+}
+
+func create_folder(path string) error {
+  if mkdir(strings::or_empty(path), 511) = 0 {
+    return zero;
+  }
+  if is_folder(path) {
+    return error("the folder already exists");
+  }
+  if exists(path) {
+    return error("a file already has this name");
+  }
+  return error("the folder cannot be created, check that its parent folder exists");
+}
+
+test "create_folder" {
+  assert_equal create_folder("swa_create"), zero;
+  assert_equal is_folder("swa_create"), true;
+  assert_equal delete_folder("swa_create"), zero;
+}
+
+test "create_folder inside another one" {
+  assert_equal create_folder("swa_parent"), zero;
+  assert_equal create_folder("swa_parent/child"), zero;
+  assert_equal is_folder("swa_parent/child"), true;
+  assert_equal delete_folder("swa_parent/child"), zero;
+  assert_equal delete_folder("swa_parent"), zero;
+}
+
+test "create_folder twice" {
+  assert_equal create_folder("swa_twice"), zero;
+  let err error := create_folder("swa_twice");
+  assert_equal string(err), "the folder already exists";
+  assert_equal delete_folder("swa_twice"), zero;
+}
+
+test "create_folder over a file" {
+  assert_equal write_text("swa_taken", "Awa"), zero;
+  let err error := create_folder("swa_taken");
+  assert_equal string(err), "a file already has this name";
+  assert_equal delete("swa_taken"), zero;
+}
+
+test "create_folder in a missing folder" {
+  let err error := create_folder("swa_missing/child");
+  assert_equal string(err), "the folder cannot be created, check that its parent folder exists";
+}
+
+func delete_folder(path string) error {
+  if rmdir(strings::or_empty(path)) = 0 {
+    return zero;
+  }
+  if !exists(path) {
+    return error("the folder does not exist");
+  }
+  if !is_folder(path) {
+    return error("this is a file, not a folder");
+  }
+  return error("the folder cannot be deleted, check that it is empty");
+}
+
+test "delete_folder" {
+  assert_equal create_folder("swa_delete"), zero;
+  assert_equal delete_folder("swa_delete"), zero;
+  assert_equal exists("swa_delete"), false;
+}
+
+test "delete_folder keeps a folder that is not empty" {
+  assert_equal create_folder("swa_full"), zero;
+  assert_equal write_text("swa_full/a.txt", "Awa"), zero;
+  let err error := delete_folder("swa_full");
+  assert_equal string(err), "the folder cannot be deleted, check that it is empty";
+  assert_equal exists("swa_full/a.txt"), true;
+  assert_equal delete("swa_full/a.txt"), zero;
+  assert_equal delete_folder("swa_full"), zero;
+}
+
+test "delete_folder with a missing folder" {
+  let err error := delete_folder("swa_missing");
+  assert_equal string(err), "the folder does not exist";
+}
+
+test "delete_folder with a file" {
+  assert_equal write_text("swa_file.txt", "Awa"), zero;
+  let err error := delete_folder("swa_file.txt");
+  assert_equal string(err), "this is a file, not a folder";
+  assert_equal delete("swa_file.txt"), zero;
 }
 
 func failure(path string, message string) error {
