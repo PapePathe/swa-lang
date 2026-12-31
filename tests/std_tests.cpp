@@ -1,3 +1,4 @@
+#include "support/cli_test.h"
 #include "support/jit_output_test.h"
 
 #include <fcntl.h>
@@ -1016,4 +1017,165 @@ TEST_F(JITOutputTest, Std_Math_In_Tests) {
 
   assertSwaTestOutput(program,
                       "[RUN] swa_test_sqrt\n  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Ints_Test_Blocks) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/std/ints.swa"}, out, err), 0)
+      << out << err;
+}
+
+TEST_F(JITOutputTest, Ints_Divide) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let share int, err error := ints::divide(7, 2);
+      if err != zero {
+        return 1;
+      }
+      print(share);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Ints_Divide_By_Zero) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let share int, err error := ints::divide(7, 0);
+      print(share, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0 cannot divide by zero");
+}
+
+TEST_F(JITOutputTest, French_Ints_Divide) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      variable part entier, err erreur := ints::divide(9, 3);
+      si err != zero {
+        retourner 1;
+      }
+      afficher(part);
+      retourner 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Ints_Divide_Each_Changes_The_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let people [3]int := [100, 90, 7];
+      let land [3]int := [10, 30, 2];
+      if ints::divide_each(people, land) != zero {
+        return 1;
+      }
+      print(people);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[10, 3, 3]");
+}
+
+TEST_F(CliTest, Floats_Test_Blocks) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/std/floats.swa"}, out, err),
+      0)
+      << out << err;
+}
+
+TEST_F(JITOutputTest, Floats_Divide) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let share float, err error := floats::divide(7.0, 2.0);
+      if err != zero {
+        return 1;
+      }
+      print(share);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3.5");
+}
+
+TEST_F(JITOutputTest, Floats_Divide_By_Zero) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let share float, err error := floats::divide(7.0, 0.0);
+      print(share, err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "0.0 cannot divide by zero");
+}
+
+TEST_F(JITOutputTest, Floats_Divide_Each_Changes_The_Array) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let distances [3]float := [10.0, 9.0, 7.0];
+      let speeds [3]float := [4.0, 3.0, 2.0];
+      if floats::divide_each(distances, speeds) != zero {
+        return 1;
+      }
+      print(distances);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "[2.5, 3.0, 3.5]");
+}
+
+TEST_F(CliTest, Bytes_Test_Blocks) {
+  std::string out, err;
+  EXPECT_EQ(
+      run({"test", std::string(SWA_SOURCE_DIR) + "/std/bytes.swa"}, out, err),
+      0)
+      << out << err;
+}
+
+TEST_F(JITOutputTest, Bytes_Divide) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let two byte := strings::from_code(2);
+      let share byte, err error := bytes::divide(strings::from_code(200), two);
+      if err != zero {
+        return 1;
+      }
+      print(strings::code(share));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "100");
+}
+
+TEST_F(JITOutputTest, Bytes_Divide_By_Zero) {
+  std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let share byte, err error := bytes::divide('a', '\0');
+      print(strings::code(share), err);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "0 cannot divide by zero");
 }
