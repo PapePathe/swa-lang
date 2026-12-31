@@ -104,6 +104,7 @@ add_executable(compiler_tests
   tests/pointer_tests.cpp
   tests/print_tests.cpp
   tests/regression_tests.cpp
+  tests/std_errno_tests.cpp
   tests/std_files_tests.cpp
   tests/std_int64s_tests.cpp
   tests/std_lists_tests.cpp

@@ -17,8 +17,10 @@ namespace {
 
 #ifdef __APPLE__
 const std::string SHARED_LIBRARY_EXTENSION = ".dylib";
+const std::string SYSTEM_DIRECTORY = "macos";
 #else
 const std::string SHARED_LIBRARY_EXTENSION = ".so";
+const std::string SYSTEM_DIRECTORY = "linux";
 #endif
 
 const std::string MAP_LIBRARY_FILE = "maps";
@@ -224,7 +226,10 @@ LoadedProgram loadProgram(const std::string &source,
     auto path = module.directory / fileName;
     if (!stdDirectory.empty() &&
         (isMapLibrary || !std::filesystem::is_regular_file(path))) {
-      path = stdDirectory / fileName;
+      path = stdDirectory / SYSTEM_DIRECTORY / fileName;
+      if (!std::filesystem::is_regular_file(path)) {
+        path = stdDirectory / fileName;
+      }
     }
 
     std::string contents;
