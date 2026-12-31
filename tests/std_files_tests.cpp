@@ -1,6 +1,7 @@
 #include "support/cli_test.h"
 #include "support/jit_output_test.h"
 
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <filesystem>
@@ -28,6 +29,15 @@ protected:
 
   void writeFile(const std::string &name, const std::string &contents) {
     std::ofstream(dir / name, std::ios::binary) << contents;
+  }
+
+  void setPermissions(const std::string &name, mode_t mode) {
+    ASSERT_EQ(chmod((dir / name).c_str(), mode), 0);
+  }
+
+  unsigned permissionsOf(const std::string &name) {
+    return static_cast<unsigned>(
+        std::filesystem::status(dir / name).permissions());
   }
 
   std::string readFile(const std::string &name) {
@@ -136,7 +146,7 @@ TEST_F(FilesTest, Read_A_File_Without_Permission) {
     }
   )";
 
-  assertSwaOutput(program, "the file cannot be opened");
+  assertSwaOutput(program, "you do not have permission to read this file");
 }
 
 TEST_F(FilesTest, Write_Text_Replaces_The_Content) {
@@ -496,8 +506,7 @@ TEST_F(FilesTest, Copy_Onto_Itself_Through_A_Hard_Link) {
 
 TEST_F(FilesTest, Copy_Keeps_A_File_Private) {
   writeFile("secret.txt", "Awa");
-  std::filesystem::permissions(dir / "secret.txt",
-                               static_cast<std::filesystem::perms>(0600));
+  setPermissions("secret.txt", 0600);
   std::string program = R"(
     dialect:english;
     start() int {
@@ -507,14 +516,12 @@ TEST_F(FilesTest, Copy_Keeps_A_File_Private) {
   )";
 
   assertSwaOutput(program, "true");
-  EXPECT_EQ(std::filesystem::status(dir / "copy.txt").permissions(),
-            static_cast<std::filesystem::perms>(0600));
+  EXPECT_EQ(permissionsOf("copy.txt"), 0600);
 }
 
 TEST_F(FilesTest, Copy_Keeps_A_Program_Runnable) {
   writeFile("run.sh", "echo Awa");
-  std::filesystem::permissions(dir / "run.sh",
-                               static_cast<std::filesystem::perms>(0755));
+  setPermissions("run.sh", 0755);
   std::string program = R"(
     dialect:english;
     start() int {
@@ -524,14 +531,12 @@ TEST_F(FilesTest, Copy_Keeps_A_Program_Runnable) {
   )";
 
   assertSwaOutput(program, "true");
-  EXPECT_EQ(std::filesystem::status(dir / "copy.sh").permissions(),
-            static_cast<std::filesystem::perms>(0755));
+  EXPECT_EQ(permissionsOf("copy.sh"), 0755);
 }
 
 TEST_F(FilesTest, Copy_Of_A_Read_Only_File) {
   writeFile("notes.txt", "Awa");
-  std::filesystem::permissions(dir / "notes.txt",
-                               static_cast<std::filesystem::perms>(0444));
+  setPermissions("notes.txt", 0444);
   std::string program = R"(
     dialect:english;
     start() int {
@@ -542,17 +547,14 @@ TEST_F(FilesTest, Copy_Of_A_Read_Only_File) {
 
   assertSwaOutput(program, "true");
   EXPECT_EQ(readFile("copy.txt"), "Awa");
-  EXPECT_EQ(std::filesystem::status(dir / "copy.txt").permissions(),
-            static_cast<std::filesystem::perms>(0444));
+  EXPECT_EQ(permissionsOf("copy.txt"), 0444);
 }
 
 TEST_F(FilesTest, Copy_Keeps_The_Permissions_Of_The_Target) {
   writeFile("notes.txt", "Awa");
   writeFile("old.txt", "old");
-  std::filesystem::permissions(dir / "notes.txt",
-                               static_cast<std::filesystem::perms>(0644));
-  std::filesystem::permissions(dir / "old.txt",
-                               static_cast<std::filesystem::perms>(0600));
+  setPermissions("notes.txt", 0644);
+  setPermissions("old.txt", 0600);
   std::string program = R"(
     dialect:english;
     start() int {
@@ -562,8 +564,7 @@ TEST_F(FilesTest, Copy_Keeps_The_Permissions_Of_The_Target) {
   )";
 
   assertSwaOutput(program, "true");
-  EXPECT_EQ(std::filesystem::status(dir / "old.txt").permissions(),
-            static_cast<std::filesystem::perms>(0600));
+  EXPECT_EQ(permissionsOf("old.txt"), 0600);
 }
 
 #ifdef __linux__
@@ -580,3 +581,243 @@ TEST_F(FilesTest, Copy_On_A_Full_Disk) {
   assertSwaOutput(program, "the file cannot be written");
 }
 #endif
+
+class LockedFilesTest : public FilesTest {
+protected:
+  void SetUp() override {
+    if (geteuid() == 0) {
+      GTEST_SKIP() << "root has every permission";
+    }
+    FilesTest::SetUp();
+  }
+
+  void TearDown() override {
+    if (geteuid() == 0) {
+      return;
+    }
+    if (std::filesystem::exists(dir / "photos")) {
+      setPermissions("photos", 0700);
+    }
+    FilesTest::TearDown();
+  }
+};
+
+TEST_F(LockedFilesTest, Write_To_A_Read_Only_File) {
+  writeFile("notes.txt", "Awa");
+  setPermissions("notes.txt", 0444);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::write_text("notes.txt", "new"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "you do not have permission to write to this file");
+  EXPECT_EQ(readFile("notes.txt"), "Awa");
+}
+
+TEST_F(LockedFilesTest, Append_To_A_Read_Only_File) {
+  writeFile("notes.txt", "Awa");
+  setPermissions("notes.txt", 0444);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::append_text("notes.txt", "new"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "you do not have permission to write to this file");
+}
+
+TEST_F(LockedFilesTest, Write_In_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::write_text("photos/awa.txt", "Awa"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the parent folder");
+}
+
+TEST_F(LockedFilesTest, Delete_In_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("photos/awa.txt", "Awa");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::delete("photos/awa.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the parent folder");
+  EXPECT_EQ(readFile("photos/awa.txt"), "Awa");
+}
+
+TEST_F(LockedFilesTest, Move_Out_Of_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("photos/awa.txt", "Awa");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::move("photos/awa.txt", "awa.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the parent folder");
+}
+
+TEST_F(LockedFilesTest, Move_Into_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("awa.txt", "Awa");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::move("awa.txt", "photos/awa.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the target folder");
+}
+
+TEST_F(LockedFilesTest, Create_Folder_In_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::create_folder("photos/2026"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the parent folder");
+}
+
+TEST_F(LockedFilesTest, Delete_Folder_In_A_Read_Only_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  std::filesystem::create_directory(dir / "photos" / "2026");
+  setPermissions("photos", 0555);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::delete_folder("photos/2026"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to write in the parent folder");
+}
+
+TEST_F(LockedFilesTest, Copy_A_File_Without_Permission) {
+  writeFile("secret.txt", "Awa");
+  setPermissions("secret.txt", 0000);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("secret.txt", "copy.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "you do not have permission to read this file");
+  EXPECT_FALSE(std::filesystem::exists(dir / "copy.txt"));
+}
+
+TEST_F(LockedFilesTest, Copy_Over_A_Read_Only_File) {
+  writeFile("new.txt", "new");
+  writeFile("old.txt", "old");
+  setPermissions("old.txt", 0444);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("new.txt", "old.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "you do not have permission to write to this file");
+  EXPECT_EQ(readFile("old.txt"), "old");
+}
+
+TEST_F(LockedFilesTest, Delete_In_A_Locked_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("photos/awa.txt", "Awa");
+  setPermissions("photos", 0000);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::delete("photos/awa.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to open the parent folder");
+}
+
+TEST_F(LockedFilesTest, Read_In_A_Locked_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  writeFile("photos/awa.txt", "Awa");
+  setPermissions("photos", 0000);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := files::read_text("photos/awa.txt");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to open the parent folder");
+}
+
+TEST_F(LockedFilesTest, Read_Deep_In_A_Locked_Folder) {
+  std::filesystem::create_directory(dir / "photos");
+  std::filesystem::create_directory(dir / "photos" / "2026");
+  writeFile("photos/2026/awa.txt", "Awa");
+  setPermissions("photos", 0000);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := files::read_text("photos/2026/awa.txt");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program,
+                  "you do not have permission to open the parent folder");
+}
+
+TEST_F(LockedFilesTest, Read_Through_A_File) {
+  writeFile("notes.txt", "Awa");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let text string, err error := files::read_text("notes.txt/awa.txt");
+      print(err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the file does not exist");
+}

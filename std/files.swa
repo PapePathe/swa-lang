@@ -50,7 +50,7 @@ func read(path string) ([]byte, error) {
   let data []byte;
   let file *byte := fopen(strings::or_empty(path), "rb");
   if file = zero {
-    return data, failure(path, "the file cannot be opened");
+    return data, read_failure(path);
   }
 
   let most int := 2147483647;
@@ -158,7 +158,7 @@ func open(path string) (*byte, error) {
   }
   let file *byte := fopen(strings::or_empty(path), "rb");
   if file = zero {
-    return zero, failure(path, "the file cannot be opened");
+    return zero, read_failure(path);
   }
   return file, zero;
 }
@@ -346,7 +346,7 @@ test "write an empty list" {
 test "write in a missing folder" {
   let data [1]byte := ['a'];
   let err error := write("swa_missing/a.bin", data);
-  assert_equal string(err), "the file cannot be opened for writing";
+  assert_equal string(err), "the parent folder does not exist, create it first";
 }
 
 func write_text(path string, text string) error {
@@ -365,7 +365,7 @@ test "write_text replaces the content" {
 
 test "write_text over a folder" {
   let err error := write_text(".", "Awa");
-  assert_equal string(err), "the file cannot be opened for writing";
+  assert_equal string(err), "this is a folder, not a file";
 }
 
 func append(path string, data []byte) error {
@@ -566,7 +566,7 @@ test "copy to a folder" {
 test "copy in a missing folder" {
   assert_equal write_text("swa_source.txt", "Awa"), zero;
   let err error := copy("swa_source.txt", "swa_missing/a.txt");
-  assert_equal string(err), "the file cannot be opened for writing";
+  assert_equal string(err), "the parent folder does not exist, create it first";
   assert_equal delete("swa_source.txt"), zero;
 }
 
@@ -574,7 +574,21 @@ func move(from string, to string) error {
   if rename(strings::or_empty(from), strings::or_empty(to)) = 0 {
     return zero;
   }
-  return failure(from, "the file cannot be moved");
+  if !exists(from) {
+    return missing(from, "the file does not exist");
+  }
+  let err error := parent_failure(from);
+  if err != zero {
+    return err;
+  }
+  let problem int := parent_problem(to);
+  if problem = 1 {
+    return error("the target folder does not exist, create it first");
+  }
+  if problem != 0 {
+    return error("you do not have permission to write in the target folder");
+  }
+  return error("the file cannot be moved");
 }
 
 test "move" {
@@ -593,7 +607,7 @@ test "move a missing file" {
 test "move to a missing folder" {
   assert_equal write_text("swa_stay.txt", "Awa"), zero;
   let err error := move("swa_stay.txt", "swa_missing/a.txt");
-  assert_equal string(err), "the file cannot be moved";
+  assert_equal string(err), "the target folder does not exist, create it first";
   assert_equal exists("swa_stay.txt"), true;
   assert_equal delete("swa_stay.txt"), zero;
 }
@@ -602,7 +616,14 @@ func delete(path string) error {
   if unlink(strings::or_empty(path)) = 0 {
     return zero;
   }
-  return failure(path, "the file cannot be deleted");
+  if !exists(path) {
+    return missing(path, "the file does not exist");
+  }
+  let err error := parent_failure(path);
+  if err != zero {
+    return err;
+  }
+  return error("the file cannot be deleted");
 }
 
 test "delete" {
@@ -675,7 +696,11 @@ func create_folder(path string) error {
   if exists(path) {
     return error("a file already has this name");
   }
-  return error("the folder cannot be created, check that its parent folder exists");
+  let err error := parent_failure(path);
+  if err != zero {
+    return err;
+  }
+  return error("the folder cannot be created");
 }
 
 test "create_folder" {
@@ -708,7 +733,7 @@ test "create_folder over a file" {
 
 test "create_folder in a missing folder" {
   let err error := create_folder("swa_missing/child");
-  assert_equal string(err), "the folder cannot be created, check that its parent folder exists";
+  assert_equal string(err), "the parent folder does not exist, create it first";
 }
 
 func delete_folder(path string) error {
@@ -716,10 +741,14 @@ func delete_folder(path string) error {
     return zero;
   }
   if !exists(path) {
-    return error("the folder does not exist");
+    return missing(path, "the folder does not exist");
   }
   if !is_folder(path) {
     return error("this is a file, not a folder");
+  }
+  let err error := parent_failure(path);
+  if err != zero {
+    return err;
   }
   return error("the folder cannot be deleted, check that it is empty");
 }
@@ -752,17 +781,93 @@ test "delete_folder with a file" {
   assert_equal delete("swa_file.txt"), zero;
 }
 
-func failure(path string, message string) error {
+func read_failure(path string) error {
   if !exists(path) {
-    return error("the file does not exist");
+    return missing(path, "the file does not exist");
+  }
+  if access(path, 4) != 0 {
+    return error("you do not have permission to read this file");
+  }
+  return error("the file cannot be opened");
+}
+
+func write_failure(path string) error {
+  if is_folder(path) {
+    return error("this is a folder, not a file");
+  }
+  if !exists(path) {
+    let err error := parent_failure(path);
+    if err != zero {
+      return err;
+    }
+    return error("the file cannot be opened for writing");
+  }
+  if access(path, 2) != 0 {
+    return error("you do not have permission to write to this file");
+  }
+  if access(path, 4) != 0 {
+    return error("you do not have permission to read this file");
+  }
+  return error("the file cannot be opened for writing");
+}
+
+func missing(path string, message string) error {
+  if parent_problem(path) = 2 {
+    return error("you do not have permission to open the parent folder");
   }
   return error(message);
+}
+
+func parent_failure(path string) error {
+  let problem int := parent_problem(path);
+  if problem = 1 {
+    return error("the parent folder does not exist, create it first");
+  }
+  if problem = 2 {
+    return error("you do not have permission to open the parent folder");
+  }
+  if problem = 3 {
+    return error("you do not have permission to write in the parent folder");
+  }
+  return zero;
+}
+
+func parent_problem(path string) int {
+  let parent string, err error := paths::folder(path);
+  if err != zero {
+    return 0;
+  }
+  let problem int := 0;
+  while !exists(parent) {
+    problem := 1;
+    let next string, err error := paths::folder(parent);
+    if err != zero {
+      strings::release(&parent);
+      return 0;
+    }
+    let last bool := strings::equal(next, parent);
+    strings::release(&parent);
+    parent := next;
+    if last {
+      break;
+    }
+  }
+
+  if is_folder(parent) && access(parent, 1) != 0 {
+    problem := 2;
+  } else {
+    if problem = 0 && access(parent, 2) != 0 {
+      problem := 3;
+    }
+  }
+  strings::release(&parent);
+  return problem;
 }
 
 func save_bytes(path string, mode string, data []byte) error {
   let file *byte := fopen(strings::or_empty(path), mode);
   if file = zero {
-    return error("the file cannot be opened for writing");
+    return write_failure(path);
   }
   let written int := 0;
   if size(data) > 0 {
@@ -778,7 +883,7 @@ func save_bytes(path string, mode string, data []byte) error {
 func save_text(path string, mode string, text string) error {
   let file *byte := fopen(strings::or_empty(path), mode);
   if file = zero {
-    return error("the file cannot be opened for writing");
+    return write_failure(path);
   }
   let written int := fputs(strings::or_empty(text), file);
   let closed int := fclose(file);
@@ -798,7 +903,7 @@ func open_target(path string) (*byte, error) {
     umask(usual);
   }
   if file = zero {
-    return zero, error("the file cannot be opened for writing");
+    return zero, write_failure(path);
   }
   return file, zero;
 }
