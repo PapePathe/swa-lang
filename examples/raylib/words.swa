@@ -79,9 +79,10 @@ func draw_boxes(letters *Font, round *Round) {
   }
 }
 
-func draw_tiles(letters *Font, round *Round) {
+func draw_tiles(letters *Font, round *Round, seconds float) {
   let puzzle *Puzzle := &round.puzzle;
   let blue int := raylib::color(60, 120, 220, 255);
+  let help int := word_rules::help_tile(round);
   let i int := 0;
   while i < puzzle.length {
     if !word_rules::is_used(puzzle, i) {
@@ -89,6 +90,10 @@ func draw_tiles(letters *Font, round *Round) {
       let paint int := blue;
       if i = round.refused_tile {
         paint := raylib::color(240, 130, 50, 255);
+      }
+      if i = help {
+        paint := raylib::color(40, 160, 90, 255);
+        x := x + ints::from_float(math::sin(seconds * 12.0) * 6.0);
       }
       DrawRectangle(x, TILES_Y, TILE, TILE, paint);
       draw_letter(letters, puzzle.tiles[i], x, TILES_Y, raylib::WHITE);
@@ -133,7 +138,74 @@ func draw_stars(stars int, y float, radius float) {
   }
 }
 
-func draw(letters *Font, round *Round) {
+func draw_confetti(confetti *Confetti) {
+  let paints [5]int := [
+    raylib::color(240, 80, 90, 255), raylib::color(255, 190, 40, 255),
+    raylib::color(60, 180, 100, 255), raylib::color(60, 130, 230, 255),
+    raylib::color(170, 90, 210, 255)
+  ];
+  let i int := 0;
+  while i < confetti::PIECES {
+    let piece *Piece := &confetti.pieces[i];
+    if piece.visible {
+      DrawRectangle(ints::from_float(piece.x), ints::from_float(piece.y), 8, 12,
+                    paints[piece.color]);
+    }
+    i := i + 1;
+  }
+}
+
+func celebrate(confetti *Confetti, round *Round, old_state int) {
+  if round.state = old_state {
+    return;
+  }
+  if round.state = word_rules::RIGHT {
+    confetti::burst(confetti, &round.dice, floats::from_int(WIDTH) / 2.0,
+                    floats::from_int(BOXES_Y + TILE));
+    return;
+  }
+  if round.state = word_rules::FINISHED {
+    confetti::rain(confetti, &round.dice, WIDTH, HEIGHT);
+    return;
+  }
+  confetti::clear(confetti);
+}
+
+test "celebrate throws confetti for a right word" {
+  let round Round := word_rules::new_round(1);
+  let confetti Confetti;
+  word_rules::solve(&round);
+  celebrate(&confetti, &round, word_rules::PLAYING);
+  assert_true confetti.pieces[0].visible;
+}
+
+test "celebrate does nothing while the word is not found" {
+  let round Round := word_rules::new_round(1);
+  let confetti Confetti;
+  celebrate(&confetti, &round, word_rules::PLAYING);
+  assert_false confetti.pieces[0].visible;
+}
+
+test "celebrate removes the confetti for the next word" {
+  let round Round := word_rules::new_round(1);
+  let confetti Confetti;
+  word_rules::solve(&round);
+  celebrate(&confetti, &round, word_rules::PLAYING);
+  word_rules::next_word(&round);
+  celebrate(&confetti, &round, word_rules::RIGHT);
+  assert_false confetti.pieces[0].visible;
+}
+
+func update_confetti(confetti *Confetti, round *Round, seconds float) {
+  let height float := floats::from_int(HEIGHT);
+  if round.state = word_rules::FINISHED {
+    confetti::update_rain(confetti, seconds, height);
+    return;
+  }
+  confetti::update_burst(confetti, seconds, height);
+}
+
+func draw(letters *Font, round *Round, seconds float) {
   let middle int := WIDTH / 2;
   let ink int := raylib::color(40, 50, 80, 255);
   let green int := raylib::color(40, 140, 70, 255);
@@ -153,7 +225,7 @@ func draw(letters *Font, round *Round) {
     font::draw_centered(letters, "Bravo !", middle, 8, 72, green);
     return;
   }
-  draw_tiles(letters, round);
+  draw_tiles(letters, round, seconds);
   if round.refused_tile != word_rules::NO_TILE {
     font::draw_centered(letters, "Essaie encore !", middle, 8, 72, orange);
     return;
@@ -220,14 +292,22 @@ start() int {
   }
 
   let round Round := word_rules::new_round(GetRandomValue(0, 50000));
+  let confetti Confetti;
+  let seconds float := 0.0;
   while !WindowShouldClose() {
+    let frame float := GetFrameTime();
+    let old_state int := round.state;
+    seconds := seconds + frame;
     read_input(&round);
-    word_rules::update(&round, GetFrameTime());
+    word_rules::update(&round, frame);
+    celebrate(&confetti, &round, old_state);
+    update_confetti(&confetti, &round, frame);
 
     BeginDrawing();
     rlPushMatrix();
     raylib::fit_to_window(floats::from_int(WIDTH), floats::from_int(HEIGHT));
-    draw(&letters, &round);
+    draw(&letters, &round, seconds);
+    draw_confetti(&confetti);
     rlPopMatrix();
     EndDrawing();
   }

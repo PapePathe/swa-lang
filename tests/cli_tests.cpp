@@ -722,6 +722,14 @@ TEST_F(CliTest, Word_Game_Example_Rules) {
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_pick_tile_does_not_use_a_tile_twice\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_help_tile_waits_for_three_mistakes\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_help_tile_shows_the_right_letter_after_three_mistakes\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_help_tile_stops_after_the_right_letter\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_help_tile_skips_a_letter_that_is_already_used\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_pick_letter_gives_a_star_for_the_right_word\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_pick_letter_accepts_small_letters\n"
@@ -746,6 +754,27 @@ TEST_F(CliTest, Word_Game_Example_Rules) {
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_update_keeps_the_right_letters_after_a_refused_one\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Word_Game_Example_Confetti) {
+  std::string out, err;
+  EXPECT_EQ(run({"test",
+                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/confetti.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_burst_shows_all_the_pieces\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_rain_starts_above_the_window\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_clear_hides_all_the_pieces\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_burst_pulls_the_pieces_down\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_burst_hides_a_piece_below_the_window\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_update_rain_sends_a_piece_back_to_the_top\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
 TEST_F(CliTest, Postgres_Example_Tests) {
