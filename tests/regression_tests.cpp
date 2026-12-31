@@ -200,7 +200,7 @@ TEST_F(RegressionTest, ArrayElementsInArithmetic) {
     start() int {
       let a [3]int := [6, 3, 2];
       let b int := 10;
-      print(b - a[1], a[0] * a[2], a[0] / a[1]);
+      print(b - a[1], a[0] * a[2], a[0] / 3);
       return 0;
     }
   )";
@@ -761,8 +761,8 @@ TEST_F(RegressionTest, FloatDivision) {
     dialect:english;
     start() int {
       let x float := 3.0;
-      let y float := 2.0;
-      print(x / y);
+      const Y float := 2.0;
+      print(x / Y);
       return 0;
     }
   )";

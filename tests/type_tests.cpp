@@ -576,7 +576,7 @@ TEST_F(JITOutputTest, Valid_VariableReassignmentInBlock) {
 TEST_F(JITOutputTest, Valid_ComplexArithmeticWithVariables) {
   std::string input = "dialect:english; start() int{let a int := 1; let b int "
                       ":= 2; let c int := 3; "
-                      "let res int := a + (b * c) - (a / b);return 0;}";
+                      "let res int := a + (b * c) - (a / 2);return 0;}";
   std::string expected_diagnostic = "";
   assertSwaOutput(input, expected_diagnostic);
 }
@@ -1126,4 +1126,342 @@ TEST_F(JITOutputTest, French_Error_Float_Too_Big) {
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Int_Divided_By_A_Variable) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int := 10;
+      let people int := 2;
+      print(total / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:21\n"
+      "   |\n"
+      " 6 |       print(total / people);\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use ints::divide, which returns an error, such as: let share int, err error := ints::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Int64_Divided_By_A_Variable) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int64 := 10;
+      let people int64 := 2;
+      print(total / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:21\n"
+      "   |\n"
+      " 6 |       print(total / people);\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use int64s::divide, which returns an error, such as: let share int64, err error := int64s::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Float_Divided_By_A_Variable) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total float := 10.0;
+      let people float := 2.0;
+      print(total / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:21\n"
+      "   |\n"
+      " 6 |       print(total / people);\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use floats::divide, which returns an error, such as: let share float, err error := floats::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Byte_Divided_By_A_Variable) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total byte := 'd';
+      let people byte := 'a';
+      print(total / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:21\n"
+      "   |\n"
+      " 6 |       print(total / people);\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use bytes::divide, which returns an error, such as: let share byte, err error := bytes::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, French_Error_Int_Divided_By_A_Variable) {
+  const std::string program = R"swa(
+    dialecte:french;
+    demarrer() entier {
+      variable total entier := 10;
+      variable personnes entier := 2;
+      afficher(total / personnes);
+      retourner 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31merreur de type\x1B[0m: cette division peut être impossible\n"
+      "  --> swa_source:6:24\n"
+      "   |\n"
+      " 6 |       afficher(total / personnes);\n"
+      "   |                        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m cette valeur n'est connue qu'à l'exécution, et elle peut être zéro\n"
+      "   | \x1B[1;36maide\x1B[0m: utilisez ints::divide, qui renvoie une erreur, comme : variable part entier, err erreur := ints::divide(total, nombre);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Array_Divided_By_A_Variable_Array) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let totals [2]int := [10, 20];
+      let people [2]int := [2, 5];
+      print(totals / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:22\n"
+      "   |\n"
+      " 6 |       print(totals / people);\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may contain a zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use ints::divide_each, which changes the first list and returns an error, such as: let err error := ints::divide_each(totals, counts);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Division_By_A_Literal_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int := 10;
+      print(total / 0);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: Division by zero\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print(total / 0);\n"
+      "   |                     \x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: divide by another value\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Float_Divided_By_A_Literal_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total float := 10.0;
+      print(total / 0.0);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: Division by zero\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print(total / 0.0);\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: divide by another value\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Constant_Divided_By_A_Zero_Constant) {
+  const std::string program = R"swa(
+    dialect:english;
+    const PEOPLE int := 5 - 5;
+    const SHARE int := 1 / PEOPLE;
+    start() int {
+      print(SHARE);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: Division by zero\n"
+      "  --> swa_source:4:28\n"
+      "   |\n"
+      " 4 |     const SHARE int := 1 / PEOPLE;\n"
+      "   |                            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: divide by another value\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Array_Divided_By_An_Array_With_A_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let totals [2]int := [10, 20];
+      print(totals / [2, 0]);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: Division by zero\n"
+      "  --> swa_source:5:22\n"
+      "   |\n"
+      " 5 |       print(totals / [2, 0]);\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: divide by another value\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Division_By_Minus_One) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int := 10;
+      print(total / -1);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: Division by -1\n"
+      "  --> swa_source:5:13\n"
+      "   |\n"
+      " 5 |       print(total / -1);\n"
+      "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the result may not fit\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a minus sign instead, such as: -total\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Division_In_A_Function_Named_Divide) {
+  const std::string program = R"swa(
+    dialect:english;
+    func divide(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      print(divide(4, 2));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:4:22\n"
+      "   |\n"
+      " 4 |       return total / people;\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use ints::divide, which returns an error, such as: let share int, err error := ints::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Division_By_A_Constant_Hidden_By_A_Variable) {
+  const std::string program = R"swa(
+    dialect:english;
+    const PEOPLE int := 5;
+    start() int {
+      let PEOPLE int := 0;
+      print(10 / PEOPLE);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31mtype check error\x1B[0m: This division may be impossible\n"
+      "  --> swa_source:6:18\n"
+      "   |\n"
+      " 6 |       print(10 / PEOPLE);\n"
+      "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is only known at run time, and it may be zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: use ints::divide, which returns an error, such as: let share int, err error := ints::divide(total, count);\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Division_By_A_Constant) {
+  const std::string program = R"swa(
+    dialect:english;
+    const PEOPLE int := 10;
+    start() int {
+      const HALF int := PEOPLE / 2;
+      let total int := 100;
+      print(total / PEOPLE, total / HALF, total / (PEOPLE * 2 - 5));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "10 20 6");
+}
+
+TEST_F(JITOutputTest, Division_By_The_Size_Of_An_Array) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let prices [4]int := [1, 2, 3, 6];
+      print(ints::sum(prices) / size(prices));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "3");
+}
+
+TEST_F(JITOutputTest, Division_By_A_Constant_Array) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      const PEOPLE [2]int := [2, 5];
+      let totals [2]int := [10, 20];
+      print(totals / PEOPLE);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "[5, 4]");
+}
+
+TEST_F(JITOutputTest, Division_Of_A_Float_By_Minus_One) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total float := 2.5;
+      print(total / -1.0);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "-2.5");
+}
+
+TEST_F(JITOutputTest, Division_By_Minus_Two) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int := 10;
+      print(total / -2);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "-5");
 }

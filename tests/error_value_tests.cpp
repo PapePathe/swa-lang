@@ -297,7 +297,7 @@ TEST_F(JITOutputTest, Error_Thrown_Away_With_Values) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     start() int {
       divide(4, 2);
@@ -502,7 +502,7 @@ TEST_F(JITOutputTest, French_Error_Thrown_Away_With_Values) {
       si b = 0 {
         retourner 0, erreur("division par zero");
       }
-      retourner a / b, zero;
+      retourner ints::divide(a, b);
     }
     demarrer() entier {
       diviser(4, 2);

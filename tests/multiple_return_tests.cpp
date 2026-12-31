@@ -9,7 +9,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Result_And_Error) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     start() int {
       let share int, err error := divide(10, 2);
@@ -28,7 +28,7 @@ TEST_F(JITOutputTest, Multiple_Returns_With_An_Error) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     start() int {
       let share int, err error := divide(1, 0);
@@ -49,7 +49,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Assignment) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     start() int {
       let share int, err error := divide(10, 2);
@@ -69,7 +69,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Error_Name_Used_Again) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     start() int {
       let share int, err error := divide(10, 2);
@@ -90,7 +90,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Passed_On) {
       if b = 0 {
         return 0, error("cannot divide by zero");
       }
-      return a / b, zero;
+      return ints::divide(a, b);
     }
     func again(a int) (int, error) {
       return divide(a, 3);
@@ -109,7 +109,7 @@ TEST_F(JITOutputTest, Multiple_Returns_Ignored) {
   std::string program = R"(
     dialect:english;
     func divide(a int, b int) (int, int) {
-      return a / b, a - a / b * b;
+      return a + b, a - b;
     }
     start() int {
       divide(7, 2);
@@ -178,7 +178,7 @@ TEST_F(JITOutputTest, Multiple_Returns_In_French) {
       si b = 0 {
         retourner 0, erreur("partage impossible");
       }
-      retourner a / b, zero;
+      retourner ints::divide(a, b);
     }
     demarrer() entier {
       variable part entier, faute erreur := partage(1, 0);

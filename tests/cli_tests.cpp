@@ -1224,7 +1224,7 @@ TEST_F(CliTest, Ints_From_Not_A_Number_Stops) {
   auto path = writeSource("convert.swa", R"(
     dialect:english;
     start() int {
-      print(ints::from_float(0.0 / 0.0));
+      print(ints::from_float(math::sqrt(-1.0)));
       return 0;
     }
   )");
@@ -1364,8 +1364,8 @@ TEST_F(CliTest, Floats_Sum_Of_Not_A_Number_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      print(floats::sum([nothing / nothing, 1.0]));
+      let nothing float := math::sqrt(-1.0);
+      print(floats::sum([nothing, 1.0]));
       print("after");
       return 0;
     }
@@ -1446,8 +1446,8 @@ TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_First_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      print(floats::smallest([nothing / nothing, 5.0]));
+      let nothing float := math::sqrt(-1.0);
+      print(floats::smallest([nothing, 5.0]));
       print("after");
       return 0;
     }
@@ -1468,8 +1468,8 @@ TEST_F(CliTest, Floats_Smallest_With_Not_A_Number_Last_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      print(floats::smallest([5.0, nothing / nothing]));
+      let nothing float := math::sqrt(-1.0);
+      print(floats::smallest([5.0, nothing]));
       print("after");
       return 0;
     }
@@ -1490,8 +1490,8 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_First_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      print(floats::biggest([nothing / nothing, 5.0]));
+      let nothing float := math::sqrt(-1.0);
+      print(floats::biggest([nothing, 5.0]));
       print("after");
       return 0;
     }
@@ -1512,8 +1512,8 @@ TEST_F(CliTest, Floats_Biggest_With_Not_A_Number_Last_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      print(floats::biggest([5.0, nothing / nothing]));
+      let nothing float := math::sqrt(-1.0);
+      print(floats::biggest([5.0, nothing]));
       print("after");
       return 0;
     }
@@ -1830,8 +1830,8 @@ TEST_F(CliTest, Floats_Limit_With_Not_A_Number_Stops) {
     dialect:english;
     start() int {
       print("before");
-      let nothing float := 0.0;
-      let marks [2]float := [5.0, nothing / nothing];
+      let nothing float := math::sqrt(-1.0);
+      let marks [2]float := [5.0, nothing];
       floats::limit(marks, 0.0, 20.0);
       print("after");
       return 0;
@@ -2719,4 +2719,26 @@ TEST_F(CliTest, Sanitize_Is_Only_For_Build) {
   std::string out, err;
   EXPECT_EQ(run({"run", path, "--sanitize"}, out, err), 1);
   EXPECT_EQ(err, "Unknown option: --sanitize\n" + USAGE);
+}
+
+TEST_F(CliTest, Module_Named_Ints_Cannot_Divide_By_A_Variable) {
+  writeSource("ints.swa", R"swa(
+    dialect:english;
+    func divide(total int, count int) int {
+      return total / count;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      print(ints::divide(4, 2));
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("This division may be impossible"), std::string::npos)
+      << out;
+  EXPECT_NE(out.find("ints.swa:4:22"), std::string::npos) << out;
 }

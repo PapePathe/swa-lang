@@ -279,6 +279,23 @@ static const Messages ENGLISH = {
          {"Invalid Operation",
           "Operator '{operator}' is not supported for type '{type}'",
           "Array maths works on arrays of Int, Float or Byte."}},
+        {ErrorId::DivisionByZero,
+         {"Division by zero", "this value is zero",
+          "divide by another value"}},
+        {ErrorId::DivisionByMinusOne,
+         {"Division by -1", "the result may not fit",
+          "write a minus sign instead, such as: -total"}},
+        {ErrorId::UnknownDivisor,
+         {"This division may be impossible",
+          "this value is only known at run time, and it may be zero",
+          "use {module}::divide, which returns an error, such as: let share "
+          "{type}, err error := {module}::divide(total, count);"}},
+        {ErrorId::UnknownDivisorOfArray,
+         {"This division may be impossible",
+          "this value is only known at run time, and it may contain a zero",
+          "use {module}::divide_each, which changes the first list and returns "
+          "an error, such as: let err error := {module}::divide_each(totals, "
+          "counts);"}},
         {ErrorId::ArithmeticOnBools,
          {"Type Error",
           "The '{operator}'  operator cannot be applied to type 'Bool'.",
@@ -690,6 +707,24 @@ static const Messages FRENCH = {
          {"opération impossible",
           "l'opérateur '{operator}' ne marche pas avec le type '{type}'",
           "Le calcul sur les tableaux marche avec entier, decimal ou octet."}},
+        {ErrorId::DivisionByZero,
+         {"division par zéro", "cette valeur est zéro",
+          "divisez par une autre valeur"}},
+        {ErrorId::DivisionByMinusOne,
+         {"division par -1", "le résultat peut être trop grand",
+          "écrivez plutôt un signe moins, comme : -total"}},
+        {ErrorId::UnknownDivisor,
+         {"cette division peut être impossible",
+          "cette valeur n'est connue qu'à l'exécution, et elle peut être zéro",
+          "utilisez {module}::divide, qui renvoie une erreur, comme : variable "
+          "part {type}, err erreur := {module}::divide(total, nombre);"}},
+        {ErrorId::UnknownDivisorOfArray,
+         {"cette division peut être impossible",
+          "cette valeur n'est connue qu'à l'exécution, et elle peut contenir "
+          "un zéro",
+          "utilisez {module}::divide_each, qui change la première liste et "
+          "renvoie une erreur, comme : variable err erreur := "
+          "{module}::divide_each(totaux, nombres);"}},
         {ErrorId::ArithmeticOnBools,
          {"opération impossible",
           "l'opérateur '{operator}' ne marche pas avec le type 'booleen'",

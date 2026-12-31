@@ -34,6 +34,31 @@ public:
                  {{"operator", symbol}, {"type", typeFact(type)}}) {}
 };
 
+class DivisionByZero : public SwaError {
+public:
+  explicit DivisionByZero(Span span)
+      : SwaError(ErrorId::DivisionByZero, span) {}
+};
+
+class DivisionByMinusOne : public SwaError {
+public:
+  explicit DivisionByMinusOne(Span span)
+      : SwaError(ErrorId::DivisionByMinusOne, span) {}
+};
+
+class UnknownDivisor : public SwaError {
+public:
+  UnknownDivisor(Span span, const std::string &module, TokenType type)
+      : SwaError(ErrorId::UnknownDivisor, span,
+                 {{"module", module}, {"type", type}}) {}
+};
+
+class UnknownDivisorOfArray : public SwaError {
+public:
+  UnknownDivisorOfArray(Span span, const std::string &module)
+      : SwaError(ErrorId::UnknownDivisorOfArray, span, {{"module", module}}) {}
+};
+
 class ArithmeticOnBools : public SwaError {
 public:
   ArithmeticOnBools(Span span, const std::string &symbol)
