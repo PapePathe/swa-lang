@@ -1831,7 +1831,17 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
       args.push_back(evaluateOperand(argument));
     }
 
-    auto *call = driver->Builder.CreateCall(ft, args);
+    auto *type = ft->getFunctionType();
+    if (ft->isDeclaration() && driver->DepFunctions.count(s->Name)) {
+      std::vector<llvm::Type *> types;
+      for (const auto *argument : args) {
+        types.push_back(argument->getType());
+      }
+      type =
+          llvm::FunctionType::get(evaluate(expr->datatype.get()), types, false);
+    }
+
+    auto *call = driver->Builder.CreateCall(type, ft, args);
     if (result) {
       call->addParamAttr(0,
                          ft->getParamAttribute(0, llvm::Attribute::StructRet));
