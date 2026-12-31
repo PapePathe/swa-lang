@@ -1,6 +1,7 @@
 #include "support/cli_test.h"
 #include "support/jit_output_test.h"
 
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -187,7 +188,7 @@ TEST_F(FilesTest, Write_Text_On_A_Full_Disk) {
     }
   )";
 
-  assertSwaOutput(program, "the file cannot be written");
+  assertSwaOutput(program, "the disk is full");
 }
 
 TEST_F(FilesTest, Write_On_A_Full_Disk) {
@@ -200,7 +201,7 @@ TEST_F(FilesTest, Write_On_A_Full_Disk) {
     }
   )";
 
-  assertSwaOutput(program, "the file cannot be written");
+  assertSwaOutput(program, "the disk is full");
 }
 #endif
 
@@ -578,7 +579,7 @@ TEST_F(FilesTest, Copy_On_A_Full_Disk) {
     }
   )";
 
-  assertSwaOutput(program, "the file cannot be written");
+  assertSwaOutput(program, "the disk is full");
 }
 #endif
 
@@ -821,3 +822,66 @@ TEST_F(LockedFilesTest, Read_Through_A_File) {
 
   assertSwaOutput(program, "the file does not exist");
 }
+
+TEST_F(FilesTest, Too_Many_Open_Files) {
+  writeFile("notes.txt", "Awa");
+  rlimit previous{};
+  ASSERT_EQ(getrlimit(RLIMIT_NOFILE, &previous), 0);
+  rlimit small = previous;
+  small.rlim_cur = 64;
+  ASSERT_EQ(setrlimit(RLIMIT_NOFILE, &small), 0);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let opened [100]*byte;
+      let count int := 0;
+      let reason string := "";
+      while count < 100 {
+        let file *byte, err error := files::open("notes.txt");
+        if err != zero {
+          reason := string(err);
+          break;
+        }
+        opened[count] := file;
+        count := count + 1;
+      }
+      let written error := files::write_text("new.txt", "Awa");
+      while count > 0 {
+        count := count - 1;
+        let err error := files::close(opened[count]);
+        if err != zero {
+          return 1;
+        }
+      }
+      print_f("%s, %s", reason, string(written));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "too many files are open, close some first, "
+                           "too many files are open, close some first");
+  EXPECT_EQ(setrlimit(RLIMIT_NOFILE, &previous), 0);
+}
+
+#ifdef __linux__
+TEST_F(FilesTest, Move_To_Another_Disk) {
+  struct stat here{};
+  struct stat memory{};
+  ASSERT_EQ(stat(dir.c_str(), &here), 0);
+  if (stat("/dev/shm", &memory) != 0 || here.st_dev == memory.st_dev) {
+    GTEST_SKIP() << "there is no other disk";
+  }
+  writeFile("notes.txt", "Awa");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::move("notes.txt", "/dev/shm/swa_files_test.txt"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the target is on another disk, use files::copy "
+                           "then files::delete");
+  EXPECT_EQ(readFile("notes.txt"), "Awa");
+}
+#endif

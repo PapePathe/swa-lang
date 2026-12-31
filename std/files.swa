@@ -49,8 +49,9 @@ test "exists with a path that was not set" {
 func read(path string) ([]byte, error) {
   let data []byte;
   let file *byte := fopen(strings::or_empty(path), "rb");
+  let code int := errno::code();
   if file = zero {
-    return data, read_failure(path);
+    return data, read_failure(path, code);
   }
 
   let most int := 2147483647;
@@ -157,8 +158,9 @@ func open(path string) (*byte, error) {
     return zero, error("this is a folder, not a file");
   }
   let file *byte := fopen(strings::or_empty(path), "rb");
+  let code int := errno::code();
   if file = zero {
-    return zero, read_failure(path);
+    return zero, read_failure(path, code);
   }
   return file, zero;
 }
@@ -467,7 +469,7 @@ func copy(from string, to string) error {
   let count int := fread(&piece[0], 1, 65536, source);
   while count > 0 {
     if fwrite(&piece[0], 1, count, target) != count {
-      err := error("the file cannot be written");
+      err := write_error(errno::code());
       break;
     }
     copied := copied + int64s::from_int(count);
@@ -483,11 +485,11 @@ func copy(from string, to string) error {
     }
   }
   if fclose(target) != 0 && err = zero {
-    err := error("the file cannot be written");
+    err := write_error(errno::code());
   }
   if err = zero && old > copied {
     if truncate(to, copied) != 0 {
-      err := error("the file cannot be written");
+      err := write_error(errno::code());
     }
   }
   return err;
@@ -574,10 +576,18 @@ func move(from string, to string) error {
   if rename(strings::or_empty(from), strings::or_empty(to)) = 0 {
     return zero;
   }
+  let code int := errno::code();
   if !exists(from) {
     return missing(from, "the file does not exist");
   }
-  let err error := parent_failure(from);
+  if code = 18 {
+    return error("the target is on another disk, use files::copy then files::delete");
+  }
+  let err error := disk_failure(code);
+  if err != zero {
+    return err;
+  }
+  err := parent_failure(from);
   if err != zero {
     return err;
   }
@@ -616,10 +626,15 @@ func delete(path string) error {
   if unlink(strings::or_empty(path)) = 0 {
     return zero;
   }
+  let code int := errno::code();
   if !exists(path) {
     return missing(path, "the file does not exist");
   }
-  let err error := parent_failure(path);
+  let err error := disk_failure(code);
+  if err != zero {
+    return err;
+  }
+  err := parent_failure(path);
   if err != zero {
     return err;
   }
@@ -690,13 +705,18 @@ func create_folder(path string) error {
   if mkdir(strings::or_empty(path), 511) = 0 {
     return zero;
   }
+  let code int := errno::code();
   if is_folder(path) {
     return error("the folder already exists");
   }
   if exists(path) {
     return error("a file already has this name");
   }
-  let err error := parent_failure(path);
+  let err error := disk_failure(code);
+  if err != zero {
+    return err;
+  }
+  err := parent_failure(path);
   if err != zero {
     return err;
   }
@@ -740,13 +760,18 @@ func delete_folder(path string) error {
   if rmdir(strings::or_empty(path)) = 0 {
     return zero;
   }
+  let code int := errno::code();
   if !exists(path) {
     return missing(path, "the folder does not exist");
   }
   if !is_folder(path) {
     return error("this is a file, not a folder");
   }
-  let err error := parent_failure(path);
+  let err error := disk_failure(code);
+  if err != zero {
+    return err;
+  }
+  err := parent_failure(path);
   if err != zero {
     return err;
   }
@@ -781,7 +806,36 @@ test "delete_folder with a file" {
   assert_equal delete("swa_file.txt"), zero;
 }
 
-func read_failure(path string) error {
+func disk_failure(code int) error {
+  if code = 28 {
+    return error("the disk is full");
+  }
+  if code = 30 {
+    return error("this disk is read-only");
+  }
+  return zero;
+}
+
+func open_failure(code int) error {
+  if code = 23 || code = 24 {
+    return error("too many files are open, close some first");
+  }
+  return disk_failure(code);
+}
+
+func write_error(code int) error {
+  let err error := disk_failure(code);
+  if err != zero {
+    return err;
+  }
+  return error("the file cannot be written");
+}
+
+func read_failure(path string, code int) error {
+  let err error := open_failure(code);
+  if err != zero {
+    return err;
+  }
   if !exists(path) {
     return missing(path, "the file does not exist");
   }
@@ -791,12 +845,16 @@ func read_failure(path string) error {
   return error("the file cannot be opened");
 }
 
-func write_failure(path string) error {
+func write_failure(path string, code int) error {
   if is_folder(path) {
     return error("this is a folder, not a file");
   }
+  let err error := open_failure(code);
+  if err != zero {
+    return err;
+  }
   if !exists(path) {
-    let err error := parent_failure(path);
+    err := parent_failure(path);
     if err != zero {
       return err;
     }
@@ -866,44 +924,57 @@ func parent_problem(path string) int {
 
 func save_bytes(path string, mode string, data []byte) error {
   let file *byte := fopen(strings::or_empty(path), mode);
+  let code int := errno::code();
   if file = zero {
-    return write_failure(path);
+    return write_failure(path, code);
   }
   let written int := 0;
   if size(data) > 0 {
     written := fwrite(&data[0], 1, size(data), file);
   }
+  code := errno::code();
   let closed int := fclose(file);
+  if written = size(data) {
+    code := errno::code();
+  }
   if written != size(data) || closed != 0 {
-    return error("the file cannot be written");
+    return write_error(code);
   }
   return zero;
 }
 
 func save_text(path string, mode string, text string) error {
   let file *byte := fopen(strings::or_empty(path), mode);
+  let code int := errno::code();
   if file = zero {
-    return write_failure(path);
+    return write_failure(path, code);
   }
   let written int := fputs(strings::or_empty(text), file);
+  code := errno::code();
   let closed int := fclose(file);
+  if written >= 0 {
+    code := errno::code();
+  }
   if written < 0 || closed != 0 {
-    return error("the file cannot be written");
+    return write_error(code);
   }
   return zero;
 }
 
 func open_target(path string) (*byte, error) {
   let file *byte;
+  let code int := 0;
   if exists(path) {
     file := fopen(path, "r+b");
+    code := errno::code();
   } else {
     let usual int := umask(127);
     file := fopen(strings::or_empty(path), "wb");
+    code := errno::code();
     umask(usual);
   }
   if file = zero {
-    return zero, write_failure(path);
+    return zero, write_failure(path, code);
   }
   return file, zero;
 }
