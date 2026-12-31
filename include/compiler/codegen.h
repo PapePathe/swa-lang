@@ -87,7 +87,8 @@ private:
   llvm::Function *mapFunction(const std::string &name);
   llvm::Constant *mapShape(const TypeMap *map);
   llvm::Value *mapAddress(Expr *map);
-  llvm::Value *mapKey(Array_Access_Expr *access);
+  llvm::Value *mapKey(Expr *key);
+  llvm::Value *emitMapCall(CallExpr *call);
   void storeInMap(Array_Access_Expr *access, llvm::Value *key,
                   llvm::Value *value);
   void readFromMap(Array_Access_Expr *access);

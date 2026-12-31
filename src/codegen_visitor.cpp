@@ -521,11 +521,21 @@ llvm::Value *CodeGenVisitor::mapAddress(Expr *map) {
   return storage;
 }
 
-llvm::Value *CodeGenVisitor::mapKey(Array_Access_Expr *access) {
-  auto *type = evaluate(access->Index->datatype.get());
+llvm::Value *CodeGenVisitor::mapKey(Expr *key) {
+  auto *type = evaluate(key->datatype.get());
   auto *storage = createEntryAlloca(type, "map_key");
-  initializeStorage(storage, type, access->Index.get());
+  initializeStorage(storage, type, key);
   return storage;
+}
+
+llvm::Value *CodeGenVisitor::emitMapCall(CallExpr *call) {
+  Expr *map = call->Args[0].get();
+  std::vector<llvm::Value *> arguments = {mapAddress(map)};
+  if (call->Args.size() == 2) {
+    arguments.push_back(mapShape(indexedMap(map)));
+    arguments.push_back(mapKey(call->Args[1].get()));
+  }
+  return driver->Builder.CreateCall(mapFunction(call->MapFunction), arguments);
 }
 
 void CodeGenVisitor::storeInMap(Array_Access_Expr *access, llvm::Value *key,
@@ -542,7 +552,7 @@ void CodeGenVisitor::readFromMap(Array_Access_Expr *access) {
   auto *valueType = evaluate(map->Value.get());
   auto *type = evaluate(access->datatype.get());
   auto *result = createExpressionStorage(type, "map_read");
-  auto *key = mapKey(access);
+  auto *key = mapKey(access->Index.get());
   auto *place =
       builder.CreateCall(mapFunction("find"),
                          {mapAddress(access->Array.get()), mapShape(map), key});
@@ -930,7 +940,8 @@ void CodeGenVisitor::Visit(MultiAssignExpr *expr) {
   std::vector<llvm::Value *> storages;
   for (auto &target : expr->Targets) {
     auto *access = mapAccess(target.get());
-    storages.push_back(access ? mapKey(access) : evaluate(target.get()));
+    storages.push_back(access ? mapKey(access->Index.get())
+                              : evaluate(target.get()));
   }
 
   auto *type =
@@ -1373,7 +1384,7 @@ void CodeGenVisitor::Visit(ContinueExpr *expr) {
 void CodeGenVisitor::Visit(AssignExpr *expr) {
   if (auto *access = mapAccess(expr->Target.get())) {
     auto *valueType = evaluate(expr->Target->datatype.get());
-    auto *key = mapKey(access);
+    auto *key = mapKey(access->Index.get());
     auto *value = createExpressionStorage(valueType, "map_value");
     initializeStorage(value, valueType, expr->Value.get());
     storeInMap(access, key, value);
@@ -1807,6 +1818,11 @@ void CodeGenVisitor::Visit(UnaryNotExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(CallExpr *expr) {
+  if (!expr->MapFunction.empty()) {
+    setLastValue(emitMapCall(expr));
+    return;
+  }
+
   if (!passedByAddress(expr->datatype.get())) {
     setLastValue(emitCall(expr, nullptr));
     return;

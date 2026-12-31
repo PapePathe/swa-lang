@@ -117,6 +117,8 @@ enum class ErrorId {
   ListReadFromAny,
   ListReadFromMap,
   MapReadWithoutError,
+  MapExpected,
+  MapAddressExpected,
   AnyCannotHold,
   AnyReadWithoutError,
   AnyNotRead,

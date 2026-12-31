@@ -184,19 +184,32 @@ func same_key(shape *SwaMapShape, left *byte, right *byte) bool {
   return memcmp(left, right, shape.key_length) = 0;
 }
 
+func first_slot(shape *SwaMapShape, room int, key *byte) int {
+  return hash(shape, key) / (1073741824 / room);
+}
+
+func slot_after(slot int, room int) int {
+  if slot = room * 2 - 1 {
+    return 0;
+  }
+  return slot + 1;
+}
+
+test "slot_after goes back to the start" {
+  assert_equal slot_after(3, 8), 4;
+  assert_equal slot_after(15, 8), 0;
+}
+
 func slot_of(table *SwaMapPairs, shape *SwaMapShape, room int, key *byte) int {
   let pairs *SwaMapBytes := bytes_at(table.data);
   let slots *SwaMapNumbers := numbers_at(&pairs.at[room * shape.pair_length]);
-  let slot int := hash(shape, key) / (1073741824 / room);
+  let slot int := first_slot(shape, room, key);
   while slots.at[slot] != 0 {
     let pair int := slots.at[slot] - 1;
     if same_key(shape, &pairs.at[pair * shape.pair_length], key) {
       return slot;
     }
-    slot := slot + 1;
-    if slot = room * 2 {
-      slot := 0;
-    }
+    slot := slot_after(slot, room);
   }
   return slot;
 }
@@ -215,19 +228,8 @@ func find(table *SwaMapPairs, shape *SwaMapShape, key *byte) *byte {
   return &pairs.at[pair * shape.pair_length + shape.value_start];
 }
 
-func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
-  if room > 2147483647 / (shape.pair_length + 8) {
-    return error("the map is too big");
-  }
-  let nothing *SwaMapBytes := bytes_at(zero);
-  let data *byte :=
-      realloc(table.data, &nothing.at[room * (shape.pair_length + 8)]);
-  if data = zero {
-    return error("there is no memory left");
-  }
-  table.data := data;
-
-  let pairs *SwaMapBytes := bytes_at(data);
+func fill_slots(table *SwaMapPairs, shape *SwaMapShape, room int) {
+  let pairs *SwaMapBytes := bytes_at(table.data);
   let slots *SwaMapNumbers := numbers_at(&pairs.at[room * shape.pair_length]);
   let i int := 0;
   while i < room * 2 {
@@ -241,6 +243,20 @@ func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
     slots.at[slot] := i + 1;
     i := i + 1;
   }
+}
+
+func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
+  if room > 2147483647 / (shape.pair_length + 8) {
+    return error("the map is too big");
+  }
+  let nothing *SwaMapBytes := bytes_at(zero);
+  let data *byte :=
+      realloc(table.data, &nothing.at[room * (shape.pair_length + 8)]);
+  if data = zero {
+    return error("there is no memory left");
+  }
+  table.data := data;
+  fill_slots(table, shape, room);
   return zero;
 }
 
@@ -278,6 +294,74 @@ func store(table *SwaMapPairs, shape *SwaMapShape, key *byte, value *byte) {
     fputc(10, errors);
     exit(1);
   }
+}
+
+func has(table *SwaMapPairs, shape *SwaMapShape, key *byte) bool {
+  return find(table, shape, key) != zero;
+}
+
+func distance(from int, to int, slot_count int) int {
+  if to < from {
+    return to - from + slot_count;
+  }
+  return to - from;
+}
+
+test "distance goes around the end" {
+  assert_equal distance(2, 5, 16), 3;
+  assert_equal distance(14, 1, 16), 3;
+  assert_equal distance(4, 4, 16), 0;
+}
+
+func empty_slot(table *SwaMapPairs, shape *SwaMapShape, room int, slot int) {
+  let pairs *SwaMapBytes := bytes_at(table.data);
+  let slots *SwaMapNumbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let hole int := slot;
+  let next int := slot_after(slot, room);
+  while slots.at[next] != 0 {
+    let pair int := slots.at[next] - 1;
+    let first int :=
+        first_slot(shape, room, &pairs.at[pair * shape.pair_length]);
+    if distance(first, next, room * 2) >= distance(hole, next, room * 2) {
+      slots.at[hole] := slots.at[next];
+      hole := next;
+    }
+    next := slot_after(next, room);
+  }
+  slots.at[hole] := 0;
+}
+
+func remove(table *SwaMapPairs, shape *SwaMapShape, key *byte) error {
+  if has(table, shape, key) = false {
+    return error("the map does not have this key");
+  }
+
+  let room int := room_for(table.count);
+  let pairs *SwaMapBytes := bytes_at(table.data);
+  let slots *SwaMapNumbers := numbers_at(&pairs.at[room * shape.pair_length]);
+  let slot int := slot_of(table, shape, room, key);
+  let removed int := slots.at[slot];
+  empty_slot(table, shape, room, slot);
+
+  let start_of_pair int := (removed - 1) * shape.pair_length;
+  memmove(&pairs.at[start_of_pair],
+          &pairs.at[start_of_pair + shape.pair_length],
+          (table.count - removed) * shape.pair_length);
+  table.count := table.count - 1;
+
+  let new_room int := room_for(table.count);
+  if new_room != room {
+    fill_slots(table, shape, new_room);
+    return zero;
+  }
+  let i int := 0;
+  while i < room * 2 {
+    if slots.at[i] > removed {
+      slots.at[i] := slots.at[i] - 1;
+    }
+    i := i + 1;
+  }
+  return zero;
 }
 
 func release(table *SwaMapPairs) {
@@ -500,6 +584,122 @@ test "an empty text is a key" {
                    place_of_number(&value)), zero;
   assert_equal number_at(find(&table, &shape, place_of_text(&key))), 36;
   free(key);
+  release(&table);
+}
+
+test "has finds a key" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal has(&table, &shape, place_of_number(&key)), true;
+  key := 8;
+  assert_equal has(&table, &shape, place_of_number(&key)), false;
+  release(&table);
+}
+
+test "remove a key" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal remove(&table, &shape, place_of_number(&key)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), -1;
+  assert_equal table.count, 0;
+  release(&table);
+}
+
+test "remove a key that does not exist" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  key := 8;
+  assert_not_equal remove(&table, &shape, place_of_number(&key)), zero;
+  assert_equal table.count, 1;
+  release(&table);
+}
+
+test "remove from an empty map" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 7;
+  assert_not_equal remove(&table, &shape, place_of_number(&key)), zero;
+}
+
+test "remove keeps the order of the others" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 0;
+  let failed int := 0;
+  while key < 20 {
+    if put(&table, &shape, place_of_number(&key), place_of_number(&key)) !=
+       zero {
+      failed := failed + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal failed, 0;
+  key := 1;
+  assert_equal remove(&table, &shape, place_of_number(&key)), zero;
+  let pairs *SwaMapNumbers := numbers_at(table.data);
+  assert_equal pairs.at[0], 0;
+  assert_equal pairs.at[2], 2;
+  assert_equal pairs.at[36], 19;
+  release(&table);
+}
+
+test "remove every key but one" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 0;
+  let failed int := 0;
+  while key < 20 {
+    if put(&table, &shape, place_of_number(&key), place_of_number(&key)) !=
+       zero {
+      failed := failed + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal failed, 0;
+  key := 0;
+  while key < 19 {
+    if remove(&table, &shape, place_of_number(&key)) != zero {
+      failed := failed + 1;
+    }
+    key := key + 1;
+  }
+  assert_equal failed, 0;
+  assert_equal table.count, 1;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 19;
+  release(&table);
+}
+
+test "put after remove" {
+  let table SwaMapPairs;
+  let shape SwaMapShape;
+  number_shape(&shape);
+  let key int := 7;
+  let value int := 36;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal remove(&table, &shape, place_of_number(&key)), zero;
+  value := 37;
+  assert_equal put(&table, &shape, place_of_number(&key),
+                   place_of_number(&value)), zero;
+  assert_equal number_at(find(&table, &shape, place_of_number(&key))), 37;
   release(&table);
 }
 

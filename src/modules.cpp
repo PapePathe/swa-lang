@@ -21,8 +21,6 @@ const std::string SHARED_LIBRARY_EXTENSION = ".dylib";
 const std::string SHARED_LIBRARY_EXTENSION = ".so";
 #endif
 
-const std::string MAP_LIBRARY_FILE = "maps";
-
 struct ParsedFile {
   std::unique_ptr<BlockExpr> program;
   std::vector<std::unique_ptr<Test_Expr>> tests;

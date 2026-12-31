@@ -90,6 +90,9 @@ private:
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);
   void visitMapAccess(Array_Access_Expr *expr);
+  bool checkKey(const TypeMap *map, Expr *key);
+  std::string mapFunction(const CallExpr *call) const;
+  void visitMapCall(CallExpr *call);
   bool checkMapChange(const Expr *target);
   const Expr *writtenElement = nullptr;
   const Expr *checkedRead = nullptr;

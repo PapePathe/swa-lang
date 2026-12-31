@@ -7,6 +7,7 @@
 #include <ast/visitor.h>
 #include <cmath>
 #include <compiler/compiler.h>
+#include <compiler/modules.h>
 #include <compiler/typechecker.h>
 #include <errors/codegen_errors.h>
 #include <errors/operator_errors.h>
@@ -1557,8 +1558,70 @@ static bool arrayToSlice(const Type *expected, const Type *actual) {
          elementType(expected)->IsEqual(elementType(actual));
 }
 
+std::string TypeCheckVisitor::mapFunction(const CallExpr *call) const {
+  const auto *callee = dynamic_cast<const IdExpr *>(call->Callee.get());
+  if (!callee || driver->currentSymbols->findFunction(callee->Name)) {
+    return "";
+  }
+  for (const std::string name : {"has", "remove", "release"}) {
+    if (callee->Name == MAP_LIBRARY_FILE + "::" + name) {
+      return name;
+    }
+  }
+  return "";
+}
+
+void TypeCheckVisitor::visitMapCall(CallExpr *call) {
+  const std::string &name = static_cast<IdExpr *>(call->Callee.get())->Name;
+  const size_t count = call->MapFunction == "release" ? 1 : 2;
+  call->datatype = std::make_unique<TypeDirty>(call->span);
+  call->Callee->datatype = std::make_unique<TypeDirty>(call->span);
+  if (call->Args.size() != count) {
+    for (auto &argument : call->Args) {
+      argument->Accept(*this);
+    }
+    errors.push_back(
+        WrongArgumentCount(call->span, name, count, call->Args.size()));
+    return;
+  }
+
+  Expr *argument = call->Args[0].get();
+  argument->Accept(*this);
+  const auto kind = argument->datatype->GetKind();
+  const auto *map = indexedMap(argument);
+  if (!map) {
+    if (kind != TypeKind::DirtyType) {
+      errors.push_back(
+          MapExpected(argument->span, name, argument->datatype.get()));
+    }
+    return;
+  }
+  const bool reads = call->MapFunction == "has";
+  if (!reads && kind != TypeKind::Pointer) {
+    errors.push_back(MapAddressExpected(argument->span, name));
+    return;
+  }
+  if (count == 2 && !checkKey(map, call->Args[1].get())) {
+    return;
+  }
+
+  if (reads) {
+    call->datatype = std::make_unique<TypeBool>(call->span);
+  } else if (count == 2) {
+    call->datatype = std::make_unique<TypeError>(call->span);
+  } else {
+    call->datatype = std::make_unique<TypeVoid>(call->span);
+  }
+}
+
 void TypeCheckVisitor::Visit(CallExpr *expr) {
   log("Visit CallExpr");
+  expr->MapFunction = mapFunction(expr);
+  if (!expr->MapFunction.empty()) {
+    visitMapCall(expr);
+    return;
+  }
+
   expr->Callee->Accept(*this);
 
   auto *callee = dynamic_cast<IdExpr *>(expr->Callee.get());
@@ -1853,20 +1916,26 @@ static SwaError outOfBounds(Span span, size_t index, size_t size) {
   return IndexOutOfBounds(span, index, size);
 }
 
+bool TypeCheckVisitor::checkKey(const TypeMap *map, Expr *key) {
+  expectType(map->Key.get(), key);
+  key->Accept(*this);
+  const Type *type = key->datatype.get();
+  if (type->GetKind() == TypeKind::DirtyType) {
+    return false;
+  }
+  if (!canAssign(map->Key.get(), type)) {
+    errors.push_back(incompatibleType(map->Key.get(), type, key->span));
+    return false;
+  }
+  return true;
+}
+
 void TypeCheckVisitor::visitMapAccess(Array_Access_Expr *expr) {
   const auto *map = indexedMap(expr->Array.get());
   const bool written = expr == writtenElement;
   const bool checked = expr == checkedRead;
-  expectType(map->Key.get(), expr->Index.get());
-  expr->Index->Accept(*this);
-
   expr->datatype = std::make_unique<TypeDirty>(expr->span);
-  const Type *key = expr->Index->datatype.get();
-  if (key->GetKind() == TypeKind::DirtyType) {
-    return;
-  }
-  if (!canAssign(map->Key.get(), key)) {
-    errors.push_back(incompatibleType(map->Key.get(), key, expr->Index->span));
+  if (!checkKey(map, expr->Index.get())) {
     return;
   }
   if (written) {

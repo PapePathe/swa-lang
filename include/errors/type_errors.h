@@ -396,6 +396,19 @@ public:
       : SwaError(ErrorId::MapReadWithoutError, span) {}
 };
 
+class MapExpected : public SwaError {
+public:
+  MapExpected(Span span, const std::string &function, const Type *type)
+      : SwaError(ErrorId::MapExpected, span,
+                 {{"function", function}, {"type", typeFact(type)}}) {}
+};
+
+class MapAddressExpected : public SwaError {
+public:
+  MapAddressExpected(Span span, const std::string &function)
+      : SwaError(ErrorId::MapAddressExpected, span, {{"function", function}}) {}
+};
+
 class AnyCannotHold : public SwaError {
 public:
   AnyCannotHold(Span span, const Type *type)

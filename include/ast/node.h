@@ -452,6 +452,7 @@ class CallExpr : public Expr {
 public:
   std::unique_ptr<Expr> Callee;
   std::vector<std::unique_ptr<Expr>> Args;
+  std::string MapFunction;
 
   CallExpr(std::unique_ptr<Expr> callee,
            std::vector<std::unique_ptr<Expr>> args, Span s)
