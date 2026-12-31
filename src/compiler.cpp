@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 
 #include <optional>
@@ -83,35 +84,66 @@ analyzeProgram(BlockExpr *program,
   return check.finalize();
 }
 
-int SwaCompiler::Run(const std::string &_source,
-                     const std::string &sourceName) {
-  SourceManager sm(_source, sourceName);
+static void addDebugInfo(SwaCompilerDriver &driver, const BlockExpr &program,
+                         const SourceManager &sm) {
+  driver.DebugInfo = std::make_unique<DebugInfoEmitter>(*driver.Module, sm);
+  for (const auto &stmt : program.Exprs) {
+    if (auto *definition = dynamic_cast<StructDefExpr *>(stmt.get())) {
+      driver.DebugInfo->addStruct(definition);
+    }
+  }
+}
 
+std::unique_ptr<SwaCompilerDriver>
+SwaCompiler::compile(const std::string &source, const std::string &sourceName,
+                     SourceManager &sm, bool testMode) {
+  auto loaded = loadProgram(source, sourceName, sm);
+  auto &program = loaded.Program;
+  if (!testMode) {
+    loaded.Tests.clear();
+  }
+
+  auto driver = std::make_unique<SwaCompilerDriver>(
+      testMode ? "swa_test_module" : "swa_module", testMode);
+  driver->Debug = Debug;
+  initTargetTripleAndDataLayout(driver->Module.get());
+  driver = analyzeProgram(program.get(), loaded.Tests, std::move(driver));
+  if (EmitDebugInfo) {
+    addDebugInfo(*driver, *program, sm);
+  }
+
+  CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
+  auto testNames = gen.visitProgram(program.get(), loaded.Tests);
+  if (testMode) {
+    gen.generateTestEntrypoint(testNames);
+  }
+  driver = gen.finalize();
+
+  if (driver->DebugInfo) {
+    driver->DebugInfo->finalize();
+  }
+  if (!LLVMOutputPath.empty()) {
+    dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
+  }
+  verifyModule(driver->Module.get());
+  return driver;
+}
+
+static int runMain(SwaCompilerDriver &driver) {
+  loadDepLibraries(driver);
+  llvm::ExecutionEngine *engine =
+      llvm::EngineBuilder(std::move(driver.Module)).create();
+  auto Fn = engine->FindFunctionNamed("main");
+  if (!Fn) {
+    throw std::runtime_error("Function main not defined");
+  }
+  return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+}
+
+static int reportErrors(const SourceManager &sm,
+                        const std::function<int()> &action) {
   try {
-    auto loaded = loadProgram(_source, sourceName, sm);
-    auto &program = loaded.Program;
-    auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
-    driver->Debug = Debug;
-
-    initTargetTripleAndDataLayout(driver->Module.get());
-    driver = analyzeProgram(program.get(), {}, std::move(driver));
-
-    CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    gen.visitProgram(program.get());
-    driver = gen.finalize();
-    if (!LLVMOutputPath.empty()) {
-      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
-    }
-    verifyModule(driver->Module.get());
-
-    loadDepLibraries(*driver);
-    llvm::ExecutionEngine *engine =
-        llvm::EngineBuilder(std::move(driver->Module)).create();
-    auto Fn = engine->FindFunctionNamed("main");
-    if (!Fn) {
-      throw std::runtime_error("Function main not defined");
-    }
-    return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
+    return action();
   } catch (const CodegenError &err) {
     err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
   } catch (const SwaError &err) {
@@ -122,39 +154,30 @@ int SwaCompiler::Run(const std::string &_source,
   return 1;
 }
 
+int SwaCompiler::Run(const std::string &_source,
+                     const std::string &sourceName) {
+  SourceManager sm(_source, sourceName);
+  return reportErrors(sm, [&] {
+    auto driver = compile(_source, sourceName, sm, false);
+    return runMain(*driver);
+  });
+}
+
+int SwaCompiler::Test(const std::string &_source,
+                      const std::string &sourceName) {
+  SourceManager sm(_source, sourceName);
+  return reportErrors(sm, [&] {
+    auto driver = compile(_source, sourceName, sm, true);
+    return runMain(*driver);
+  });
+}
+
 int SwaCompiler::Build(const std::string &_source,
                        const std::string &sourceName,
                        const std::string &outputPath) {
   SourceManager sm(_source, sourceName);
-
-  try {
-    auto loaded = loadProgram(_source, sourceName, sm);
-    auto &program = loaded.Program;
-    auto driver = std::make_unique<SwaCompilerDriver>("swa_module");
-    driver->Debug = Debug;
-
-    initTargetTripleAndDataLayout(driver->Module.get());
-    driver = analyzeProgram(program.get(), {}, std::move(driver));
-    if (EmitDebugInfo) {
-      driver->DebugInfo =
-          std::make_unique<DebugInfoEmitter>(*driver->Module, sm);
-      for (auto &stmt : program->Exprs) {
-        if (auto *definition = dynamic_cast<StructDefExpr *>(stmt.get())) {
-          driver->DebugInfo->addStruct(definition);
-        }
-      }
-    }
-
-    CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    gen.visitProgram(program.get());
-    driver = gen.finalize();
-    if (driver->DebugInfo) {
-      driver->DebugInfo->finalize();
-    }
-    if (!LLVMOutputPath.empty()) {
-      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
-    }
-    verifyModule(driver->Module.get());
+  return reportErrors(sm, [&] {
+    auto driver = compile(_source, sourceName, sm, false);
 
     auto targetMachine =
         createHostTargetMachine(EmitDebugInfo ? llvm::CodeGenOptLevel::None
@@ -174,53 +197,7 @@ int SwaCompiler::Build(const std::string &_source,
     }
     llvm::sys::fs::remove(objectFile);
     return 0;
-  } catch (const CodegenError &err) {
-    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
-  } catch (const SwaError &err) {
-    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
-  } catch (const TypeCheckVisitorException &err) {
-    err.emitDiagnostic(sm);
-  }
-  return 1;
-}
-
-int SwaCompiler::Test(const std::string &_source,
-                      const std::string &sourceName) {
-  SourceManager sm(_source, sourceName);
-
-  try {
-    auto loaded = loadProgram(_source, sourceName, sm);
-    auto &program = loaded.Program;
-    auto &tests = loaded.Tests;
-    auto driver = std::make_unique<SwaCompilerDriver>("swa_test_module", true);
-    driver->Debug = Debug;
-
-    initTargetTripleAndDataLayout(driver->Module.get());
-    driver = analyzeProgram(program.get(), tests, std::move(driver));
-
-    CodeGenVisitor gen = CodeGenVisitor(std::move(driver));
-    auto testNames = gen.visitProgram(program.get(), tests);
-    gen.generateTestEntrypoint(testNames);
-
-    driver = gen.finalize();
-    if (!LLVMOutputPath.empty()) {
-      dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
-    }
-    verifyModule(driver->Module.get());
-
-    loadDepLibraries(*driver);
-    llvm::ExecutionEngine *engine =
-        llvm::EngineBuilder(std::move(driver->Module)).create();
-    auto Fn = engine->FindFunctionNamed("main");
-    return engine->runFunctionAsMain(Fn, std::vector<std::string>(), nullptr);
-  } catch (const CodegenError &err) {
-    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).codegenErrorWord);
-  } catch (const SwaError &err) {
-    err.emitDiagnostic(sm, messagesFor(sm.getDialect()).errorWord);
-  } catch (const TypeCheckVisitorException &err) {
-    err.emitDiagnostic(sm);
-  }
-  return 1;
+  });
 }
 
 void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
