@@ -372,9 +372,11 @@ test "update remembers a finished level" {
 
 func read_input(play *Play) {
   if IsMouseButtonPressed(raylib::MOUSE_LEFT) {
-    let x float, y float := raylib::mouse_position(floats::from_int(WIDTH),
-                                                   floats::from_int(HEIGHT));
-    click(play, ints::from_float(x), ints::from_float(y));
+    let x float, y float, err error := raylib::mouse_position(
+        floats::from_int(WIDTH), floats::from_int(HEIGHT));
+    if err = zero {
+      click(play, ints::from_float(x), ints::from_float(y));
+    }
   }
   if IsKeyPressed(raylib::KEY_SPACE) {
     leave_finished_level(play);
@@ -449,7 +451,10 @@ start() int {
 
     BeginDrawing();
     rlPushMatrix();
-    raylib::fit_to_window(floats::from_int(WIDTH), floats::from_int(HEIGHT));
+    if raylib::fit_to_window(floats::from_int(WIDTH),
+                             floats::from_int(HEIGHT)) != zero {
+      return 1;
+    }
     draw(&letters, &play, seconds);
     if play.level != menu::NO_LEVEL {
       draw_confetti(&confetti);

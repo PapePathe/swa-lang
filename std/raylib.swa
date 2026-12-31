@@ -129,23 +129,42 @@ func smaller(a float, b float) float {
   return b;
 }
 
-func window_scale(width float, height float) float {
-  return smaller(floats::from_int(GetScreenWidth()) / width,
-                 floats::from_int(GetScreenHeight()) / height);
+func window_scale(width float, height float) (float, error) {
+  let across float, err error :=
+      floats::divide(floats::from_int(GetScreenWidth()), width);
+  if err != zero {
+    return 0.0, err;
+  }
+  let down float, height_error error :=
+      floats::divide(floats::from_int(GetScreenHeight()), height);
+  return smaller(across, down), height_error;
 }
 
-func fit_to_window(width float, height float) {
-  let scale float := window_scale(width, height);
+func fit_to_window(width float, height float) error {
+  let scale float, err error := window_scale(width, height);
+  if err != zero {
+    return err;
+  }
   rlTranslatef((floats::from_int(GetScreenWidth()) - width * scale) / 2.0,
                (floats::from_int(GetScreenHeight()) - height * scale) / 2.0,
                0.0);
   rlScalef(scale, scale, 1.0);
+  return zero;
 }
 
-func mouse_position(width float, height float) (float, float) {
-  let scale float := window_scale(width, height);
+func mouse_position(width float, height float) (float, float, error) {
+  let scale float, err error := window_scale(width, height);
+  if err != zero {
+    return 0.0, 0.0, err;
+  }
   let left float := (floats::from_int(GetScreenWidth()) - width * scale) / 2.0;
   let top float := (floats::from_int(GetScreenHeight()) - height * scale) / 2.0;
-  return (floats::from_int(GetMouseX()) - left) / scale,
-         (floats::from_int(GetMouseY()) - top) / scale;
+  let x float, x_error error :=
+      floats::divide(floats::from_int(GetMouseX()) - left, scale);
+  if x_error != zero {
+    return 0.0, 0.0, x_error;
+  }
+  let y float, y_error error :=
+      floats::divide(floats::from_int(GetMouseY()) - top, scale);
+  return x, y, y_error;
 }
