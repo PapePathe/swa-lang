@@ -2,16 +2,16 @@ dialect:english;
 
 const LEVELS int := 7;
 const SURPRISE int := 6;
-const WORDS_IN_A_THEME int := 12;
+const WORDS_IN_A_THEME int := 15;
 
 const SHORTEST_WORD int := 3;
 const LONGEST_WORD int := 7;
 
-const WORDS_OF_3 int := 30;
-const WORDS_OF_4 int := 40;
-const WORDS_OF_5 int := 45;
-const WORDS_OF_6 int := 32;
-const WORDS_OF_7 int := 36;
+const WORDS_OF_3 int := 37;
+const WORDS_OF_4 int := 47;
+const WORDS_OF_5 int := 53;
+const WORDS_OF_6 int := 40;
+const WORDS_OF_7 int := 42;
 
 func title(level int) string {
   let titles [7]string := [
@@ -22,29 +22,29 @@ func title(level int) string {
 }
 
 func theme_word(theme int, index int) string {
-  let greetings [12]string := [
+  let greetings [15]string := [
     "OUI", "NON", "SALUT", "MERCI", "BISOU", "ADIEU", "COUCOU", "PARDON",
-    "DEMAIN", "BONJOUR", "BONSOIR", "PLAISIR"
+    "DEMAIN", "SOIRÉE", "BONJOUR", "BONSOIR", "PLAISIR", "JOURNÉE", "BIENTÔT"
   ];
-  let friends [12]string := [
-    "AMI", "JEU", "RIRE", "JOUER", "AIDER", "COPAIN", "COPINE", "GENTIL",
-    "PARLER", "PARTAGE", "SOURIRE", "INVITER"
+  let friends [15]string := [
+    "AMI", "JEU", "RIRE", "FÊTE", "JOUER", "AIDER", "CÂLIN", "COPAIN", "COPINE",
+    "GENTIL", "PARLER", "AMITIÉ", "PARTAGE", "SOURIRE", "INVITER"
   ];
-  let family [12]string := [
-    "PAPA", "PAPI", "FILS", "MAMAN", "MAMIE", "TANTE", "ONCLE", "FILLE",
-    "COUSIN", "MAISON", "COUSINE", "PARENTS"
+  let family [15]string := [
+    "PAPA", "PAPI", "FILS", "MÈRE", "PÈRE", "BÉBÉ", "MAMAN", "MAMIE", "TANTE",
+    "ONCLE", "FILLE", "FRÈRE", "COUSIN", "COUSINE", "PARENTS"
   ];
-  let school [12]string := [
-    "LIRE", "STYLO", "LIVRE", "GOMME", "COLLE", "CAHIER", "CRAYON", "CLASSE",
-    "DESSIN", "BUREAU", "TABLEAU", "TROUSSE"
+  let school [15]string := [
+    "LIRE", "STYLO", "LIVRE", "GOMME", "COLLE", "ÉCOLE", "ÉLÈVE", "RÈGLE",
+    "CAHIER", "CRAYON", "CLASSE", "DESSIN", "BUREAU", "TABLEAU", "TROUSSE"
   ];
-  let animals [12]string := [
-    "CHAT", "LOUP", "OURS", "LION", "CHIEN", "LAPIN", "VACHE", "TIGRE",
-    "GIRAFE", "COCHON", "ABEILLE", "POISSON"
+  let animals [15]string := [
+    "ÂNE", "CHAT", "LOUP", "OURS", "LION", "CHIEN", "LAPIN", "VACHE", "TIGRE",
+    "ZÈBRE", "GIRAFE", "COCHON", "CHÈVRE", "ABEILLE", "POISSON"
   ];
-  let food [12]string := [
-    "RIZ", "PAIN", "LAIT", "POMME", "SOUPE", "PIZZA", "BANANE", "TOMATE",
-    "POULET", "SALADE", "FROMAGE", "CAROTTE"
+  let food [15]string := [
+    "RIZ", "PAIN", "LAIT", "POMME", "SOUPE", "PIZZA", "CRÊPE", "PÂTES",
+    "BANANE", "TOMATE", "POULET", "SALADE", "GÂTEAU", "FROMAGE", "CAROTTE"
   ];
   if theme = 0 {
     return greetings[index];
@@ -69,7 +69,7 @@ test "theme_word gives words that fit in the window" {
   while theme < SURPRISE {
     let i int := 0;
     while i < WORDS_IN_A_THEME {
-      let length int := strings::length(theme_word(theme, i));
+      let length int := spelling::length(theme_word(theme, i));
       assert_true length >= SHORTEST_WORD && length <= LONGEST_WORD;
       i := i + 1;
     }
@@ -94,40 +94,44 @@ func word_count(length int) int {
 }
 
 func word_at(length int, index int) string {
-  let three [30]string := [
+  let three [37]string := [
     "RIZ", "FEU", "EAU", "COQ", "JUS", "ZOO", "DOS", "BOL", "MUR", "JEU", "OIE",
     "BEC", "OUI", "RUE", "FIL", "COU", "SIX", "DIX", "BON", "BUT", "DUR", "ICI",
-    "BUS", "ROI", "MER", "SKI", "MOI", "TOI", "VER", "VIS"
+    "BUS", "ROI", "MER", "SKI", "MOI", "TOI", "VER", "VIS", "ÉTÉ", "ÂNE", "CLÉ",
+    "THÉ", "FÉE", "BLÉ", "ÎLE"
   ];
-  let four [40]string := [
+  let four [47]string := [
     "LUNE", "VERT", "PIED", "PONT", "JUPE", "JOUR", "GRIS", "MOTO", "PARC",
     "JOLI", "DEUX", "CINQ", "HUIT", "NEUF", "DOUX", "GROS", "FOUR", "BOIS",
     "RIRE", "JEUX", "YEUX", "COUR", "VENT", "JUIN", "PULL", "MIDI", "KIWI",
     "HIER", "VITE", "TAXI", "CUBE", "JOUE", "NOIX", "CHAT", "OURS", "LOUP",
-    "PAIN", "BLEU", "LAIT", "CIEL"
+    "PAIN", "BLEU", "LAIT", "CIEL", "FÊTE", "ZÉRO", "CAFÉ", "MÈRE", "PÈRE",
+    "TÊTE", "BÉBÉ"
   ];
-  let five [45]string := [
+  let five [53]string := [
     "VACHE", "POMME", "LIVRE", "AVION", "JAUNE", "ROBOT", "GLACE", "PLAGE",
     "MAMAN", "BLANC", "FLEUR", "HERBE", "SOUPE", "TABLE", "MATIN", "NUAGE",
     "PLUIE", "ORAGE", "HIVER", "LUNDI", "MARDI", "JEUDI", "CLOWN", "PIANO",
     "STYLO", "TAPIS", "BOTTE", "HIBOU", "PANDA", "KOALA", "PIZZA", "DOUZE",
     "FRUIT", "FRITE", "BIJOU", "PHOTO", "GENOU", "DOIGT", "FILLE", "CHAUD",
-    "FROID", "GRAND", "PETIT", "TIGRE", "TASSE"
+    "FROID", "GRAND", "PETIT", "TIGRE", "TASSE", "ÉCOLE", "ZÈBRE", "FUSÉE",
+    "FORÊT", "MÉTRO", "RÈGLE", "FRÈRE", "ÉLÈVE"
   ];
-  let six [32]string := [
+  let six [40]string := [
     "JARDIN", "BANANE", "CITRON", "BONBON", "MOUTON", "COCHON", "OISEAU",
     "DRAGON", "GIRAFE", "CHEVAL", "BATEAU", "BALLON", "SOLEIL", "TREIZE",
     "PAPIER", "BUREAU", "CHAISE", "BEURRE", "SALADE", "POULET", "JAMBON",
     "DOUCHE", "MIROIR", "VIOLON", "PYJAMA", "BOUCHE", "JAMBES", "VIOLET",
-    "MARRON", "COUSIN", "FOURMI", "DESSIN"
+    "MARRON", "COUSIN", "FOURMI", "DESSIN", "ÉTOILE", "GÂTEAU", "POUPÉE",
+    "LÉZARD", "LÉGUME", "CHÈVRE", "GARÇON", "FLÈCHE"
   ];
-  let seven [36]string := [
+  let seven [42]string := [
     "FROMAGE", "VOITURE", "GUITARE", "CHEMISE", "MANTEAU", "CHEVEUX", "FAMILLE",
     "CUISINE", "MUSIQUE", "VILLAGE", "FERMIER", "BONJOUR", "CHAPEAU", "CAROTTE",
     "ABEILLE", "CHAMEAU", "DAUPHIN", "BISCUIT", "TABLEAU", "COULEUR", "TAMBOUR",
     "PISCINE", "CAMPING", "JOURNAL", "COUTEAU", "PLAFOND", "CHAMBRE", "GALETTE",
     "POIVRON", "GAZELLE", "JANVIER", "OCTOBRE", "AUTOMNE", "LICORNE", "ANIMAUX",
-    "DOCTEUR"
+    "DOCTEUR", "CHÂTEAU", "FENÊTRE", "FANTÔME", "RIVIÈRE", "FÉVRIER", "ÉCHARPE"
   ];
   if length = 3 {
     return three[index];
@@ -149,7 +153,7 @@ test "word_at gives words of the length asked for" {
   while length <= LONGEST_WORD {
     let i int := 0;
     while i < word_count(length) {
-      assert_equal strings::length(word_at(length, i)), length;
+      assert_equal spelling::length(word_at(length, i)), length;
       i := i + 1;
     }
     length := length + 1;

@@ -730,6 +730,12 @@ TEST_F(CliTest, Word_Game_Example_Rules) {
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_help_tile_skips_a_letter_that_is_already_used\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_accepts_a_letter_with_an_accent\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_accepts_E_when_only_É_is_left\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_pick_letter_does_not_take_E_for_É_when_both_are_there\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_pick_letter_gives_a_star_for_the_right_word\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_pick_letter_accepts_small_letters\n"
@@ -752,6 +758,35 @@ TEST_F(CliTest, Word_Game_Example_Rules) {
       "  -> \x1B[32m[PASS]\x1B[0m\n"
       "[RUN] swa_test_update_keeps_the_right_letters_after_a_refused_one\n"
       "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Word_Game_Example_Spelling) {
+  std::string out, err;
+  EXPECT_EQ(run({"test",
+                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/spelling.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(out, "[RUN] swa_test_length_counts_a_letter_with_an_accent_once\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_length_of_a_word_without_accents\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_letter_at_finds_a_letter_with_an_accent\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_letter_at_finds_the_letter_after_an_accent\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_letter_at_after_the_end_is_zero\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_capital_of_a_small_letter\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_capital_of_a_small_letter_with_an_accent\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_capital_leaves_a_capital\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_without_accent_removes_the_accent\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_without_accent_leaves_the_other_letters\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
 TEST_F(CliTest, Word_Game_Example_Lists) {

@@ -61,14 +61,10 @@ test "roll stays below the limit" {
   }
 }
 
-func letter_of(word string, index int) int {
-  return strings::code(strings::letter(word, index));
-}
-
 func tiles_spell_word(puzzle *Puzzle) bool {
   let i int := 0;
   while i < puzzle.length {
-    if puzzle.tiles[i] != letter_of(puzzle.word, i) {
+    if puzzle.tiles[i] != spelling::letter_at(puzzle.word, i) {
       return false;
     }
     i := i + 1;
@@ -92,11 +88,11 @@ func clear_boxes(puzzle *Puzzle) {
 }
 
 func new_puzzle(word string, dice *Dice) Puzzle {
-  let puzzle Puzzle := Puzzle{word: word, length: strings::length(word)};
+  let puzzle Puzzle := Puzzle{word: word, length: spelling::length(word)};
   clear_boxes(&puzzle);
   let i int := 0;
   while i < puzzle.length {
-    puzzle.tiles[i] := letter_of(word, i);
+    puzzle.tiles[i] := spelling::letter_at(word, i);
     i := i + 1;
   }
   while tiles_spell_word(&puzzle) {
@@ -191,7 +187,7 @@ func sort_words(round *Round) {
     let word string := round.words[i];
     let place int := i;
     while place > 0 &&
-          strings::length(round.words[place - 1]) > strings::length(word) {
+          spelling::length(round.words[place - 1]) > spelling::length(word) {
       round.words[place] := round.words[place - 1];
       place := place - 1;
     }
@@ -234,8 +230,8 @@ test "choose_words gives the shortest words first" {
     choose_words(&round, level);
     let place int := 1;
     while place < WORDS_IN_A_ROUND {
-      assert_true strings::length(round.words[place - 1]) <=
-          strings::length(round.words[place]);
+      assert_true spelling::length(round.words[place - 1]) <=
+          spelling::length(round.words[place]);
       place := place + 1;
     }
     level := level + 1;
@@ -244,7 +240,7 @@ test "choose_words gives the shortest words first" {
 
 test "choose_words can give every word of a theme" {
   let round Round := Round{dice: Dice{seed: 1}};
-  let seen [12]bool;
+  let seen [15]bool;
   let i int := 0;
   while i < 100 {
     choose_words(&round, 0);
@@ -283,7 +279,7 @@ func pick_tile(round *Round, tile int) {
     return;
   }
   let box int := round.puzzle.filled;
-  if round.puzzle.tiles[tile] != letter_of(round.puzzle.word, box) {
+  if round.puzzle.tiles[tile] != spelling::letter_at(round.puzzle.word, box) {
     round.refused_tile := tile;
     round.mistakes := round.mistakes + 1;
     round.seconds_left := REFUSED_SECONDS;
@@ -354,7 +350,7 @@ func help_tile(round *Round) int {
   if round.state != PLAYING || round.mistakes < MISTAKES_BEFORE_HELP {
     return NO_TILE;
   }
-  let needed int := letter_of(round.puzzle.word, round.puzzle.filled);
+  let needed int := spelling::letter_at(round.puzzle.word, round.puzzle.filled);
   let i int := 0;
   while i < round.puzzle.length {
     if round.puzzle.tiles[i] = needed && !is_used(&round.puzzle, i) {
@@ -415,18 +411,53 @@ test "help_tile skips a letter that is already used" {
   assert_equal help_tile(&round), 2;
 }
 
-func pick_letter(round *Round, letter int) {
-  if letter >= 97 && letter <= 122 {
-    letter := letter - 32;
-  }
+func find_tile(round *Round, letter int, any_accent bool) int {
   let i int := 0;
   while i < round.puzzle.length {
-    if round.puzzle.tiles[i] = letter && !is_used(&round.puzzle, i) {
-      pick_tile(round, i);
-      return;
+    let tile int := round.puzzle.tiles[i];
+    if any_accent {
+      tile := spelling::without_accent(tile);
+    }
+    if tile = letter && !is_used(&round.puzzle, i) {
+      return i;
     }
     i := i + 1;
   }
+  return NO_TILE;
+}
+
+func pick_letter(round *Round, letter int) {
+  letter := spelling::capital(letter);
+  let tile int := find_tile(round, letter, false);
+  if tile = NO_TILE {
+    tile := find_tile(round, letter, true);
+  }
+  if tile != NO_TILE {
+    pick_tile(round, tile);
+  }
+}
+
+test "pick_letter accepts a letter with an accent" {
+  let round Round := new_round(word_lists::SURPRISE, 1);
+  round.puzzle := new_puzzle("ÉTÉ", &round.dice);
+  pick_letter(&round, 233);
+  assert_equal round.puzzle.filled, 1;
+}
+
+test "pick_letter accepts E when only É is left" {
+  let round Round := new_round(word_lists::SURPRISE, 1);
+  round.puzzle := new_puzzle("ÉTÉ", &round.dice);
+  pick_letter(&round, 101);
+  assert_equal round.puzzle.filled, 1;
+}
+
+test "pick_letter does not take E for É when both are there" {
+  let round Round := new_round(word_lists::SURPRISE, 1);
+  round.puzzle := new_puzzle("ÉCOLE", &round.dice);
+  pick_letter(&round, 101);
+  assert_equal round.puzzle.filled, 0;
+  pick_letter(&round, 233);
+  assert_equal round.puzzle.filled, 1;
 }
 
 test "pick_letter gives a star for the right word" {
@@ -476,7 +507,7 @@ func next_word(round *Round) {
 func solve(round *Round) {
   let i int := 0;
   while i < round.puzzle.length {
-    pick_letter(round, letter_of(round.puzzle.word, i));
+    pick_letter(round, spelling::letter_at(round.puzzle.word, i));
     i := i + 1;
   }
 }
