@@ -17,13 +17,6 @@ struct Play {
   finished [7]bool,
 }
 
-func letter_text(letter int) string {
-  let alphabet [26]string := ["A", "B", "C", "D", "E", "F", "G", "H", "I",
-                              "J", "K", "L", "M", "N", "O", "P", "Q", "R",
-                              "S", "T", "U", "V", "W", "X", "Y", "Z"];
-  return alphabet[letter - 65];
-}
-
 func tile_x(length int, index int) int {
   let row int := length * TILE + (length - 1) * GAP;
   return (WIDTH - row) / 2 + index * (TILE + GAP);
@@ -65,8 +58,7 @@ test "tile_under finds nothing above the row" {
 }
 
 func draw_letter(letters *Font, letter int, x int, y int, paint int) {
-  font::draw_centered(letters, letter_text(letter), x + TILE / 2, y - 19,
-                      118, paint);
+  font::draw_letter(letters, letter, x + TILE / 2, y - 4, 100, paint);
 }
 
 func draw_boxes(letters *Font, round *Round) {

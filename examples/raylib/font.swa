@@ -156,7 +156,7 @@ func set_color(paint int) {
             floats::from_int(blue) / 255.0, 1.0);
 }
 
-func draw_letter(letter *FontLetter, x float, y float, scale float) {
+func draw_glyph(letter *FontLetter, x float, y float, scale float) {
   let left float := x + letter.left * scale;
   let top float := y + letter.top * scale;
   let right float := left + letter.width * scale;
@@ -188,7 +188,7 @@ func write(font *Font, text string, x float, y float, scale float,
     let index int := letter - FIRST_LETTER;
     if index >= 0 && index < LETTERS {
       if visible && font.letters[index].texture != 0 {
-        draw_letter(&font.letters[index], x, y, scale);
+        draw_glyph(&font.letters[index], x, y, scale);
       }
       x := x + font.letters[index].advance * scale;
     }
@@ -228,4 +228,17 @@ func draw_centered(font *Font, text string, center int, y int, height int,
       floats::from_int(center) - measure(font, text, height) / 2.0;
   set_color(paint);
   write(font, text, left, floats::from_int(y), scale, true);
+}
+
+func draw_letter(font *Font, letter int, center int, y int, height int,
+                 paint int) {
+  let index int := letter - FIRST_LETTER;
+  if index < 0 || index >= LETTERS {
+    return;
+  }
+  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  let glyph *FontLetter := &font.letters[index];
+  set_color(paint);
+  draw_glyph(glyph, floats::from_int(center) - glyph.advance * scale / 2.0,
+             floats::from_int(y), scale);
 }

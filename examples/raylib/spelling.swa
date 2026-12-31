@@ -1,0 +1,109 @@
+dialect:english;
+
+func length(word string) int {
+  let letters *StringLetters := strings::letters(word);
+  let end int := strings::length(word);
+  let place int := 0;
+  let total int := 0;
+  while place < end {
+    let letter int, count int := characters::decode(letters, place);
+    if count = 0 {
+      return total;
+    }
+    total := total + 1;
+    place := place + count;
+  }
+  return total;
+}
+
+test "length counts a letter with an accent once" {
+  assert_equal length("ÉTÉ"), 3;
+}
+
+test "length of a word without accents" {
+  assert_equal length("CHAT"), 4;
+}
+
+func letter_at(word string, index int) int {
+  let letters *StringLetters := strings::letters(word);
+  let end int := strings::length(word);
+  let place int := 0;
+  while place < end {
+    let letter int, count int := characters::decode(letters, place);
+    if count = 0 {
+      return 0;
+    }
+    if index = 0 {
+      return letter;
+    }
+    index := index - 1;
+    place := place + count;
+  }
+  return 0;
+}
+
+test "letter_at finds a letter with an accent" {
+  assert_equal letter_at("ZÈBRE", 1), 200;
+}
+
+test "letter_at finds the letter after an accent" {
+  assert_equal letter_at("ZÈBRE", 2), 66;
+}
+
+test "letter_at after the end is zero" {
+  assert_equal letter_at("ÉTÉ", 3), 0;
+}
+
+func capital(letter int) int {
+  if letter >= 97 && letter <= 122 {
+    return letter - 32;
+  }
+  if letter >= 224 && letter <= 254 && letter != 247 {
+    return letter - 32;
+  }
+  return letter;
+}
+
+test "capital of a small letter" {
+  assert_equal capital(97), 65;
+}
+
+test "capital of a small letter with an accent" {
+  assert_equal capital(233), 201;
+}
+
+test "capital leaves a capital" {
+  assert_equal capital(201), 201;
+}
+
+func without_accent(letter int) int {
+  if letter >= 192 && letter <= 197 {
+    return 65;
+  }
+  if letter = 199 {
+    return 67;
+  }
+  if letter >= 200 && letter <= 203 {
+    return 69;
+  }
+  if letter >= 204 && letter <= 207 {
+    return 73;
+  }
+  if letter >= 210 && letter <= 214 {
+    return 79;
+  }
+  if letter >= 217 && letter <= 220 {
+    return 85;
+  }
+  return letter;
+}
+
+test "without_accent removes the accent" {
+  assert_equal without_accent(letter_at("É", 0)), letter_at("E", 0);
+  assert_equal without_accent(letter_at("Ç", 0)), letter_at("C", 0);
+  assert_equal without_accent(letter_at("Ô", 0)), letter_at("O", 0);
+}
+
+test "without_accent leaves the other letters" {
+  assert_equal without_accent(66), 66;
+}
