@@ -337,7 +337,7 @@ TEST_F(JITOutputTest, Any_Holds_A_List) {
     }
   )swa";
 
-  assertSwaOutput(program, "[[1, zero, 40], 2] 41 3 no error");
+  assertSwaOutput(program, "[[1, \"a\", 40], 2] 41 3 no error");
 }
 
 TEST_F(JITOutputTest, Any_Behind_A_Pointer) {
