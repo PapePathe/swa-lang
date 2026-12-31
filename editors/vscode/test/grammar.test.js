@@ -788,6 +788,45 @@ abs entity.name.function
   );
 });
 
+test("comments", async () => {
+  const program = `# let x; dialect:english;
+dialect:english; # chosen
+func half(n int) ( # a ) here
+  int, error) {
+  print("#1", '#'); # let x
+}`;
+
+  assert.equal(
+    await highlight(program),
+    `# let x; dialect:english; comment.line.number-sign
+dialect keyword.other.dialect
+: punctuation.separator
+english constant.language.dialect
+; punctuation.terminator
+# chosen comment.line.number-sign
+func storage.type.function
+half entity.name.function
+n variable.other
+int support.type.primitive
+# a ) here comment.line.number-sign
+int support.type.primitive
+error support.type.primitive
+print support.function.builtin
+" string.quoted.double
+#1 string.quoted.double
+" string.quoted.double
+'#' string.quoted.single
+# let x comment.line.number-sign`,
+  );
+});
+
+test("a comment is coloured without a dialect line", async () => {
+  assert.equal(
+    await highlight("# to do"),
+    "# to do comment.line.number-sign",
+  );
+});
+
 test("a file without a dialect line has no keywords", async () => {
   assert.equal(await highlight("start() int {"), "");
 });
