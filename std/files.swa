@@ -5,7 +5,9 @@ dep "c" {
   func fread(data *byte, width int, most int, file *byte) int;
   func fwrite(data *byte, width int, count int, file *byte) int;
   func fputs(text string, file *byte) int;
+  func getline(line *string, room *int64, file *byte) int64;
   func ferror(file *byte) int;
+  func feof(file *byte) int;
   func fclose(file *byte) int;
   func access(path string, mode int) int;
   func rename(from string, to string) int;
@@ -137,6 +139,174 @@ test "read_text of a missing file" {
   let text string, err error := read_text("swa_missing.txt");
   assert_equal string(err), "the file does not exist";
   assert_equal text, "";
+}
+
+func open(path string) (*byte, error) {
+  if is_folder(path) {
+    return zero, error("this is a folder, not a file");
+  }
+  let file *byte := fopen(strings::or_empty(path), "rb");
+  if file = zero {
+    return zero, failure(path, "the file cannot be opened");
+  }
+  return file, zero;
+}
+
+test "open a missing file" {
+  let file *byte, err error := open("swa_missing.txt");
+  assert_equal string(err), "the file does not exist";
+  assert_equal file = zero, true;
+}
+
+test "open a folder" {
+  let file *byte, err error := open(".");
+  assert_equal string(err), "this is a folder, not a file";
+  assert_equal file = zero, true;
+}
+
+func read_line(file *byte) (string, bool, error) {
+  if file = zero {
+    return "", false, error("the file is not open");
+  }
+
+  let line string;
+  let room int64 := 0;
+  let length int64 := getline(&line, &room, file);
+  if length < 0 {
+    strings::release(&line);
+    if ferror(file) != 0 || feof(file) = 0 {
+      return "", false, error("the file cannot be read");
+    }
+    return "", false, zero;
+  }
+
+  let count int, err error := int64s::to_int(length);
+  if err != zero {
+    strings::release(&line);
+    return "", false, error("the line is too long");
+  }
+  if strings::length(line) != count {
+    strings::release(&line);
+    return "", false, error("a string cannot contain a zero byte");
+  }
+
+  let letters *StringLetters := strings::letters(line);
+  if letters.at[count - 1] = '\n' {
+    count := count - 1;
+    if count > 0 && letters.at[count - 1] = '\r' {
+      count := count - 1;
+    }
+    letters.at[count] := '\0';
+  }
+  return line, true, zero;
+}
+
+test "read_line until the end" {
+  assert_equal write_text("swa_lines.txt", "Awa\nMoussa\n"), zero;
+  let file *byte, err error := open("swa_lines.txt");
+  assert_equal err, zero;
+  let first string, found bool, err error := read_line(file);
+  assert_equal err, zero;
+  assert_equal first, "Awa";
+  assert_equal found, true;
+  let second string, found bool, err error := read_line(file);
+  assert_equal err, zero;
+  assert_equal second, "Moussa";
+  assert_equal found, true;
+  let nothing string, found bool, err error := read_line(file);
+  assert_equal nothing, "";
+  assert_equal found, false;
+  assert_equal err, zero;
+  strings::release(&first);
+  strings::release(&second);
+  assert_equal close(file), zero;
+  assert_equal delete("swa_lines.txt"), zero;
+}
+
+test "read_line with an empty line" {
+  assert_equal write_text("swa_blank.txt", "\nAwa\n"), zero;
+  let file *byte, err error := open("swa_blank.txt");
+  assert_equal err, zero;
+  let line string, found bool, err error := read_line(file);
+  assert_equal line, "";
+  assert_equal found, true;
+  assert_equal err, zero;
+  strings::release(&line);
+  assert_equal close(file), zero;
+  assert_equal delete("swa_blank.txt"), zero;
+}
+
+test "read_line without a new line at the end" {
+  assert_equal write_text("swa_last.txt", "Awa"), zero;
+  let file *byte, err error := open("swa_last.txt");
+  assert_equal err, zero;
+  let line string, found bool, err error := read_line(file);
+  assert_equal err, zero;
+  assert_equal line, "Awa";
+  assert_equal found, true;
+  strings::release(&line);
+  assert_equal close(file), zero;
+  assert_equal delete("swa_last.txt"), zero;
+}
+
+test "read_line of an empty file" {
+  assert_equal write_text("swa_no_line.txt", ""), zero;
+  let file *byte, err error := open("swa_no_line.txt");
+  assert_equal err, zero;
+  let line string, found bool, err error := read_line(file);
+  assert_equal found, false;
+  assert_equal err, zero;
+  assert_equal close(file), zero;
+  assert_equal delete("swa_no_line.txt"), zero;
+}
+
+test "read_line of a file made on Windows" {
+  assert_equal write_text("swa_windows.txt", "Awa\r\n\r\n"), zero;
+  let file *byte, err error := open("swa_windows.txt");
+  assert_equal err, zero;
+  let first string, found bool, err error := read_line(file);
+  assert_equal err, zero;
+  assert_equal first, "Awa";
+  let second string, found bool, err error := read_line(file);
+  assert_equal err, zero;
+  assert_equal second, "";
+  assert_equal found, true;
+  strings::release(&first);
+  strings::release(&second);
+  assert_equal close(file), zero;
+  assert_equal delete("swa_windows.txt"), zero;
+}
+
+test "read_line with a zero byte" {
+  let data [3]byte := ['a', '\0', '\n'];
+  assert_equal write("swa_zero.bin", data), zero;
+  let file *byte, err error := open("swa_zero.bin");
+  assert_equal err, zero;
+  let line string, found bool, err error := read_line(file);
+  assert_equal string(err), "a string cannot contain a zero byte";
+  assert_equal found, false;
+  assert_equal close(file), zero;
+  assert_equal delete("swa_zero.bin"), zero;
+}
+
+test "read_line of a file that is not open" {
+  let line string, found bool, err error := read_line(zero);
+  assert_equal string(err), "the file is not open";
+  assert_equal found, false;
+}
+
+func close(file *byte) error {
+  if file = zero {
+    return error("the file is not open");
+  }
+  if fclose(file) != 0 {
+    return error("the file cannot be closed");
+  }
+  return zero;
+}
+
+test "close a file that is not open" {
+  assert_equal string(close(zero)), "the file is not open";
 }
 
 func write(path string, data []byte) error {
