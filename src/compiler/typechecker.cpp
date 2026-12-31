@@ -12,6 +12,7 @@
 #include <errors/operator_errors.h>
 #include <errors/type_errors.h>
 #include <exception>
+#include <functional>
 
 #include <llvm/IR/Constant.h>
 #include <llvm/IR/Constants.h>
@@ -510,20 +511,6 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
   }
 }
 
-void TypeCheckVisitor::Visit(DivExpr *expr) {
-  ValidateArithmetic(expr->Left, expr->Right, expr->span, "/");
-
-  if (expr->Left->datatype->GetKind() == TypeKind::DirtyType ||
-      expr->Right->datatype->GetKind() == TypeKind::DirtyType) {
-    log("Visit DivExpr left or right is dirty");
-    expr->datatype = std::make_unique<TypeDirty>(expr->span);
-    return;
-  }
-
-  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
-  checkDivisor(expr);
-}
-
 struct NumberType {
   std::string module;
   TokenType keyword;
@@ -542,34 +529,162 @@ static NumberType numberType(TypeKind kind) {
   }
 }
 
-void TypeCheckVisitor::checkDivisor(const DivExpr *expr) {
-  if (mayDivideByAnything) {
+void TypeCheckVisitor::Visit(DivExpr *expr) {
+  ValidateArithmetic(expr->Left, expr->Right, expr->span, "/");
+
+  if (expr->Left->datatype->GetKind() == TypeKind::DirtyType ||
+      expr->Right->datatype->GetKind() == TypeKind::DirtyType) {
+    log("Visit DivExpr left or right is dirty");
+    expr->datatype = std::make_unique<TypeDirty>(expr->span);
     return;
   }
 
+  expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
+
   const auto *divisor = expr->Right.get();
-  const auto numbers = knownNumbers(divisor);
-  if (!numbers) {
-    const auto *type = expr->datatype.get();
-    if (type->GetKind() == TypeKind::Array) {
-      errors.push_back(UnknownDivisorOfArray(
-          divisor->span, numberType(elementType(type)->GetKind()).module));
-    } else {
-      const auto [module, keyword] = numberType(type->GetKind());
-      errors.push_back(UnknownDivisor(divisor->span, module, keyword));
+  const Type *type = expr->datatype.get();
+  if (const auto numbers = calculateConstant(divisor)) {
+    const auto contains = [&numbers](const KnownNumber &number) {
+      return std::find(numbers->begin(), numbers->end(), number) !=
+             numbers->end();
+    };
+    if (contains(int64_t{0}) || contains(0.0F)) {
+      errors.push_back(DivisionByZero(divisor->span));
+    } else if (contains(int64_t{-1})) {
+      errors.push_back(DivisionByMinusOne(expr->span));
     }
     return;
   }
 
-  const auto contains = [&numbers](const KnownNumber &number) {
-    return std::find(numbers->begin(), numbers->end(), number) !=
-           numbers->end();
-  };
-  if (contains(int64_t{0}) || contains(0.0F)) {
-    errors.push_back(DivisionByZero(divisor->span));
-  } else if (contains(int64_t{-1})) {
-    errors.push_back(DivisionByMinusOne(expr->span));
+  if (type->GetKind() == TypeKind::Array) {
+    errors.push_back(UnknownDivisorOfArray(
+        divisor->span, numberType(elementType(type)->GetKind()).module));
+    return;
   }
+
+  const auto [module, keyword] = numberType(type->GetKind());
+  if (!isImpossible(divisor, 0)) {
+    errors.push_back(UnknownDivisor(divisor->span, module, keyword));
+  } else if ((type->GetKind() == TypeKind::Int ||
+              type->GetKind() == TypeKind::Int64) &&
+             !isImpossible(divisor, -1)) {
+    errors.push_back(DivisorMayBeMinusOne(divisor->span, module));
+  }
+}
+
+struct NumberComparison {
+  const Expr *left;
+  const Expr *right;
+  std::function<bool(const KnownNumber &, const KnownNumber &)> compare;
+};
+
+template <typename Comparison, typename Compare>
+static bool readComparison(const Expr *condition, Compare compare,
+                           std::optional<NumberComparison> &result) {
+  const auto *comparison = dynamic_cast<const Comparison *>(condition);
+  if (comparison) {
+    result = {comparison->Left.get(), comparison->Right.get(), compare};
+  }
+  return comparison != nullptr;
+}
+
+static std::optional<NumberComparison> numberComparison(const Expr *condition) {
+  std::optional<NumberComparison> result;
+  readComparison<EqExpr>(condition, std::equal_to<>(), result) ||
+      readComparison<NotEqExpr>(condition, std::not_equal_to<>(), result) ||
+      readComparison<LTExpr>(condition, std::less<>(), result) ||
+      readComparison<LTEExpr>(condition, std::less_equal<>(), result) ||
+      readComparison<GTExpr>(condition, std::greater<>(), result) ||
+      readComparison<GTEExpr>(condition, std::greater_equal<>(), result);
+  return result;
+}
+
+SwaSymbol *TypeCheckVisitor::localVariable(const std::string &name) const {
+  for (auto *scope = driver->currentSymbols; scope && scope != globals;
+       scope = scope->getParent()) {
+    if (auto *symbol = scope->findInScope(name)) {
+      return symbol;
+    }
+  }
+  return nullptr;
+}
+
+void TypeCheckVisitor::learn(const Expr *condition, bool outcome,
+                             ListOwnership &state) {
+  if (const auto *opposite = dynamic_cast<const UnaryNotExpr *>(condition)) {
+    learn(opposite->Right.get(), !outcome, state);
+    return;
+  }
+  if (const auto *both = dynamic_cast<const Logical_And_Expr *>(condition)) {
+    if (outcome) {
+      learn(both->Left.get(), true, state);
+      learn(both->Right.get(), true, state);
+    }
+    return;
+  }
+  if (const auto *either = dynamic_cast<const Logical_Or_Expr *>(condition)) {
+    if (!outcome) {
+      learn(either->Left.get(), false, state);
+      learn(either->Right.get(), false, state);
+    }
+    return;
+  }
+
+  auto comparison = numberComparison(condition);
+  if (!comparison) {
+    return;
+  }
+  const bool variableFirst =
+      dynamic_cast<const IdExpr *>(comparison->left) != nullptr &&
+      !calculateConstant(comparison->left);
+  const auto *name = dynamic_cast<const IdExpr *>(
+      variableFirst ? comparison->left : comparison->right);
+  const auto constant =
+      calculateConstant(variableFirst ? comparison->right : comparison->left);
+  if (!name || !constant || constant->size() != 1 ||
+      addressedNames.count(name->Name) > 0) {
+    return;
+  }
+  auto *variable = localVariable(name->Name);
+  if (!variable) {
+    return;
+  }
+
+  if (!variable->compared) {
+    variable->compared = comparedCount++;
+  }
+  const KnownNumber &limit = constant->front();
+  for (const int value : {0, -1}) {
+    const KnownNumber number = std::holds_alternative<float>(limit)
+                                   ? KnownNumber(static_cast<float>(value))
+                                   : KnownNumber(static_cast<int64_t>(value));
+    const bool result = variableFirst ? comparison->compare(number, limit)
+                                      : comparison->compare(limit, number);
+    if (result != outcome) {
+      state.impossibleValues.insert({*variable->compared, value});
+    }
+  }
+}
+
+void TypeCheckVisitor::forgetValue(const std::string &name) {
+  const auto *variable = localVariable(name);
+  if (variable && variable->compared) {
+    lists.impossibleValues.erase({*variable->compared, 0});
+    lists.impossibleValues.erase({*variable->compared, -1});
+  }
+}
+
+void TypeCheckVisitor::forgetValue(const Expr *target) {
+  if (const auto *variable = dynamic_cast<const IdExpr *>(target)) {
+    forgetValue(variable->Name);
+  }
+}
+
+bool TypeCheckVisitor::isImpossible(const Expr *variable, int value) const {
+  const auto *name = dynamic_cast<const IdExpr *>(variable);
+  const auto *symbol = name ? localVariable(name->Name) : nullptr;
+  return symbol && symbol->compared &&
+         lists.impossibleValues.count({*symbol->compared, value}) > 0;
 }
 
 void TypeCheckVisitor::Visit(EqExpr *expr) {
@@ -845,6 +960,9 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
   listsAtBreak = listsAtContinue = ListOwnership{{}, {}, false};
   ownedUses.clear();
   lists.renewedInLoop.clear();
+  for (const auto &name : expr->ChangedNames) {
+    forgetValue(name);
+  }
 
   expr->Cond->Accept(*this);
   ListOwnership after = lists;
@@ -855,6 +973,7 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
     errors.push_back(WhileConditionNotBool(expr->Cond->span, condType));
   }
 
+  learn(expr->Cond.get(), true, lists);
   ++loopDepth;
   expr->Body->Accept(*this);
   --loopDepth;
@@ -863,6 +982,7 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
   checkLoopLists(before, firstInnerList);
   listsAtBreak.addPreviousTurn(lists);
   after.merge(lists);
+  learn(expr->Cond.get(), false, after);
   if (isAlwaysTrue(expr->Cond.get())) {
     after.reachable = false;
   }
@@ -959,6 +1079,7 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
   visitTarget(expr->Target.get());
   expectType(expr->Target->datatype.get(), expr->Value.get());
   expr->Value->Accept(*this);
+  forgetValue(expr->Target.get());
 
   const Type *expected = expr->Target->datatype.get();
   if (expected->GetKind() == TypeKind::DirtyType ||
@@ -1045,6 +1166,7 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
 
   for (size_t i = 0; i < expr->Targets.size(); ++i) {
     const Expr *target = expr->Targets[i].get();
+    forgetValue(target);
     const Type *expected = target->datatype.get();
     if (expected->GetKind() == TypeKind::DirtyType ||
         !checkAssignable(target) || !tuple) {
@@ -1123,6 +1245,8 @@ void TypeCheckVisitor::Visit(IfExpr *expr) {
   }
 
   ListOwnership otherwise = lists;
+  learn(expr->Cond.get(), true, lists);
+  learn(expr->Cond.get(), false, otherwise);
   expr->Success->Accept(*this);
   std::swap(lists, otherwise);
   if (expr->Failure) {
@@ -1241,11 +1365,12 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
 
   lists = {};
   currentModule = expr->Module;
-  mayDivideByAnything = expr->MayDivideByAnything;
+  const auto enclosingAddresses = std::move(addressedNames);
+  addressedNames = expr->AddressedNames;
   ++functionDepth;
   expr->Body->Accept(*this);
   --functionDepth;
-  mayDivideByAnything = false;
+  addressedNames = enclosingAddresses;
   currentModule.clear();
 
   if (proto.Ret->GetKind() != TypeKind::Void &&
@@ -1683,7 +1808,10 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
 
 void TypeCheckVisitor::Visit(Logical_Or_Expr *expr) {
   expr->Left->Accept(*this);
+  const auto impossibleBefore = lists.impossibleValues;
+  learn(expr->Left.get(), false, lists);
   expr->Right->Accept(*this);
+  lists.impossibleValues = impossibleBefore;
   ValidateLogicalOperand(expr->Left.get(), "||");
   ValidateLogicalOperand(expr->Right.get(), "||");
 
@@ -1702,7 +1830,10 @@ void TypeCheckVisitor::ValidateLogicalOperand(const Expr *operand,
 
 void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
   expr->Left->Accept(*this);
+  const auto impossibleBefore = lists.impossibleValues;
+  learn(expr->Left.get(), true, lists);
   expr->Right->Accept(*this);
+  lists.impossibleValues = impossibleBefore;
   ValidateLogicalOperand(expr->Left.get(), "&&");
   ValidateLogicalOperand(expr->Right.get(), "&&");
 
@@ -1711,6 +1842,7 @@ void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
 void TypeCheckVisitor::Visit(Test_Expr *expr) {
   log("Visit Test_Expr " + expr->Name);
   lists = {};
+  addressedNames = expr->AddressedNames;
   ++functionDepth;
   expr->Body->Accept(*this);
   --functionDepth;

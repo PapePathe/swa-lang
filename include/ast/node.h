@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -283,6 +284,7 @@ class WhileExpr : public Expr {
 public:
   std::unique_ptr<Expr> Cond;
   std::unique_ptr<BlockExpr> Body;
+  std::set<std::string> ChangedNames;
   WhileExpr(std::unique_ptr<Expr> cond, std::unique_ptr<BlockExpr> body, Span s)
       : Cond(std::move(cond)), Body(std::move(body)), Expr(s) {}
   void Accept(ExprVisitor &visitor) override { visitor.Visit(this); }
@@ -355,7 +357,7 @@ public:
   std::unique_ptr<ProtoExpr> Proto;
   std::unique_ptr<BlockExpr> Body;
   std::string Module = "";
-  bool MayDivideByAnything = false;
+  std::set<std::string> AddressedNames;
   FuncExpr(std::unique_ptr<ProtoExpr> p, std::unique_ptr<BlockExpr> b, Span s)
       : Proto(std::move(p)), Body(std::move(b)), Expr(s) {}
 
@@ -477,6 +479,7 @@ class Test_Expr : public Expr {
 public:
   std::string Name;
   std::unique_ptr<BlockExpr> Body;
+  std::set<std::string> AddressedNames;
   Test_Expr(std::string name, std::unique_ptr<BlockExpr> body, Span s)
       : Name(name), Body(std::move(body)), Expr(s) {}
 

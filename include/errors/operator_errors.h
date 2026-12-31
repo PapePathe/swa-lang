@@ -53,6 +53,12 @@ public:
                  {{"module", module}, {"type", type}}) {}
 };
 
+class DivisorMayBeMinusOne : public SwaError {
+public:
+  DivisorMayBeMinusOne(Span span, const std::string &module)
+      : SwaError(ErrorId::DivisorMayBeMinusOne, span, {{"module", module}}) {}
+};
+
 class UnknownDivisorOfArray : public SwaError {
 public:
   UnknownDivisorOfArray(Span span, const std::string &module)

@@ -276,10 +276,12 @@ std::unique_ptr<Expr> Parser::parseAsserts() {
 void Parser::parseTest() {
   auto span = expect(TokenType::TEST).span;
   auto name = expect(TokenType::STRING_LITERAL).value;
+  addressedNames.clear();
   auto body = parseBlock();
   span.end = body->span.end;
 
   auto t = std::make_unique<Test_Expr>(name, std::move(body), span);
+  t->AddressedNames = std::move(addressedNames);
 
   tests.push_back(std::move(t));
 }
@@ -390,6 +392,9 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
     }
     auto target = parseExpression(POSTFIX_PRECEDENCE);
     span.end = target->span.end;
+    if (const auto *variable = dynamic_cast<const IdExpr *>(target.get())) {
+      addressedNames.insert(variable->Name);
+    }
     expr = std::make_unique<AddressOfExpr>(std::move(target), span);
 
   } else if (current().type == TokenType::ERROR) {
@@ -495,10 +500,22 @@ void Parser::parseDialect() {
 std::unique_ptr<Expr> Parser::parseWhile() {
   auto span = expect(TokenType::WHILE).span;
   auto cond = parseExpression();
+  auto enclosingChanges = std::move(changedNames);
+  changedNames.clear();
   auto body = parseBlock();
   span.end = body->span.end;
 
-  return std::make_unique<WhileExpr>(std::move(cond), std::move(body), span);
+  auto loop =
+      std::make_unique<WhileExpr>(std::move(cond), std::move(body), span);
+  loop->ChangedNames = changedNames;
+  changedNames.merge(enclosingChanges);
+  return loop;
+}
+
+void Parser::rememberChange(const Expr *target) {
+  if (const auto *variable = dynamic_cast<const IdExpr *>(target)) {
+    changedNames.insert(variable->Name);
+  }
 }
 
 std::unique_ptr<Expr> Parser::parseLoopJump() {
@@ -516,6 +533,7 @@ std::unique_ptr<Expr> Parser::parseLoopJump() {
 
 std::unique_ptr<Expr> Parser::parseAssignment(std::unique_ptr<Expr> target,
                                               Location start) {
+  rememberChange(target.get());
   expect(TokenType::ASSIGNMENT);
   auto value = parseExpression();
   auto lasttok = expect(TokenType::SEMICOLON,
@@ -532,6 +550,9 @@ std::unique_ptr<Expr> Parser::parseMultiAssignment(std::unique_ptr<Expr> first,
   while (current().type == TokenType::COMMA) {
     expect(TokenType::COMMA);
     targets.push_back(parseExpression());
+  }
+  for (const auto &target : targets) {
+    rememberChange(target.get());
   }
 
   expect(TokenType::ASSIGNMENT);
@@ -870,9 +891,16 @@ std::unique_ptr<Expr> Parser::parseFunction() {
   }
 
   auto proto = parsePrototype(name, span);
+  auto enclosingAddresses = std::move(addressedNames);
+  addressedNames.clear();
   auto body = parseBlock();
   span.end = body->span.end;
-  return std::make_unique<FuncExpr>(std::move(proto), std::move(body), span);
+
+  auto function =
+      std::make_unique<FuncExpr>(std::move(proto), std::move(body), span);
+  function->AddressedNames = std::move(addressedNames);
+  addressedNames = std::move(enclosingAddresses);
+  return function;
 }
 
 std::unique_ptr<ProtoExpr> Parser::parsePrototype(const std::string &name,

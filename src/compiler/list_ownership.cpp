@@ -30,6 +30,13 @@ void ListOwnership::merge(const ListOwnership &other) {
                         other.renewedInLoop.begin(), other.renewedInLoop.end(),
                         std::inserter(renewedInBoth, renewedInBoth.end()));
   renewedInLoop = std::move(renewedInBoth);
+
+  std::set<std::pair<size_t, int>> impossibleInBoth;
+  std::set_intersection(
+      impossibleValues.begin(), impossibleValues.end(),
+      other.impossibleValues.begin(), other.impossibleValues.end(),
+      std::inserter(impossibleInBoth, impossibleInBoth.end()));
+  impossibleValues = std::move(impossibleInBoth);
 }
 
 void ListOwnership::addPreviousTurn(const ListOwnership &previous) {
