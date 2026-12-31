@@ -9,38 +9,10 @@
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/IRBuilder.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
-
-bool CodeGenVisitor::holdsCollection(const Type *type) const {
-  switch (type->GetKind()) {
-  case TypeKind::Slice:
-  case TypeKind::Map:
-  case TypeKind::Any:
-    return true;
-  case TypeKind::Array:
-    return holdsCollection(static_cast<const TypeArray *>(type)->T.get());
-  case TypeKind::Tuple: {
-    const auto &types = static_cast<const TypeTuple *>(type)->Types;
-    return std::any_of(types.begin(), types.end(), [this](const auto &element) {
-      return holdsCollection(element.get());
-    });
-  }
-  case TypeKind::Struct: {
-    const auto &fields =
-        driver->Structs.at(static_cast<const TypeStruct *>(type)->Name)
-            ->FieldTypes;
-    return std::any_of(fields.begin(), fields.end(), [this](const auto &field) {
-      return holdsCollection(field.get());
-    });
-  }
-  default:
-    return false;
-  }
-}
 
 static bool readsStoredValue(const Expr *value) {
   if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
@@ -88,7 +60,7 @@ void CodeGenVisitor::handOver(const Expr *returned) {
 }
 
 void CodeGenVisitor::replaceWithCopy(llvm::Value *storage, const Type *type) {
-  if (holdsCollection(type)) {
+  if (type->HoldsCollection(driver->Structs)) {
     driver->Builder.CreateCall(copyFunction(type), {storage});
   }
 }
@@ -176,7 +148,7 @@ void CodeGenVisitor::copyList(llvm::Value *list, const Type *element) {
                          {builder.CreateLoad(builder.getPtrTy(), list), bytes});
   builder.CreateStore(data, list);
 
-  if (holdsCollection(element)) {
+  if (element->HoldsCollection(driver->Structs)) {
     emitLoopOver(count, [&](llvm::Value *index) {
       replaceWithCopy(builder.CreateGEP(type, data, index), element);
     });
@@ -198,7 +170,7 @@ void CodeGenVisitor::copyMap(llvm::Value *map, const TypeMap *type) {
                          {builder.CreateLoad(builder.getPtrTy(), map), bytes});
   builder.CreateStore(data, map);
 
-  if (holdsCollection(type->Value.get())) {
+  if (type->Value->HoldsCollection(driver->Structs)) {
     auto *count = builder.CreateZExt(
         builder.CreateLoad(builder.getInt32Ty(),
                            builder.CreateStructGEP(mapType, map, 1)),

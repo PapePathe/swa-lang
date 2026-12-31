@@ -10,6 +10,7 @@
 #include <llvm/IR/Module.h>
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -34,6 +35,8 @@ enum class TypeKind {
   DirtyType
 };
 
+using StructTable = std::map<std::string, const StructDefExpr *>;
+
 class Type {
 public:
   Span span;
@@ -43,6 +46,7 @@ public:
   virtual TypeKind GetKind() const = 0;
   virtual std::string GetName() const = 0;
   virtual bool IsEqual(const Type *other) const = 0;
+  virtual bool HoldsCollection(const StructTable &structs) const = 0;
   virtual std::unique_ptr<Type> Clone() const = 0;
 };
 
@@ -58,6 +62,9 @@ public:
     }
 
     return true;
+  }
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeInt>(span));
@@ -77,6 +84,9 @@ public:
 
     return true;
   }
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeInt64>(span));
   };
@@ -95,6 +105,9 @@ public:
 
     return false;
   }
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeFloat>(span));
   };
@@ -110,6 +123,9 @@ public:
     if (GetKind() == other->GetKind()) {
       return true;
     }
+    return false;
+  }
+  bool HoldsCollection(const StructTable &structs) const override {
     return false;
   }
   std::unique_ptr<Type> Clone() const override {
@@ -130,6 +146,9 @@ public:
     }
     return false;
   }
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeByte>(span));
   };
@@ -145,6 +164,9 @@ public:
     return other->GetKind() == TypeKind::Any;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return true;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::make_unique<TypeAny>(span);
   };
@@ -160,6 +182,9 @@ public:
     return other->GetKind() == TypeKind::Error;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::make_unique<TypeError>(span);
   };
@@ -178,6 +203,9 @@ public:
     return false;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeString>(span));
   };
@@ -196,6 +224,9 @@ public:
     return false;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeVoid>(span));
   };
@@ -216,6 +247,9 @@ public:
     return false;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeDirty>(span));
   };
@@ -236,6 +270,7 @@ public:
     return Name == static_cast<const TypeStruct *>(other)->Name;
   }
 
+  bool HoldsCollection(const StructTable &structs) const override;
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeStruct>(Name, span));
   };
@@ -263,6 +298,9 @@ public:
     return T->IsEqual(otherPointer->T.get());
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return false;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypePointer>(T->Clone(), span));
   };
@@ -293,6 +331,9 @@ public:
     return T->IsEqual(otherArray->T.get());
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return T->HoldsCollection(structs);
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeArray>(Size, T->Clone(), span));
   };
@@ -325,6 +366,11 @@ public:
                       });
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return std::any_of(Types.begin(), Types.end(), [&](const auto &type) {
+      return type->HoldsCollection(structs);
+    });
+  }
   std::unique_ptr<Type> Clone() const override {
     std::vector<std::unique_ptr<Type>> types;
     for (const auto &type : Types) {
@@ -350,6 +396,9 @@ public:
 
     const auto *otherSlice = static_cast<const TypeSlice *>(other);
     return T->IsEqual(otherSlice->T.get());
+  }
+  bool HoldsCollection(const StructTable &structs) const override {
+    return true;
   }
   std::unique_ptr<Type> Clone() const override {
     return std::move(std::make_unique<TypeSlice>(T->Clone(), span));
@@ -377,6 +426,9 @@ public:
            Value->IsEqual(otherMap->Value.get());
   }
 
+  bool HoldsCollection(const StructTable &structs) const override {
+    return true;
+  }
   std::unique_ptr<Type> Clone() const override {
     return std::make_unique<TypeMap>(Key->Clone(), Value->Clone(), span);
   };

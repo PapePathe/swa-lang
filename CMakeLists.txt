@@ -40,6 +40,7 @@ add_executable(swa
     src/ast/constant.cpp
     src/ast/map.cpp
     src/ast/symboltable.cpp
+    src/ast/type.cpp
     src/declaration_visitor.cpp
     src/codegen_visitor.cpp
     src/compiler/list_ownership.cpp
@@ -70,6 +71,7 @@ add_executable(compiler_tests
   src/ast/constant.cpp
   src/ast/map.cpp
   src/ast/symboltable.cpp
+  src/ast/type.cpp
   src/lexer.cpp
   src/parser.cpp
   src/errors/error.cpp
