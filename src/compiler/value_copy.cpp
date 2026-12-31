@@ -32,6 +32,18 @@ void CodeGenVisitor::ownStoredValue(llvm::Value *storage, const Expr *value) {
   }
 }
 
+llvm::Value *CodeGenVisitor::copyArgument(llvm::Value *value,
+                                          const Expr *argument) {
+  const auto kind = argument->datatype->GetKind();
+  if (kind != TypeKind::Slice && kind != TypeKind::Map) {
+    return value;
+  }
+  auto *storage = createEntryAlloca(value->getType(), "argument");
+  driver->Builder.CreateStore(value, storage);
+  ownStoredValue(storage, argument);
+  return driver->Builder.CreateLoad(value->getType(), storage);
+}
+
 void CodeGenVisitor::handOver(const Expr *returned) {
   handedOver.clear();
   std::set<const llvm::Value *> variables;

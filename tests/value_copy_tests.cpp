@@ -372,3 +372,123 @@ TEST_F(JITOutputTest, Returned_Values_Are_Separate) {
 
   assertSwaOutput(program, "9 1");
 }
+
+TEST_F(JITOutputTest, Struct_Argument_Has_Its_Own_List) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func change(box Box) {
+      box.items[0] := 99;
+    }
+    start() int {
+      let a Box;
+      if ints::add(&a.items, 1) != zero { return 1; }
+      change(a);
+      print(a.items[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1");
+}
+
+TEST_F(JITOutputTest, Struct_Argument_Can_Be_Released_On_Both_Sides) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func empty(box Box) {
+      ints::release(&box.items);
+    }
+    start() int {
+      let a Box;
+      if ints::add(&a.items, 1) != zero { return 1; }
+      empty(a);
+      print(size(a.items));
+      ints::release(&a.items);
+      print("", size(a.items));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1 0");
+}
+
+TEST_F(JITOutputTest, Array_Of_Structs_Argument_Has_Its_Own_Lists) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func change(boxes [2]Box) {
+      boxes[1].items[0] := 99;
+    }
+    start() int {
+      let boxes [2]Box;
+      if ints::add(&boxes[1].items, 1) != zero { return 1; }
+      change(boxes);
+      print(boxes[1].items[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1");
+}
+
+TEST_F(JITOutputTest, Struct_Argument_By_Pointer_Can_Change) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { items []int }
+    func change(box *Box) {
+      box.items[0] := 99;
+    }
+    start() int {
+      let a Box;
+      if ints::add(&a.items, 1) != zero { return 1; }
+      change(&a);
+      print(a.items[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "99");
+}
+
+TEST_F(JITOutputTest, List_Argument_Next_To_Its_Pointer) {
+  std::string program = R"(
+    dialect:english;
+    func first(list *[]int, values []int) int {
+      ints::release(list);
+      let other []int;
+      if ints::add(&other, 777) != zero { return 0; }
+      return values[0];
+    }
+    start() int {
+      let row []int;
+      if ints::add(&row, 1) != zero { return 1; }
+      let p *[]int := &row;
+      print(first(p, row));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1");
+}
+
+TEST_F(JITOutputTest, Map_Argument_Next_To_Its_Pointer) {
+  std::string program = R"(
+    dialect:english;
+    struct School { ages map[string]int }
+    func before(school *School, ages map[string]int) int {
+      school.ages["Awa"] := 99;
+      let age int, err error := ages["Awa"];
+      if err != zero { return 0; }
+      return age;
+    }
+    start() int {
+      let school School;
+      school.ages["Awa"] := 36;
+      print(before(&school, school.ages));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "36");
+}

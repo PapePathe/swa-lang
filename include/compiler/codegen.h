@@ -71,6 +71,7 @@ private:
   std::set<const Expr *> handedOver;
   void handOver(const Expr *returned);
   void ownStoredValue(llvm::Value *storage, const Expr *value);
+  llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);
   void replaceWithCopy(llvm::Value *storage, const Type *type);
   llvm::Function *copyFunction(const Type *type);
   llvm::Function *copyMemoryFunction();

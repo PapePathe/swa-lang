@@ -1555,6 +1555,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
     if (passedByAddress(argType)) {
       type = evaluate(expr->Proto->ArgsTypes[Idx - 1].get());
       storage = copyParameter(value, ArgName, type);
+      replaceWithCopy(storage, argType);
     } else {
       storage = driver->Builder.CreateAlloca(type, nullptr, ArgName);
       driver->Builder.CreateStore(value, storage);
@@ -1816,6 +1817,10 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
       args.push_back(result);
     }
 
+    const bool passesPointer =
+        std::any_of(expr->Args.begin(), expr->Args.end(), [](const auto &arg) {
+          return arg->datatype->GetKind() == TypeKind::Pointer;
+        });
     for (size_t i = 0; i < expr->Args.size(); ++i) {
       auto *argument = expr->Args[i].get();
       const size_t position = args.size();
@@ -1828,7 +1833,8 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
         continue;
       }
 
-      args.push_back(evaluateOperand(argument));
+      auto *value = evaluateOperand(argument);
+      args.push_back(passesPointer ? copyArgument(value, argument) : value);
     }
 
     auto *type = ft->getFunctionType();
