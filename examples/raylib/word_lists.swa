@@ -1,0 +1,157 @@
+dialect:english;
+
+const LEVELS int := 7;
+const SURPRISE int := 6;
+const WORDS_IN_A_THEME int := 12;
+
+const SHORTEST_WORD int := 3;
+const LONGEST_WORD int := 7;
+
+const WORDS_OF_3 int := 30;
+const WORDS_OF_4 int := 40;
+const WORDS_OF_5 int := 45;
+const WORDS_OF_6 int := 32;
+const WORDS_OF_7 int := 36;
+
+func title(level int) string {
+  let titles [7]string := [
+    "Dire bonjour", "Se faire des amis", "La famille", "L'école", "Les animaux",
+    "À table", "Surprise"
+  ];
+  return titles[level];
+}
+
+func theme_word(theme int, index int) string {
+  let greetings [12]string := [
+    "OUI", "NON", "SALUT", "MERCI", "BISOU", "ADIEU", "COUCOU", "PARDON",
+    "DEMAIN", "BONJOUR", "BONSOIR", "PLAISIR"
+  ];
+  let friends [12]string := [
+    "AMI", "JEU", "RIRE", "JOUER", "AIDER", "COPAIN", "COPINE", "GENTIL",
+    "PARLER", "PARTAGE", "SOURIRE", "INVITER"
+  ];
+  let family [12]string := [
+    "PAPA", "PAPI", "FILS", "MAMAN", "MAMIE", "TANTE", "ONCLE", "FILLE",
+    "COUSIN", "MAISON", "COUSINE", "PARENTS"
+  ];
+  let school [12]string := [
+    "LIRE", "STYLO", "LIVRE", "GOMME", "COLLE", "CAHIER", "CRAYON", "CLASSE",
+    "DESSIN", "BUREAU", "TABLEAU", "TROUSSE"
+  ];
+  let animals [12]string := [
+    "CHAT", "LOUP", "OURS", "LION", "CHIEN", "LAPIN", "VACHE", "TIGRE",
+    "GIRAFE", "COCHON", "ABEILLE", "POISSON"
+  ];
+  let food [12]string := [
+    "RIZ", "PAIN", "LAIT", "POMME", "SOUPE", "PIZZA", "BANANE", "TOMATE",
+    "POULET", "SALADE", "FROMAGE", "CAROTTE"
+  ];
+  if theme = 0 {
+    return greetings[index];
+  }
+  if theme = 1 {
+    return friends[index];
+  }
+  if theme = 2 {
+    return family[index];
+  }
+  if theme = 3 {
+    return school[index];
+  }
+  if theme = 4 {
+    return animals[index];
+  }
+  return food[index];
+}
+
+test "theme_word gives words that fit in the window" {
+  let theme int := 0;
+  while theme < SURPRISE {
+    let i int := 0;
+    while i < WORDS_IN_A_THEME {
+      let length int := strings::length(theme_word(theme, i));
+      assert_true length >= SHORTEST_WORD && length <= LONGEST_WORD;
+      i := i + 1;
+    }
+    theme := theme + 1;
+  }
+}
+
+func word_count(length int) int {
+  if length = 3 {
+    return WORDS_OF_3;
+  }
+  if length = 4 {
+    return WORDS_OF_4;
+  }
+  if length = 5 {
+    return WORDS_OF_5;
+  }
+  if length = 6 {
+    return WORDS_OF_6;
+  }
+  return WORDS_OF_7;
+}
+
+func word_at(length int, index int) string {
+  let three [30]string := [
+    "RIZ", "FEU", "EAU", "COQ", "JUS", "ZOO", "DOS", "BOL", "MUR", "JEU", "OIE",
+    "BEC", "OUI", "RUE", "FIL", "COU", "SIX", "DIX", "BON", "BUT", "DUR", "ICI",
+    "BUS", "ROI", "MER", "SKI", "MOI", "TOI", "VER", "VIS"
+  ];
+  let four [40]string := [
+    "LUNE", "VERT", "PIED", "PONT", "JUPE", "JOUR", "GRIS", "MOTO", "PARC",
+    "JOLI", "DEUX", "CINQ", "HUIT", "NEUF", "DOUX", "GROS", "FOUR", "BOIS",
+    "RIRE", "JEUX", "YEUX", "COUR", "VENT", "JUIN", "PULL", "MIDI", "KIWI",
+    "HIER", "VITE", "TAXI", "CUBE", "JOUE", "NOIX", "CHAT", "OURS", "LOUP",
+    "PAIN", "BLEU", "LAIT", "CIEL"
+  ];
+  let five [45]string := [
+    "VACHE", "POMME", "LIVRE", "AVION", "JAUNE", "ROBOT", "GLACE", "PLAGE",
+    "MAMAN", "BLANC", "FLEUR", "HERBE", "SOUPE", "TABLE", "MATIN", "NUAGE",
+    "PLUIE", "ORAGE", "HIVER", "LUNDI", "MARDI", "JEUDI", "CLOWN", "PIANO",
+    "STYLO", "TAPIS", "BOTTE", "HIBOU", "PANDA", "KOALA", "PIZZA", "DOUZE",
+    "FRUIT", "FRITE", "BIJOU", "PHOTO", "GENOU", "DOIGT", "FILLE", "CHAUD",
+    "FROID", "GRAND", "PETIT", "TIGRE", "TASSE"
+  ];
+  let six [32]string := [
+    "JARDIN", "BANANE", "CITRON", "BONBON", "MOUTON", "COCHON", "OISEAU",
+    "DRAGON", "GIRAFE", "CHEVAL", "BATEAU", "BALLON", "SOLEIL", "TREIZE",
+    "PAPIER", "BUREAU", "CHAISE", "BEURRE", "SALADE", "POULET", "JAMBON",
+    "DOUCHE", "MIROIR", "VIOLON", "PYJAMA", "BOUCHE", "JAMBES", "VIOLET",
+    "MARRON", "COUSIN", "FOURMI", "DESSIN"
+  ];
+  let seven [36]string := [
+    "FROMAGE", "VOITURE", "GUITARE", "CHEMISE", "MANTEAU", "CHEVEUX", "FAMILLE",
+    "CUISINE", "MUSIQUE", "VILLAGE", "FERMIER", "BONJOUR", "CHAPEAU", "CAROTTE",
+    "ABEILLE", "CHAMEAU", "DAUPHIN", "BISCUIT", "TABLEAU", "COULEUR", "TAMBOUR",
+    "PISCINE", "CAMPING", "JOURNAL", "COUTEAU", "PLAFOND", "CHAMBRE", "GALETTE",
+    "POIVRON", "GAZELLE", "JANVIER", "OCTOBRE", "AUTOMNE", "LICORNE", "ANIMAUX",
+    "DOCTEUR"
+  ];
+  if length = 3 {
+    return three[index];
+  }
+  if length = 4 {
+    return four[index];
+  }
+  if length = 5 {
+    return five[index];
+  }
+  if length = 6 {
+    return six[index];
+  }
+  return seven[index];
+}
+
+test "word_at gives words of the length asked for" {
+  let length int := SHORTEST_WORD;
+  while length <= LONGEST_WORD {
+    let i int := 0;
+    while i < word_count(length) {
+      assert_equal strings::length(word_at(length, i)), length;
+      i := i + 1;
+    }
+    length := length + 1;
+  }
+}

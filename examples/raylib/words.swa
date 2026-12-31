@@ -8,6 +8,14 @@ const GAP int := 16;
 const BOXES_Y int := 90;
 const TILES_Y int := 240;
 const STARS_Y int := 410;
+const BACK int := 60;
+const BACK_MARGIN int := 14;
+
+struct Play {
+  round Round,
+  level int,
+  finished [7]bool,
+}
 
 func letter_text(letter int) string {
   let alphabet [26]string := ["A", "B", "C", "D", "E", "F", "G", "H", "I",
@@ -37,7 +45,7 @@ func tile_under(x int, y int, length int) int {
 }
 
 test "tile_x keeps the longest word inside the window" {
-  assert_true tile_x(word_rules::LONGEST_WORD, 0) > 0;
+  assert_true tile_x(word_lists::LONGEST_WORD, 0) > 0;
 }
 
 test "tile_under finds the first tile" {
@@ -132,7 +140,7 @@ func draw_stars(stars int, y float, radius float) {
   let i int := 0;
   while i < word_rules::WORDS_IN_A_ROUND {
     let x float := floats::from_int(WIDTH) / 2.0 +
-                   (floats::from_int(i) - 4.5) * space;
+                   (floats::from_int(i) - 3.5) * space;
     draw_star(x, y, radius, i < stars);
     i := i + 1;
   }
@@ -172,7 +180,7 @@ func celebrate(confetti *Confetti, round *Round, old_state int) {
 }
 
 test "celebrate throws confetti for a right word" {
-  let round Round := word_rules::new_round(1);
+  let round Round := word_rules::new_round(word_lists::SURPRISE, 1);
   let confetti Confetti;
   word_rules::solve(&round);
   celebrate(&confetti, &round, word_rules::PLAYING);
@@ -180,14 +188,14 @@ test "celebrate throws confetti for a right word" {
 }
 
 test "celebrate does nothing while the word is not found" {
-  let round Round := word_rules::new_round(1);
+  let round Round := word_rules::new_round(word_lists::SURPRISE, 1);
   let confetti Confetti;
   celebrate(&confetti, &round, word_rules::PLAYING);
   assert_false confetti.pieces[0].visible;
 }
 
 test "celebrate removes the confetti for the next word" {
-  let round Round := word_rules::new_round(1);
+  let round Round := word_rules::new_round(word_lists::SURPRISE, 1);
   let confetti Confetti;
   word_rules::solve(&round);
   celebrate(&confetti, &round, word_rules::PLAYING);
@@ -205,20 +213,47 @@ func update_confetti(confetti *Confetti, round *Round, seconds float) {
   confetti::update_burst(confetti, seconds, height);
 }
 
-func draw(letters *Font, round *Round, seconds float) {
+func draw_back(letters *Font) {
+  DrawRectangle(BACK_MARGIN, BACK_MARGIN, BACK, BACK,
+                raylib::color(205, 215, 230, 255));
+  font::draw_centered(letters, "<", BACK_MARGIN + BACK / 2, BACK_MARGIN - 12,
+                      80, raylib::color(40, 50, 80, 255));
+}
+
+func draw_menu(letters *Font, play *Play) {
+  font::draw_centered(letters, "Choisis un niveau", WIDTH / 2, 8, 72,
+                      raylib::color(40, 50, 80, 255));
+  let level int := 0;
+  while level < word_lists::LEVELS {
+    let x int := menu::button_x(level);
+    let y int := menu::button_y(level);
+    let middle int := x + menu::WIDTH / 2;
+    DrawRectangle(x, y, menu::WIDTH, menu::HEIGHT,
+                  raylib::color(60, 120, 220, 255));
+    if play.finished[level] {
+      draw_star(floats::from_int(x + 36), floats::from_int(y + 37), 24.0, true);
+      middle := middle + 24;
+    }
+    font::draw_centered(letters, word_lists::title(level), middle, y + 8, 50,
+                        raylib::WHITE);
+    level := level + 1;
+  }
+}
+
+func draw_round(letters *Font, play *Play, seconds float) {
+  let round *Round := &play.round;
   let middle int := WIDTH / 2;
   let ink int := raylib::color(40, 50, 80, 255);
   let green int := raylib::color(40, 140, 70, 255);
   let orange int := raylib::color(200, 100, 20, 255);
-  ClearBackground(raylib::color(245, 248, 255, 255));
-
   if round.state = word_rules::FINISHED {
     font::draw_centered(letters, "Tu as gagné !", middle, 50, 110, green);
     draw_stars(round.stars, 220.0, 28.0);
-    font::draw_centered(letters, "Clique pour rejouer", middle, 310, 60, ink);
+    font::draw_centered(letters, "Clique pour continuer", middle, 310, 60, ink);
     return;
   }
 
+  draw_back(letters);
   draw_boxes(letters, round);
   draw_stars(round.stars, floats::from_int(STARS_Y), 16.0);
   if round.state = word_rules::RIGHT {
@@ -230,50 +265,135 @@ func draw(letters *Font, round *Round, seconds float) {
     font::draw_centered(letters, "Essaie encore !", middle, 8, 72, orange);
     return;
   }
-  font::draw_centered(letters, "Trouve le mot", middle, 8, 72, ink);
+  font::draw_centered(letters, word_lists::title(play.level), middle, 8, 72,
+                      ink);
 }
 
-func click(round *Round, x int, y int) {
-  if round.state = word_rules::FINISHED {
-    word_rules::play_again(round);
+func draw(letters *Font, play *Play, seconds float) {
+  ClearBackground(raylib::color(245, 248, 255, 255));
+  if play.level = menu::NO_LEVEL {
+    draw_menu(letters, play);
     return;
   }
-  let tile int := tile_under(x, y, round.puzzle.length);
-  if tile >= 0 {
-    word_rules::pick_tile(round, tile);
+  draw_round(letters, play, seconds);
+}
+
+func new_play(seed int) Play {
+  return Play{
+    round: word_rules::new_round(word_lists::SURPRISE, seed),
+    level: menu::NO_LEVEL
+  };
+}
+
+func open_level(play *Play, level int) {
+  play.round := word_rules::new_round(level, play.round.dice.seed);
+  play.level := level;
+}
+
+func leave_finished_level(play *Play) {
+  if play.level != menu::NO_LEVEL && play.round.state = word_rules::FINISHED {
+    play.level := menu::NO_LEVEL;
   }
+}
+
+func is_on_back(x int, y int) bool {
+  return x >= BACK_MARGIN && x < BACK_MARGIN + BACK && y >= BACK_MARGIN &&
+         y < BACK_MARGIN + BACK;
+}
+
+func click(play *Play, x int, y int) {
+  if play.level = menu::NO_LEVEL {
+    let level int := menu::button_under(x, y);
+    if level != menu::NO_LEVEL {
+      open_level(play, level);
+    }
+    return;
+  }
+  if play.round.state = word_rules::FINISHED || is_on_back(x, y) {
+    play.level := menu::NO_LEVEL;
+    return;
+  }
+  let tile int := tile_under(x, y, play.round.puzzle.length);
+  if tile >= 0 {
+    word_rules::pick_tile(&play.round, tile);
+  }
+}
+
+test "click on a button opens its level" {
+  let play Play := new_play(1);
+  click(&play, menu::button_x(4) + 5, menu::button_y(4) + 5);
+  assert_equal play.level, 4;
+  assert_equal play.round.stars, 0;
+}
+
+test "click beside the buttons stays in the menu" {
+  let play Play := new_play(1);
+  click(&play, 1, 1);
+  assert_equal play.level, menu::NO_LEVEL;
+}
+
+test "click on the arrow goes back to the menu" {
+  let play Play := new_play(1);
+  open_level(&play, 0);
+  click(&play, BACK_MARGIN + 5, BACK_MARGIN + 5);
+  assert_equal play.level, menu::NO_LEVEL;
 }
 
 test "click on a tile picks it" {
-  let round Round := word_rules::new_round(1);
-  round.puzzle := Puzzle{
+  let play Play := new_play(1);
+  open_level(&play, 0);
+  play.round.puzzle := Puzzle{
     word: "LIT",
     length: 3,
     tiles: [73, 76, 84, 0, 0, 0, 0]
   };
-  click(&round, tile_x(3, 1) + 5, TILES_Y + 5);
-  assert_equal round.puzzle.boxes[0], 1;
+  click(&play, tile_x(3, 1) + 5, TILES_Y + 5);
+  assert_equal play.round.puzzle.boxes[0], 1;
 }
 
-test "click beside the tiles does nothing" {
-  let round Round := word_rules::new_round(1);
-  click(&round, 1, 1);
-  assert_equal round.puzzle.filled, 0;
-  assert_equal round.refused_tile, word_rules::NO_TILE;
+test "click after the last word goes back to the menu" {
+  let play Play := new_play(1);
+  open_level(&play, 0);
+  play.round.state := word_rules::FINISHED;
+  click(&play, 400, 225);
+  assert_equal play.level, menu::NO_LEVEL;
 }
 
-func read_input(round *Round) {
+func update(play *Play, seconds float) {
+  if play.level = menu::NO_LEVEL {
+    return;
+  }
+  word_rules::update(&play.round, seconds);
+  if play.round.state = word_rules::FINISHED {
+    play.finished[play.level] := true;
+  }
+}
+
+test "update remembers a finished level" {
+  let play Play := new_play(1);
+  open_level(&play, 2);
+  while play.round.state != word_rules::FINISHED {
+    word_rules::solve(&play.round);
+    update(&play, 2.0);
+  }
+  assert_true play.finished[2];
+  assert_false play.finished[1];
+}
+
+func read_input(play *Play) {
   if IsMouseButtonPressed(raylib::MOUSE_LEFT) {
     let x float, y float := raylib::mouse_position(floats::from_int(WIDTH),
                                                    floats::from_int(HEIGHT));
-    click(round, ints::from_float(x), ints::from_float(y));
+    click(play, ints::from_float(x), ints::from_float(y));
   }
   if IsKeyPressed(raylib::KEY_SPACE) {
-    word_rules::play_again(round);
+    leave_finished_level(play);
   }
   let letter int := GetCharPressed();
   while letter > 0 {
-    word_rules::pick_letter(round, letter);
+    if play.level != menu::NO_LEVEL {
+      word_rules::pick_letter(&play.round, letter);
+    }
     letter := GetCharPressed();
   }
 }
@@ -291,23 +411,25 @@ start() int {
     return 1;
   }
 
-  let round Round := word_rules::new_round(GetRandomValue(0, 50000));
+  let play Play := new_play(GetRandomValue(0, 50000));
   let confetti Confetti;
   let seconds float := 0.0;
   while !WindowShouldClose() {
     let frame float := GetFrameTime();
-    let old_state int := round.state;
+    let old_state int := play.round.state;
     seconds := seconds + frame;
-    read_input(&round);
-    word_rules::update(&round, frame);
-    celebrate(&confetti, &round, old_state);
-    update_confetti(&confetti, &round, frame);
+    read_input(&play);
+    update(&play, frame);
+    celebrate(&confetti, &play.round, old_state);
+    update_confetti(&confetti, &play.round, frame);
 
     BeginDrawing();
     rlPushMatrix();
     raylib::fit_to_window(floats::from_int(WIDTH), floats::from_int(HEIGHT));
-    draw(&letters, &round, seconds);
-    draw_confetti(&confetti);
+    draw(&letters, &play, seconds);
+    if play.level != menu::NO_LEVEL {
+      draw_confetti(&confetti);
+    }
     rlPopMatrix();
     EndDrawing();
   }
