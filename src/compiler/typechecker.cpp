@@ -1698,24 +1698,6 @@ void TypeCheckVisitor::Visit(Assert_Greater_Than_Equals_Expr *expr) {
   ValidateComparison(expr->Left, expr->Right, expr->span, ">=");
 }
 
-// Types
-
-void TypeCheckVisitor::Visit(TypeSlice *expr) {}
-void TypeCheckVisitor::Visit(TypeMap *expr) {}
-void TypeCheckVisitor::Visit(TypeArray *expr) {}
-void TypeCheckVisitor::Visit(TypeInt *expr) {}
-void TypeCheckVisitor::Visit(TypeInt64 *expr) {}
-void TypeCheckVisitor::Visit(TypeFloat *expr) {}
-void TypeCheckVisitor::Visit(TypeString *expr) {}
-void TypeCheckVisitor::Visit(TypeAny *expr) {}
-void TypeCheckVisitor::Visit(TypeError *expr) {}
-void TypeCheckVisitor::Visit(TypeTuple *expr) {}
-void TypeCheckVisitor::Visit(TypeVoid *expr) {}
-void TypeCheckVisitor::Visit(TypeBool *expr) {}
-void TypeCheckVisitor::Visit(TypeByte *expr) {}
-void TypeCheckVisitor::Visit(TypeStruct *expr) {}
-void TypeCheckVisitor::Visit(TypePointer *expr) {}
-
 static TokenType arithmeticToken(const std::string &opName) {
   if (opName == "+") {
     return TokenType::PLUS;

@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-class CodeGenVisitor : public TypeLoweringVisitor {
+class CodeGenVisitor : public ExprVisitor, public TypeLoweringVisitor {
 private:
   llvm::Value *lastValue = nullptr;
   llvm::Function *lastFunc = nullptr;
@@ -153,7 +153,6 @@ public:
     }
   }
 
-  using TypeLoweringVisitor::Visit;
   void Visit(AddExpr *expr);
   void Visit(BoolExpr *expr);
   void Visit(BlockExpr *expr);

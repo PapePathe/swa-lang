@@ -79,9 +79,9 @@ class TypeMap;
 class TypeTuple;
 class TypePointer;
 
-class ASTVisitor {
+class ExprVisitor {
 public:
-  virtual ~ASTVisitor() = default;
+  virtual ~ExprVisitor() = default;
   virtual void Visit(AddExpr *expr) = 0;
   virtual void Visit(BoolExpr *expr) = 0;
   virtual void Visit(BlockExpr *expr) = 0;
@@ -140,7 +140,11 @@ public:
   virtual void Visit(Array_Access_Expr *expr) = 0;
   virtual void Visit(Array_Init_Expr *expr) = 0;
   virtual void Visit(FloatExpr *expr) = 0;
+};
 
+class TypeVisitor {
+public:
+  virtual ~TypeVisitor() = default;
   virtual void Visit(TypeSlice *expr) = 0;
   virtual void Visit(TypeMap *expr) = 0;
   virtual void Visit(TypeTuple *expr) = 0;
