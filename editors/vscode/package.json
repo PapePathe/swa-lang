@@ -1,0 +1,49 @@
+{
+  "name": "swa-vscode",
+  "displayName": "Swa",
+  "description": "Syntax highlighting for the Swa programming language, in all its dialects.",
+  "version": "0.1.0",
+  "publisher": "papepathe",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PapePathe/swa-lang.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "swa",
+        "aliases": [
+          "Swa",
+          "swa"
+        ],
+        "extensions": [
+          ".swa"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "swa",
+        "scopeName": "source.swa",
+        "path": "./syntaxes/swa.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "grammar": "node scripts/grammar.js",
+    "test": "node scripts/grammar.js --check && node --test test/grammar.test.js",
+    "package": "npx --yes @vscode/vsce package --skip-license"
+  },
+  "devDependencies": {
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
+  }
+}
