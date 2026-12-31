@@ -1,0 +1,48 @@
+dialect:english;
+
+const NO_LEVEL int := -1;
+const LEFT int := 30;
+const TOP int := 100;
+const WIDTH int := 360;
+const HEIGHT int := 74;
+const GAP int := 12;
+
+func button_x(level int) int {
+  if level = word_lists::SURPRISE {
+    return LEFT + (WIDTH + 20) / 2;
+  }
+  return LEFT + word_rules::remainder(level, 2) * (WIDTH + 20);
+}
+
+func button_y(level int) int {
+  return TOP + level / 2 * (HEIGHT + GAP);
+}
+
+func button_under(x int, y int) int {
+  let level int := 0;
+  while level < word_lists::LEVELS {
+    let left int := button_x(level);
+    let top int := button_y(level);
+    if x >= left && x < left + WIDTH && y >= top && y < top + HEIGHT {
+      return level;
+    }
+    level := level + 1;
+  }
+  return NO_LEVEL;
+}
+
+test "button_under finds every level" {
+  let level int := 0;
+  while level < word_lists::LEVELS {
+    assert_equal button_under(button_x(level) + 5, button_y(level) + 5), level;
+    level := level + 1;
+  }
+}
+
+test "button_under finds nothing between two buttons" {
+  assert_equal button_under(button_x(1) - 5, button_y(1) + 5), NO_LEVEL;
+}
+
+test "button_under finds nothing in the title" {
+  assert_equal button_under(400, 20), NO_LEVEL;
+}

@@ -43,17 +43,24 @@ order. It is made for a child of about 7: there is no clock and no way to lose.
 | Input | Does |
 |---|---|
 | click on a letter, or type it | put it in the next box |
-| click, or space | play again at the end |
+| click on a level | start it |
+| click on the arrow | go back to the menu |
+| click, or space | go back to the menu at the end |
 | escape | close the window |
+
+The menu has six levels, each with a theme: greetings, friends, family, school,
+animals and food. The seventh, Surprise, mixes 183 usual words. A level has 8
+words chosen at random, the shortest first, and a finished level gets a star in
+the menu until the window closes.
 
 A wrong letter turns orange and stays where it is. After three mistakes on the
 same letter, the right one turns green and wiggles. Each word gives a star and
-some confetti, and the next word comes by itself. A round has 10 words, from 3
-letters at the start to 7 at the end, chosen at random among 183 usual words. To
-change the words, edit `word_at` in `word_rules.swa`: capital letters without
-accents, and no word whose letters also make another one, such as CHIEN and
-NICHE. When you add a word, change the size of the list and its count, such as
-`WORDS_OF_3`.
+some confetti, and the next word comes by itself.
+
+To change the words, edit `word_lists.swa`: capital letters without accents,
+from 3 to 7 letters. A theme has 12 words. In the lists of Surprise, avoid words
+whose letters also make another one, such as CHIEN and NICHE, and change the
+count, such as `WORDS_OF_3`, when you add a word.
 
 ## Files
 
@@ -64,8 +71,11 @@ NICHE. When you add a word, change the size of the list and its count, such as
   The speeds and sizes are at the top. `swa test examples/raylib/rules.swa` does
   not need raylib.
 - `pong.swa` reads the keyboard and draws.
-- `word_rules.swa` is the word game without a window: the words, the mixing and
-  the stars. `swa test examples/raylib/word_rules.swa` does not need raylib.
+- `word_lists.swa` has the levels and their words.
+- `word_rules.swa` is the word game without a window: choosing and mixing the
+  words, the mistakes and the stars. `swa test examples/raylib/word_rules.swa`
+  does not need raylib.
+- `menu.swa` knows where the buttons of the levels are.
 - `confetti.swa` moves the pieces of confetti, also without a window.
 - `font.swa` loads the letters of Andika and draws text with them.
 - `words.swa` reads the mouse and the keyboard, and draws the word game.
