@@ -1,4 +1,5 @@
 #include "ast/type.h"
+#include <ast/constant.h>
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/codegen.h>
@@ -956,40 +957,9 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
   }
 }
 
-static bool isConstantElement(Expr *expr) {
-  if (auto *any = dynamic_cast<ToAnyExpr *>(expr)) {
-    return isConstantElement(any->Value.get());
-  }
-
-  if (dynamic_cast<NumberExpr *>(expr) || dynamic_cast<FloatExpr *>(expr) ||
-      dynamic_cast<BoolExpr *>(expr) || dynamic_cast<StrExpr *>(expr) ||
-      dynamic_cast<ZeroExpr *>(expr) || dynamic_cast<ByteExpr *>(expr)) {
-    return true;
-  }
-
-  if (auto *name = dynamic_cast<IdExpr *>(expr)) {
-    return name->Constant;
-  }
-
-  if (auto *error = dynamic_cast<ErrorExpr *>(expr)) {
-    return dynamic_cast<StrExpr *>(error->Message.get());
-  }
-
-  if (auto *minus = dynamic_cast<UnaryMinusExpr *>(expr)) {
-    return isConstantElement(minus->Right.get());
-  }
-
-  if (auto *arithmetic = dynamic_cast<ArithmeticExpr *>(expr)) {
-    return isConstantElement(arithmetic->Left.get()) &&
-           isConstantElement(arithmetic->Right.get());
-  }
-
-  return false;
-}
-
 llvm::Constant *CodeGenVisitor::constantElement(Expr *element,
                                                 llvm::Type *elementType) {
-  if (!isConstantElement(element)) {
+  if (dynamic_cast<Array_Init_Expr *>(element) || !isConstant(element)) {
     return nullptr;
   }
 
