@@ -11,6 +11,11 @@ dep "./vendor/raylib" {
   func GetFrameTime() float;
   func IsKeyDown(key int) bool;
   func IsKeyPressed(key int) bool;
+  func GetCharPressed() int;
+  func IsMouseButtonPressed(button int) bool;
+  func GetMouseX() int;
+  func GetMouseY() int;
+  func GetRandomValue(low int, high int) int;
   func BeginDrawing();
   func EndDrawing();
   func ClearBackground(paint int);
@@ -22,11 +27,19 @@ dep "./vendor/raylib" {
   func rlPopMatrix();
   func rlTranslatef(x float, y float, z float);
   func rlScalef(x float, y float, z float);
+  func rlBegin(shape int);
+  func rlEnd();
+  func rlColor4f(red float, green float, blue float, alpha float);
+  func rlVertex2f(x float, y float);
 }
 
 const KEY_SPACE int := 32;
 const KEY_DOWN int := 264;
 const KEY_UP int := 265;
+
+const MOUSE_LEFT int := 0;
+
+const TRIANGLES int := 4;
 
 const LOG_WARNING int := 4;
 
@@ -66,11 +79,23 @@ func smaller(a float, b float) float {
   return b;
 }
 
+func window_scale(width float, height float) float {
+  return smaller(floats::from_int(GetScreenWidth()) / width,
+                 floats::from_int(GetScreenHeight()) / height);
+}
+
 func fit_to_window(width float, height float) {
-  let window_width float := floats::from_int(GetScreenWidth());
-  let window_height float := floats::from_int(GetScreenHeight());
-  let scale float := smaller(window_width / width, window_height / height);
-  rlTranslatef((window_width - width * scale) / 2.0,
-               (window_height - height * scale) / 2.0, 0.0);
+  let scale float := window_scale(width, height);
+  rlTranslatef((floats::from_int(GetScreenWidth()) - width * scale) / 2.0,
+               (floats::from_int(GetScreenHeight()) - height * scale) / 2.0,
+               0.0);
   rlScalef(scale, scale, 1.0);
+}
+
+func mouse_position(width float, height float) (float, float) {
+  let scale float := window_scale(width, height);
+  let left float := (floats::from_int(GetScreenWidth()) - width * scale) / 2.0;
+  let top float := (floats::from_int(GetScreenHeight()) - height * scale) / 2.0;
+  return (floats::from_int(GetMouseX()) - left) / scale,
+         (floats::from_int(GetMouseY()) - top) / scale;
 }

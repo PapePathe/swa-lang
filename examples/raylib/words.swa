@@ -1,0 +1,237 @@
+dialect:english;
+
+const WIDTH int := 800;
+const HEIGHT int := 450;
+
+const TILE int := 90;
+const GAP int := 16;
+const BOXES_Y int := 90;
+const TILES_Y int := 240;
+const STARS_Y int := 410;
+
+func letter_text(letter int) string {
+  let alphabet [26]string := ["A", "B", "C", "D", "E", "F", "G", "H", "I",
+                              "J", "K", "L", "M", "N", "O", "P", "Q", "R",
+                              "S", "T", "U", "V", "W", "X", "Y", "Z"];
+  return alphabet[letter - 65];
+}
+
+func tile_x(length int, index int) int {
+  let row int := length * TILE + (length - 1) * GAP;
+  return (WIDTH - row) / 2 + index * (TILE + GAP);
+}
+
+func tile_under(x int, y int, length int) int {
+  if y < TILES_Y || y >= TILES_Y + TILE {
+    return -1;
+  }
+  let i int := 0;
+  while i < length {
+    let left int := tile_x(length, i);
+    if x >= left && x < left + TILE {
+      return i;
+    }
+    i := i + 1;
+  }
+  return -1;
+}
+
+test "tile_x keeps the longest word inside the window" {
+  assert_true tile_x(word_rules::LONGEST_WORD, 0) > 0;
+}
+
+test "tile_under finds the first tile" {
+  assert_equal tile_under(tile_x(3, 0) + 5, TILES_Y + 5, 3), 0;
+}
+
+test "tile_under finds the last tile" {
+  assert_equal tile_under(tile_x(7, 6) + 5, TILES_Y + 5, 7), 6;
+}
+
+test "tile_under finds nothing between two tiles" {
+  assert_equal tile_under(tile_x(3, 1) - 5, TILES_Y + 5, 3), -1;
+}
+
+test "tile_under finds nothing above the row" {
+  assert_equal tile_under(tile_x(3, 0) + 5, TILES_Y - 5, 3), -1;
+}
+
+func draw_letter(letters *Font, letter int, x int, y int, paint int) {
+  font::draw_centered(letters, letter_text(letter), x + TILE / 2, y - 19,
+                      118, paint);
+}
+
+func draw_boxes(letters *Font, round *Round) {
+  let paint int := raylib::color(205, 215, 230, 255);
+  if round.state = word_rules::RIGHT {
+    paint := raylib::color(70, 180, 100, 255);
+  }
+  let ink int := raylib::color(40, 50, 80, 255);
+  let i int := 0;
+  while i < round.puzzle.length {
+    let x int := tile_x(round.puzzle.length, i);
+    DrawRectangle(x, BOXES_Y, TILE, TILE, paint);
+    if i < round.puzzle.filled {
+      let tile int := round.puzzle.boxes[i];
+      draw_letter(letters, round.puzzle.tiles[tile], x, BOXES_Y, ink);
+    }
+    i := i + 1;
+  }
+}
+
+func draw_tiles(letters *Font, round *Round) {
+  let puzzle *Puzzle := &round.puzzle;
+  let blue int := raylib::color(60, 120, 220, 255);
+  let i int := 0;
+  while i < puzzle.length {
+    if !word_rules::is_used(puzzle, i) {
+      let x int := tile_x(puzzle.length, i);
+      let paint int := blue;
+      if i = round.refused_tile {
+        paint := raylib::color(240, 130, 50, 255);
+      }
+      DrawRectangle(x, TILES_Y, TILE, TILE, paint);
+      draw_letter(letters, puzzle.tiles[i], x, TILES_Y, raylib::WHITE);
+    }
+    i := i + 1;
+  }
+}
+
+func star_point(x float, y float, radius float, corner int) {
+  let angle float := floats::from_int(corner) * 0.6283185;
+  if word_rules::remainder(corner, 2) = 1 {
+    radius := radius * 0.45;
+  }
+  rlVertex2f(x - radius * math::sin(angle), y - radius * math::cos(angle));
+}
+
+func draw_star(x float, y float, radius float, earned bool) {
+  rlBegin(raylib::TRIANGLES);
+  if earned {
+    rlColor4f(1.0, 0.75, 0.1, 1.0);
+  } else {
+    rlColor4f(0.8, 0.84, 0.9, 1.0);
+  }
+  let corner int := 0;
+  while corner < 10 {
+    rlVertex2f(x, y);
+    star_point(x, y, radius, corner);
+    star_point(x, y, radius, corner + 1);
+    corner := corner + 1;
+  }
+  rlEnd();
+}
+
+func draw_stars(stars int, y float, radius float) {
+  let space float := radius * 2.6;
+  let i int := 0;
+  while i < word_rules::WORDS_IN_A_ROUND {
+    let x float := floats::from_int(WIDTH) / 2.0 +
+                   (floats::from_int(i) - 4.5) * space;
+    draw_star(x, y, radius, i < stars);
+    i := i + 1;
+  }
+}
+
+func draw(letters *Font, round *Round) {
+  let middle int := WIDTH / 2;
+  let ink int := raylib::color(40, 50, 80, 255);
+  let green int := raylib::color(40, 140, 70, 255);
+  let orange int := raylib::color(200, 100, 20, 255);
+  ClearBackground(raylib::color(245, 248, 255, 255));
+
+  if round.state = word_rules::FINISHED {
+    font::draw_centered(letters, "Tu as gagné !", middle, 50, 110, green);
+    draw_stars(round.stars, 220.0, 28.0);
+    font::draw_centered(letters, "Clique pour rejouer", middle, 310, 60, ink);
+    return;
+  }
+
+  draw_boxes(letters, round);
+  draw_stars(round.stars, floats::from_int(STARS_Y), 16.0);
+  if round.state = word_rules::RIGHT {
+    font::draw_centered(letters, "Bravo !", middle, 8, 72, green);
+    return;
+  }
+  draw_tiles(letters, round);
+  if round.refused_tile != word_rules::NO_TILE {
+    font::draw_centered(letters, "Essaie encore !", middle, 8, 72, orange);
+    return;
+  }
+  font::draw_centered(letters, "Trouve le mot", middle, 8, 72, ink);
+}
+
+func click(round *Round, x int, y int) {
+  if round.state = word_rules::FINISHED {
+    word_rules::play_again(round);
+    return;
+  }
+  let tile int := tile_under(x, y, round.puzzle.length);
+  if tile >= 0 {
+    word_rules::pick_tile(round, tile);
+  }
+}
+
+test "click on a tile picks it" {
+  let round Round := word_rules::new_round(1);
+  round.puzzle := Puzzle{
+    word: "LIT",
+    length: 3,
+    tiles: [73, 76, 84, 0, 0, 0, 0]
+  };
+  click(&round, tile_x(3, 1) + 5, TILES_Y + 5);
+  assert_equal round.puzzle.boxes[0], 1;
+}
+
+test "click beside the tiles does nothing" {
+  let round Round := word_rules::new_round(1);
+  click(&round, 1, 1);
+  assert_equal round.puzzle.filled, 0;
+  assert_equal round.refused_tile, word_rules::NO_TILE;
+}
+
+func read_input(round *Round) {
+  if IsMouseButtonPressed(raylib::MOUSE_LEFT) {
+    let x float, y float := raylib::mouse_position(floats::from_int(WIDTH),
+                                                   floats::from_int(HEIGHT));
+    click(round, ints::from_float(x), ints::from_float(y));
+  }
+  if IsKeyPressed(raylib::KEY_SPACE) {
+    word_rules::play_again(round);
+  }
+  let letter int := GetCharPressed();
+  while letter > 0 {
+    word_rules::pick_letter(round, letter);
+    letter := GetCharPressed();
+  }
+}
+
+start() int {
+  SetTraceLogLevel(raylib::LOG_WARNING);
+  InitWindow(WIDTH, HEIGHT, "Trouve le mot");
+  SetTargetFPS(60);
+
+  let letters Font;
+  let err error := font::load(&letters);
+  if err != zero {
+    CloseWindow();
+    print_f("%s\n", string(err));
+    return 1;
+  }
+
+  let round Round := word_rules::new_round(GetRandomValue(0, 50000));
+  while !WindowShouldClose() {
+    read_input(&round);
+    word_rules::update(&round, GetFrameTime());
+
+    BeginDrawing();
+    rlPushMatrix();
+    raylib::fit_to_window(floats::from_int(WIDTH), floats::from_int(HEIGHT));
+    draw(&letters, &round);
+    rlPopMatrix();
+    EndDrawing();
+  }
+
+  CloseWindow();
+  return 0;
+}

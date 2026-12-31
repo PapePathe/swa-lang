@@ -1,0 +1,231 @@
+dialect:english;
+
+dep "./vendor/raylib" {
+  func ChangeDirectory(path string) int;
+  func FileExists(path string) bool;
+  func GetApplicationDirectory() string;
+  func LoadFileData(path string, bytes *int) *byte;
+  func UnloadFileData(data *byte);
+  func LoadFontData(data *byte, bytes int, height int, letters *int, count int,
+                    kind int) *Glyphs;
+  func UnloadFontData(glyphs *Glyphs, count int);
+  func rlLoadTexture(pixels *Pixels, width int, height int, format int,
+                     smaller_copies int) int;
+  func rlTextureParameters(texture int, name int, value int);
+  func rlSetTexture(texture int);
+  func rlTexCoord2f(x float, y float);
+}
+
+const FILE string := "vendor/Andika-Bold.ttf";
+const FILE_FROM_ROOT string := "examples/raylib/vendor/Andika-Bold.ttf";
+
+const FIRST_LETTER int := 32;
+const LETTERS int := 224;
+const LOADED_HEIGHT int := 128;
+const MOST_PIXELS int := 32768;
+
+const RGBA int := 7;
+const QUADS int := 7;
+const MAG_FILTER int := 10240;
+const MIN_FILTER int := 10241;
+const LINEAR int := 9729;
+const WRAP_S int := 10242;
+const WRAP_T int := 10243;
+const CLAMP int := 33071;
+
+struct Coverage {
+  at [32768]byte,
+}
+
+struct Pixels {
+  at [32768]int,
+}
+
+struct Glyph {
+  letter int,
+  left int,
+  top int,
+  advance int,
+  coverage *Coverage,
+  width int,
+  height int,
+  smaller_copies int,
+  format int,
+}
+
+struct Glyphs {
+  at [224]Glyph,
+}
+
+struct FontLetter {
+  texture int,
+  left float,
+  top float,
+  advance float,
+  width float,
+  height float,
+}
+
+struct Font {
+  letters [224]FontLetter,
+}
+
+func load_texture(glyph *Glyph, pixels *Pixels) int {
+  let width int := glyph.width + 2;
+  let height int := glyph.height + 2;
+  let i int := 0;
+  while i < width * height {
+    pixels.at[i] := raylib::color(255, 255, 255, 0);
+    i := i + 1;
+  }
+  let y int := 0;
+  while y < glyph.height {
+    let x int := 0;
+    while x < glyph.width {
+      let alpha int := strings::code(glyph.coverage.at[y * glyph.width + x]);
+      pixels.at[(y + 1) * width + x + 1] :=
+          raylib::color(255, 255, 255, alpha);
+      x := x + 1;
+    }
+    y := y + 1;
+  }
+  let texture int := rlLoadTexture(pixels, width, height, RGBA, 1);
+  rlTextureParameters(texture, MAG_FILTER, LINEAR);
+  rlTextureParameters(texture, MIN_FILTER, LINEAR);
+  rlTextureParameters(texture, WRAP_S, CLAMP);
+  rlTextureParameters(texture, WRAP_T, CLAMP);
+  return texture;
+}
+
+func find_file() string {
+  if FileExists(FILE_FROM_ROOT) {
+    return FILE_FROM_ROOT;
+  }
+  if !FileExists(FILE) {
+    ChangeDirectory(GetApplicationDirectory());
+  }
+  return FILE;
+}
+
+func load(font *Font) error {
+  let path string := find_file();
+  if !FileExists(path) {
+    return error("vendor/Andika-Bold.ttf is missing: run examples/raylib/setup.sh, then start the game from the root of the repository or from examples/raylib");
+  }
+  let bytes int := 0;
+  let data *byte := LoadFileData(path, &bytes);
+  if data = zero {
+    return error("vendor/Andika-Bold.ttf cannot be read");
+  }
+  let every_letter *int := zero;
+  let glyphs *Glyphs :=
+      LoadFontData(data, bytes, LOADED_HEIGHT, every_letter, LETTERS, 0);
+  UnloadFileData(data);
+  if glyphs = zero {
+    return error("vendor/Andika-Bold.ttf is not a font: run examples/raylib/setup.sh again");
+  }
+
+  let pixels Pixels;
+  let i int := 0;
+  while i < LETTERS {
+    let glyph *Glyph := &glyphs.at[i];
+    font.letters[i].advance := floats::from_int(glyph.advance);
+    if glyph.coverage != zero &&
+       (glyph.width + 2) * (glyph.height + 2) <= MOST_PIXELS {
+      font.letters[i].texture := load_texture(glyph, &pixels);
+      font.letters[i].left := floats::from_int(glyph.left - 1);
+      font.letters[i].top := floats::from_int(glyph.top - 1);
+      font.letters[i].width := floats::from_int(glyph.width + 2);
+      font.letters[i].height := floats::from_int(glyph.height + 2);
+    }
+    i := i + 1;
+  }
+  UnloadFontData(glyphs, LETTERS);
+  return zero;
+}
+
+func set_color(paint int) {
+  let rest int := paint;
+  if rest < 0 {
+    rest := rest + 2147483647 + 1;
+  }
+  let red int := word_rules::remainder(rest, 256);
+  let green int := word_rules::remainder(rest / 256, 256);
+  let blue int := word_rules::remainder(rest / 65536, 256);
+  rlColor4f(floats::from_int(red) / 255.0, floats::from_int(green) / 255.0,
+            floats::from_int(blue) / 255.0, 1.0);
+}
+
+func draw_letter(letter *FontLetter, x float, y float, scale float) {
+  let left float := x + letter.left * scale;
+  let top float := y + letter.top * scale;
+  let right float := left + letter.width * scale;
+  let bottom float := top + letter.height * scale;
+  rlSetTexture(letter.texture);
+  rlBegin(QUADS);
+  rlTexCoord2f(0.0, 0.0);
+  rlVertex2f(left, top);
+  rlTexCoord2f(0.0, 1.0);
+  rlVertex2f(left, bottom);
+  rlTexCoord2f(1.0, 1.0);
+  rlVertex2f(right, bottom);
+  rlTexCoord2f(1.0, 0.0);
+  rlVertex2f(right, top);
+  rlEnd();
+  rlSetTexture(0);
+}
+
+func write(font *Font, text string, x float, y float, scale float,
+           visible bool) float {
+  let letters *StringLetters := strings::letters(text);
+  let length int := strings::length(text);
+  let place int := 0;
+  while place < length {
+    let letter int, count int := characters::decode(letters, place);
+    if count = 0 {
+      return x;
+    }
+    let index int := letter - FIRST_LETTER;
+    if index >= 0 && index < LETTERS {
+      if visible && font.letters[index].texture != 0 {
+        draw_letter(&font.letters[index], x, y, scale);
+      }
+      x := x + font.letters[index].advance * scale;
+    }
+    place := place + count;
+  }
+  return x;
+}
+
+func measure(font *Font, text string, height int) float {
+  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  return write(font, text, 0.0, 0.0, scale, false);
+}
+
+test "measure adds the widths of the letters" {
+  let font Font;
+  font.letters[33].advance := 50.0;
+  font.letters[34].advance := 30.0;
+  assert_equal measure(&font, "AB", 128), 80.0;
+}
+
+test "measure follows the height of the text" {
+  let font Font;
+  font.letters[33].advance := 50.0;
+  assert_equal measure(&font, "A", 64), 25.0;
+}
+
+test "measure counts a letter with an accent once" {
+  let font Font;
+  font.letters[201].advance := 40.0;
+  assert_equal measure(&font, "é", 128), 40.0;
+}
+
+func draw_centered(font *Font, text string, center int, y int, height int,
+                   paint int) {
+  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
+  let left float :=
+      floats::from_int(center) - measure(font, text, height) / 2.0;
+  set_color(paint);
+  write(font, text, left, floats::from_int(y), scale, true);
+}
