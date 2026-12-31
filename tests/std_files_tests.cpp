@@ -400,3 +400,183 @@ TEST_F(FilesTest, Open_A_Folder) {
 
   assertSwaOutput(program, "this is a folder, not a file");
 }
+
+TEST_F(FilesTest, Length) {
+  writeFile("notes.txt", std::string(100000, 'a'));
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let length int64, err error := files::length("notes.txt");
+      print(length, err = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "100000 true");
+}
+
+TEST_F(FilesTest, Length_Above_2_GB) {
+  writeFile("huge.bin", "");
+  std::filesystem::resize_file(dir / "huge.bin", 3000000000);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let length int64, err error := files::length("huge.bin");
+      print(length, err = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3000000000 true");
+}
+
+TEST_F(FilesTest, Copy) {
+  std::string contents;
+  for (int i = 0; i < 200000; ++i) {
+    contents += static_cast<char>(i * 7 % 251);
+  }
+  writeFile("photo.bin", contents);
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("photo.bin", "copy.bin") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_TRUE(readFile("copy.bin") == contents);
+  EXPECT_TRUE(readFile("photo.bin") == contents);
+}
+
+TEST_F(FilesTest, Copy_Over_A_Longer_File) {
+  writeFile("short.txt", "short");
+  writeFile("long.txt", "a long text");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("short.txt", "long.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(readFile("long.txt"), "short");
+}
+
+TEST_F(FilesTest, Copy_Onto_Itself_Through_A_Symbolic_Link) {
+  writeFile("notes.txt", "Awa");
+  std::filesystem::create_symlink(dir / "notes.txt", dir / "link.txt");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("notes.txt", "link.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(readFile("notes.txt"), "Awa");
+}
+
+TEST_F(FilesTest, Copy_Onto_Itself_Through_A_Hard_Link) {
+  writeFile("notes.txt", "Awa");
+  std::filesystem::create_hard_link(dir / "notes.txt", dir / "link.txt");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("notes.txt", "link.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(readFile("notes.txt"), "Awa");
+}
+
+TEST_F(FilesTest, Copy_Keeps_A_File_Private) {
+  writeFile("secret.txt", "Awa");
+  std::filesystem::permissions(dir / "secret.txt",
+                               static_cast<std::filesystem::perms>(0600));
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("secret.txt", "copy.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(std::filesystem::status(dir / "copy.txt").permissions(),
+            static_cast<std::filesystem::perms>(0600));
+}
+
+TEST_F(FilesTest, Copy_Keeps_A_Program_Runnable) {
+  writeFile("run.sh", "echo Awa");
+  std::filesystem::permissions(dir / "run.sh",
+                               static_cast<std::filesystem::perms>(0755));
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("run.sh", "copy.sh") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(std::filesystem::status(dir / "copy.sh").permissions(),
+            static_cast<std::filesystem::perms>(0755));
+}
+
+TEST_F(FilesTest, Copy_Of_A_Read_Only_File) {
+  writeFile("notes.txt", "Awa");
+  std::filesystem::permissions(dir / "notes.txt",
+                               static_cast<std::filesystem::perms>(0444));
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("notes.txt", "copy.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(readFile("copy.txt"), "Awa");
+  EXPECT_EQ(std::filesystem::status(dir / "copy.txt").permissions(),
+            static_cast<std::filesystem::perms>(0444));
+}
+
+TEST_F(FilesTest, Copy_Keeps_The_Permissions_Of_The_Target) {
+  writeFile("notes.txt", "Awa");
+  writeFile("old.txt", "old");
+  std::filesystem::permissions(dir / "notes.txt",
+                               static_cast<std::filesystem::perms>(0644));
+  std::filesystem::permissions(dir / "old.txt",
+                               static_cast<std::filesystem::perms>(0600));
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("notes.txt", "old.txt") = zero);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "true");
+  EXPECT_EQ(std::filesystem::status(dir / "old.txt").permissions(),
+            static_cast<std::filesystem::perms>(0600));
+}
+
+#ifdef __linux__
+TEST_F(FilesTest, Copy_On_A_Full_Disk) {
+  writeFile("notes.txt", "Awa");
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(files::copy("notes.txt", "/dev/full"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "the file cannot be written");
+}
+#endif
