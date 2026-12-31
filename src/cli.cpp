@@ -8,11 +8,12 @@
 
 namespace {
 
-const char *USAGE = "Usage: swa run <file> [--emit-llvm] [--debug]\n"
-                    "       swa test <file> [--emit-llvm] [--debug]\n"
-                    "       swa build <file> [-o <output>] [--release] "
-                    "[--emit-llvm] [--debug]\n"
-                    "       swa --version\n";
+const char *USAGE =
+    "Usage: swa run <file> [--emit-llvm] [--debug]\n"
+    "       swa test <file> [--emit-llvm] [--debug]\n"
+    "       swa build <file> [-o <output>] [--release | --sanitize] "
+    "[--emit-llvm] [--debug]\n"
+    "       swa --version\n";
 
 bool readFile(const std::string &path, std::string &contents) {
   if (!std::filesystem::is_regular_file(path)) {
@@ -72,6 +73,8 @@ int runCli(const std::vector<std::string> &args) {
       swa.Debug = true;
     } else if (command == "build" && args[i] == "--release") {
       release = true;
+    } else if (command == "build" && args[i] == "--sanitize") {
+      swa.Sanitize = true;
     } else if (command == "build" && args[i] == "-o") {
       if (i + 1 == args.size()) {
         std::cerr << "error: -o needs an output path\n";
@@ -82,6 +85,12 @@ int runCli(const std::vector<std::string> &args) {
       std::cerr << "Unknown option: " << args[i] << "\n" << USAGE;
       return 1;
     }
+  }
+
+  if (release && swa.Sanitize) {
+    std::cerr << "error: --sanitize is only for testing; build without "
+                 "--release\n";
+    return 1;
   }
 
   if (!swa.LLVMOutputPath.empty() && isSameFile(swa.LLVMOutputPath, path)) {

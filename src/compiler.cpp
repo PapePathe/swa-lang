@@ -27,6 +27,7 @@
 #include <llvm/Target/TargetOptions.h>
 #include <llvm/TargetParser/Host.h>
 #include <llvm/TargetParser/Triple.h>
+#include <llvm/Transforms/Instrumentation/AddressSanitizer.h>
 
 #include <compiler/codegen.h>
 #include <compiler/compiler.h>
@@ -188,9 +189,12 @@ int SwaCompiler::Build(const std::string &_source,
                                ec.message());
     }
     try {
+      if (Sanitize) {
+        addSanitizer(driver->Module.get(), targetMachine.get());
+      }
       emitObjectFile(driver->Module.get(), targetMachine.get(),
                      objectFile.str().str());
-      link(objectFile.str().str(), outputPath, driver->DepLibraries);
+      link(objectFile.str().str(), outputPath, driver->DepLibraries, Sanitize);
     } catch (...) {
       llvm::sys::fs::remove(objectFile);
       throw;
@@ -215,6 +219,51 @@ void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
   fileStream.flush();
 }
 
+static void
+runPasses(llvm::Module &module, llvm::TargetMachine *targetMachine,
+          const std::function<llvm::ModulePassManager(llvm::PassBuilder &)>
+              &passesFrom) {
+  llvm::LoopAnalysisManager LAM;
+  llvm::FunctionAnalysisManager FAM;
+  llvm::CGSCCAnalysisManager CGAM;
+  llvm::ModuleAnalysisManager MAM;
+
+  llvm::PassBuilder PB(targetMachine);
+
+  PB.registerModuleAnalyses(MAM);
+  PB.registerCGSCCAnalyses(CGAM);
+  PB.registerFunctionAnalyses(FAM);
+  PB.registerLoopAnalyses(LAM);
+  PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
+
+  passesFrom(PB).run(module, MAM);
+}
+
+static void turnOffLeakReports(llvm::Module &module) {
+  llvm::IRBuilder<> builder(module.getContext());
+  auto *options = llvm::Function::Create(
+      llvm::FunctionType::get(builder.getPtrTy(), false),
+      llvm::Function::ExternalLinkage, "__asan_default_options", module);
+  builder.SetInsertPoint(
+      llvm::BasicBlock::Create(module.getContext(), "entry", options));
+  builder.CreateRet(builder.CreateGlobalString("detect_leaks=0"));
+}
+
+void addSanitizer(llvm::Module *module, llvm::TargetMachine *targetMachine) {
+  for (auto &function : *module) {
+    if (!function.isDeclaration()) {
+      function.addFnAttr(llvm::Attribute::SanitizeAddress);
+    }
+  }
+  turnOffLeakReports(*module);
+
+  runPasses(*module, targetMachine, [](llvm::PassBuilder &) {
+    llvm::ModulePassManager passes;
+    passes.addPass(llvm::AddressSanitizerPass(llvm::AddressSanitizerOptions()));
+    return passes;
+  });
+}
+
 void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
                     const std::string &objectFile) {
   auto TargetTriple = llvm::sys::getDefaultTargetTriple();
@@ -228,25 +277,12 @@ void emitObjectFile(llvm::Module *TheModule, llvm::TargetMachine *TargetMachine,
     throw std::runtime_error("cannot open " + objectFile + ": " + EC.message());
   }
 
-  llvm::LoopAnalysisManager LAM;
-  llvm::FunctionAnalysisManager FAM;
-  llvm::CGSCCAnalysisManager CGAM;
-  llvm::ModuleAnalysisManager MAM;
-
-  llvm::PassBuilder PB(TargetMachine);
-
-  PB.registerModuleAnalyses(MAM);
-  PB.registerCGSCCAnalyses(CGAM);
-  PB.registerFunctionAnalyses(FAM);
-  PB.registerLoopAnalyses(LAM);
-  PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
-
   const auto level = TargetMachine->getOptLevel() == llvm::CodeGenOptLevel::None
                          ? llvm::OptimizationLevel::O0
                          : llvm::OptimizationLevel::O2;
-  llvm::ModulePassManager MPM = PB.buildPerModuleDefaultPipeline(level);
-
-  MPM.run(*TheModule, MAM);
+  runPasses(*TheModule, TargetMachine, [level](llvm::PassBuilder &builder) {
+    return builder.buildPerModuleDefaultPipeline(level);
+  });
 
   llvm::legacy::PassManager CodeGenPass;
   if (TargetMachine->addPassesToEmitFile(CodeGenPass, dest, nullptr,
@@ -292,7 +328,7 @@ static void linkLibraryFile(std::vector<std::string> &args,
 }
 
 void link(const std::string &objectFile, const std::string &executableName,
-          const std::set<std::string> &libraries) {
+          const std::set<std::string> &libraries, bool sanitize) {
   const std::string linker = findLinker();
   std::vector<std::string> args = {linker, objectFile, "-o", executableName};
   for (const auto &library : libraries) {
@@ -303,13 +339,21 @@ void link(const std::string &objectFile, const std::string &executableName,
     }
   }
 
+  if (sanitize) {
+    args.push_back("-fsanitize=address");
+  }
+
   std::cout << "Linking executable: " << executableName << "..." << std::endl;
   std::vector<llvm::StringRef> argRefs(args.begin(), args.end());
   int result = llvm::sys::ExecuteAndWait(linker, argRefs);
 
   if (result != 0) {
+    const std::string help =
+        sanitize ? "\n--sanitize needs the AddressSanitizer library: install "
+                   "compiler-rt for clang, or libasan for gcc"
+                 : "";
     throw std::runtime_error("Linking failed with exit code " +
-                             std::to_string(result));
+                             std::to_string(result) + help);
   }
 
   std::cout << "Successfully generated " << executableName << std::endl;
