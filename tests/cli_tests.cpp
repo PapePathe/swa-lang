@@ -827,6 +827,28 @@ TEST_F(CliTest, Word_Game_Example_Menu) {
             "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(CliTest, Word_Game_Example_Progress) {
+  std::string out, err;
+  EXPECT_EQ(run({"test",
+                 std::string(SWA_SOURCE_DIR) + "/examples/raylib/progress.swa"},
+                out, err),
+            0)
+      << err;
+  EXPECT_EQ(
+      out,
+      "[RUN] swa_test_load_without_a_file_gives_no_stars\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] "
+      "swa_test_load_of_a_short_file_leaves_the_other_levels_without_a_star\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_save_keeps_the_finished_levels\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_save_replaces_the_older_stars\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n"
+      "[RUN] swa_test_save_in_a_folder_that_does_not_exist_is_an_error\n"
+      "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
 TEST_F(CliTest, Word_Game_Example_Confetti) {
   std::string out, err;
   EXPECT_EQ(run({"test",

@@ -1,0 +1,162 @@
+dialect:english;
+
+dep "c" {
+  func getenv(name string) string;
+}
+
+const LEVELS int := 7;
+
+struct Progress {
+  finished [7]bool,
+}
+
+func folder_in(parent string, name string) (string, error) {
+  let path string, err error := paths::join(parent, name);
+  if err != zero {
+    return "", err;
+  }
+  if files::is_folder(path) {
+    return path, zero;
+  }
+  err := files::create_folder(path);
+  if err != zero {
+    strings::release(&path);
+    return "", err;
+  }
+  return path, zero;
+}
+
+func data_folder() (string, error) {
+  let chosen string := getenv("XDG_DATA_HOME");
+  if strings::length(chosen) > 0 {
+    return paths::join(chosen, "");
+  }
+  let home string := getenv("HOME");
+  if strings::length(home) = 0 {
+    return "", error("HOME is not set, set it to your folder");
+  }
+  let local string, err error := folder_in(home, ".local");
+  if err != zero {
+    return "", err;
+  }
+  let share string, failure error := folder_in(local, "share");
+  strings::release(&local);
+  return share, failure;
+}
+
+func file_path() (string, error) {
+  let data string, err error := data_folder();
+  if err != zero {
+    return "", err;
+  }
+  let folder string, failure error := folder_in(data, "swa-words");
+  strings::release(&data);
+  if failure != zero {
+    return "", failure;
+  }
+  let path string, problem error := paths::join(folder, "stars.txt");
+  strings::release(&folder);
+  return path, problem;
+}
+
+func load(path string) (Progress, error) {
+  let progress Progress;
+  if !files::exists(path) {
+    return progress, zero;
+  }
+  let marks []byte, err error := files::read(path);
+  if err != zero {
+    return progress, err;
+  }
+  let level int := 0;
+  while level < LEVELS && level < size(marks) {
+    progress.finished[level] := marks[level] = '1';
+    level := level + 1;
+  }
+  bytes::release(&marks);
+  return progress, zero;
+}
+
+test "load without a file gives no stars" {
+  let progress Progress, err error := load("/nonexistent/stars.txt");
+  assert_true err = zero;
+  assert_false progress.finished[0];
+  assert_false progress.finished[LEVELS - 1];
+}
+
+test "load of a short file leaves the other levels without a star" {
+  let path string := "swa_test_short_stars.txt";
+  assert_true files::write_text(path, "01") = zero;
+  let progress Progress, err error := load(path);
+  assert_true files::delete(path) = zero;
+  assert_true err = zero;
+  assert_true progress.finished[1];
+  assert_false progress.finished[2];
+}
+
+func save(path string, progress *Progress) error {
+  let marks [7]byte;
+  let level int := 0;
+  while level < LEVELS {
+    marks[level] := '0';
+    if progress.finished[level] {
+      marks[level] := '1';
+    }
+    level := level + 1;
+  }
+
+  let new_path string, err error := with_ending(path, ".new");
+  if err != zero {
+    return err;
+  }
+  err := files::write(new_path, marks);
+  if err = zero {
+    err := files::move(new_path, path);
+  }
+  strings::release(&new_path);
+  return err;
+}
+
+func with_ending(text string, ending string) (string, error) {
+  let letters []byte;
+  let err error := bytes::add_text(&letters, text);
+  if err = zero {
+    err := bytes::add_text(&letters, ending);
+  }
+  if err != zero {
+    bytes::release(&letters);
+    return "", err;
+  }
+  let joined string, failure error := bytes::to_string(letters);
+  bytes::release(&letters);
+  return joined, failure;
+}
+
+test "save keeps the finished levels" {
+  let path string := "swa_test_stars.txt";
+  let progress Progress;
+  progress.finished[2] := true;
+  assert_true save(path, &progress) = zero;
+  let loaded Progress, err error := load(path);
+  assert_true files::delete(path) = zero;
+  assert_true err = zero;
+  assert_true loaded.finished[2];
+  assert_false loaded.finished[1];
+}
+
+test "save replaces the older stars" {
+  let path string := "swa_test_more_stars.txt";
+  let progress Progress;
+  assert_true save(path, &progress) = zero;
+  progress.finished[6] := true;
+  assert_true save(path, &progress) = zero;
+  let loaded Progress, err error := load(path);
+  assert_true files::delete(path) = zero;
+  assert_true err = zero;
+  assert_true loaded.finished[6];
+}
+
+test "save in a folder that does not exist is an error" {
+  let progress Progress;
+  assert_true save("/nonexistent/stars.txt", &progress) != zero;
+}

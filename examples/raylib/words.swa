@@ -14,7 +14,7 @@ const BACK_MARGIN int := 14;
 struct Play {
   round Round,
   level int,
-  finished [7]bool,
+  progress Progress,
 }
 
 func tile_x(length int, index int) int {
@@ -222,7 +222,7 @@ func draw_menu(letters *Font, play *Play) {
     let middle int := x + menu::WIDTH / 2;
     DrawRectangle(x, y, menu::WIDTH, menu::HEIGHT,
                   raylib::color(60, 120, 220, 255));
-    if play.finished[level] {
+    if play.progress.finished[level] {
       draw_star(floats::from_int(x + 36), floats::from_int(y + 37), 24.0, true);
       middle := middle + 24;
     }
@@ -357,7 +357,7 @@ func update(play *Play, seconds float) {
   }
   word_rules::update(&play.round, seconds);
   if play.round.state = word_rules::FINISHED {
-    play.finished[play.level] := true;
+    play.progress.finished[play.level] := true;
   }
 }
 
@@ -368,8 +368,8 @@ test "update remembers a finished level" {
     word_rules::solve(&play.round);
     update(&play, 2.0);
   }
-  assert_true play.finished[2];
-  assert_false play.finished[1];
+  assert_true play.progress.finished[2];
+  assert_false play.progress.finished[1];
 }
 
 func read_input(play *Play) {
@@ -390,6 +390,16 @@ func read_input(play *Play) {
   }
 }
 
+func save_stars(path string, play *Play) {
+  if strings::length(path) = 0 {
+    return;
+  }
+  let err error := progress::save(path, &play.progress);
+  if err != zero {
+    print_f("The stars cannot be kept: %s\n", string(err));
+  }
+}
+
 start() int {
   SetTraceLogLevel(raylib::LOG_WARNING);
   InitWindow(WIDTH, HEIGHT, "Trouve le mot");
@@ -404,6 +414,14 @@ start() int {
   }
 
   let play Play := new_play(GetRandomValue(0, 50000));
+  let stars_path string, failure error := progress::file_path();
+  if failure = zero {
+    play.progress, failure := progress::load(stars_path);
+  }
+  if failure != zero {
+    print_f("The stars cannot be kept: %s\n", string(failure));
+  }
+
   let confetti Confetti;
   let seconds float := 0.0;
   while !WindowShouldClose() {
@@ -413,6 +431,10 @@ start() int {
     read_input(&play);
     update(&play, frame);
     celebrate(&confetti, &play.round, old_state);
+    if play.round.state = word_rules::FINISHED &&
+       old_state != word_rules::FINISHED {
+      save_stars(stars_path, &play);
+    }
     update_confetti(&confetti, &play.round, frame);
 
     BeginDrawing();
