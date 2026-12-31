@@ -61,9 +61,10 @@ again without stars.
 them, typing E picks É when no E is left, and typing O picks Œ in the same way.
 A click always works.
 
-A wrong letter turns orange and stays where it is. After three mistakes on the
-same letter, the right one turns green and wiggles. Each word gives a star and
-some confetti, and the next word comes by itself.
+A wrong letter turns orange, sinks, and stays where it is. After three mistakes
+on the same letter, the right one turns green and wiggles. For each right word
+the blocks spin, and the player gets a star and some confetti, and the next word
+comes by itself.
 
 To change the words, edit `word_lists.swa`: capital letters, with their accents,
 from 3 to 7 letters. A theme has 15 words. In the lists of Surprise, avoid words
@@ -87,6 +88,7 @@ count, such as `WORDS_OF_3`, when you add a word.
 - `progress.swa` keeps the stars of the menu in a file.
 - `menu.swa` knows where the buttons of the levels are.
 - `confetti.swa` moves the pieces of confetti, also without a window.
+- `blocks.swa` draws the letters as toy blocks and makes them spin.
 - `font.swa` loads the letters of Andika and draws text with them.
 - `words.swa` reads the mouse and the keyboard, and draws the word game.
 

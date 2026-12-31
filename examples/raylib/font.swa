@@ -13,6 +13,7 @@ dep "./vendor/raylib" {
                      smaller_copies int) int;
   func rlTextureParameters(texture int, name int, value int);
   func rlSetTexture(texture int);
+  func rlGetTextureIdDefault() int;
   func rlTexCoord2f(x float, y float);
 }
 
@@ -25,6 +26,7 @@ const LATIN_LETTERS int := 224;
 const CAPITAL_OE int := 338;
 const SMALL_OE int := 339;
 const NO_LETTER int := -1;
+const MIDDLE_OF_CAPITALS float := 0.54;
 const LOADED_HEIGHT int := 128;
 const MOST_PIXELS int := 32768;
 
@@ -68,6 +70,11 @@ struct FontLetter {
   advance float,
   width float,
   height float,
+}
+
+struct Spot {
+  x float,
+  y float,
 }
 
 struct Font {
@@ -182,6 +189,10 @@ func load(font *Font) error {
   return zero;
 }
 
+func use_plain_color() {
+  rlSetTexture(rlGetTextureIdDefault());
+}
+
 func set_color(paint int) {
   let rest int := paint;
   if rest < 0 {
@@ -268,15 +279,35 @@ func draw_centered(font *Font, text string, center int, y int, height int,
   write(font, text, left, floats::from_int(y), scale, true);
 }
 
-func draw_letter(font *Font, letter int, center int, y int, height int,
-                 paint int) {
+func side_corner(middle *Spot, right *Spot, down *Spot, across float,
+                 along float) {
+  rlVertex2f(middle.x + right.x * across + down.x * along,
+             middle.y + right.y * across + down.y * along);
+}
+
+func draw_on_side(font *Font, letter int, middle *Spot, right *Spot,
+                  down *Spot, height float, paint int) {
   let index int := index_of(letter);
   if index = NO_LETTER {
     return;
   }
-  let scale float := floats::from_int(height) / floats::from_int(LOADED_HEIGHT);
   let glyph *FontLetter := &font.letters[index];
+  let scale float := height / floats::from_int(LOADED_HEIGHT);
+  let first float := (glyph.left - glyph.advance / 2.0) * scale;
+  let last float := first + glyph.width * scale;
+  let top float := glyph.top * scale - height * MIDDLE_OF_CAPITALS;
+  let bottom float := top + glyph.height * scale;
   set_color(paint);
-  draw_glyph(glyph, floats::from_int(center) - glyph.advance * scale / 2.0,
-             floats::from_int(y), scale);
+  rlSetTexture(glyph.texture);
+  rlBegin(QUADS);
+  rlTexCoord2f(0.0, 0.0);
+  side_corner(middle, right, down, first, top);
+  rlTexCoord2f(0.0, 1.0);
+  side_corner(middle, right, down, first, bottom);
+  rlTexCoord2f(1.0, 1.0);
+  side_corner(middle, right, down, last, bottom);
+  rlTexCoord2f(1.0, 0.0);
+  side_corner(middle, right, down, last, top);
+  rlEnd();
+  rlSetTexture(0);
 }

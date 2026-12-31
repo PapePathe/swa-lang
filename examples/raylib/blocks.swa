@@ -1,0 +1,172 @@
+dialect:english;
+
+const TILT float := 0.35;
+const FULL_TURN float := 6.2831853;
+const QUARTER_TURN float := 1.5707963;
+
+const LETTER_LAYERS int := 6;
+const LAYER float := 0.012;
+const LETTER_HEIGHT float := 1.25;
+
+const SPIN_SECONDS float := 0.8;
+const SPIN_DELAY float := 0.08;
+const JUMP float := 14.0;
+
+struct Paint {
+  red int,
+  green int,
+  blue int,
+}
+
+struct Block {
+  letter int,
+  x float,
+  y float,
+  edge float,
+  turn float,
+  paint Paint,
+}
+
+func project(across float, up float, near float, turn float) Spot {
+  let x float := across * math::cos(turn) + near * math::sin(turn);
+  let depth float := near * math::cos(turn) - across * math::sin(turn);
+  return Spot{
+    x: x,
+    y: depth * math::sin(TILT) - up * math::cos(TILT)
+  };
+}
+
+test "project keeps a point of the front straight without a turn" {
+  let spot Spot := project(0.5, 0.0, 0.0, 0.0);
+  assert_equal spot.x, 0.5;
+  assert_equal spot.y, 0.0;
+}
+
+test "project puts a near point lower" {
+  let spot Spot := project(0.0, 0.0, 0.5, 0.0);
+  assert_true spot.y > 0.0;
+}
+
+test "project brings the front to the right after a quarter turn" {
+  let spot Spot := project(0.0, 0.0, 0.5, QUARTER_TURN);
+  assert_true math::fabs(spot.x - 0.5) < 0.001;
+}
+
+func fitting_size(turn float) float {
+  return 1.0 / (math::fabs(math::sin(turn)) + math::fabs(math::cos(turn)));
+}
+
+test "fitting_size is the full size without a turn" {
+  assert_equal fitting_size(0.0), 1.0;
+}
+
+test "fitting_size keeps a turned block as wide as a still one" {
+  let turn float := 0.7;
+  let width float := math::sin(turn) + math::cos(turn);
+  assert_true math::fabs(width * fitting_size(turn) - 1.0) < 0.001;
+}
+
+func spin_progress(seconds float, place int) float {
+  let progress float :=
+      (seconds - floats::from_int(place) * SPIN_DELAY) / SPIN_SECONDS;
+  if progress < 0.0 {
+    return 0.0;
+  }
+  if progress > 1.0 {
+    return 1.0;
+  }
+  return progress * progress * (3.0 - 2.0 * progress);
+}
+
+test "spin_progress waits for the blocks before" {
+  assert_equal spin_progress(0.1, 3), 0.0;
+}
+
+test "spin_progress ends the longest word before the next one" {
+  let last int := word_lists::LONGEST_WORD - 1;
+  assert_equal spin_progress(word_rules::MESSAGE_SECONDS, last), 1.0;
+}
+
+func spin(block *Block, seconds float, place int) {
+  let progress float := spin_progress(seconds, place);
+  block.turn := progress * FULL_TURN;
+  block.y := block.y - JUMP * math::sin(progress * FULL_TURN / 2.0);
+}
+
+func byte_of(part int, light float) int {
+  return math::min(255, ints::from_float(floats::from_int(part) * light));
+}
+
+func shade(paint *Paint, light float) int {
+  return raylib::color(byte_of(paint.red, light), byte_of(paint.green, light),
+                       byte_of(paint.blue, light), 255);
+}
+
+func corner(block *Block, across float, up float, near float) {
+  let edge float := block.edge * fitting_size(block.turn);
+  let spot Spot := project(across, up, near, block.turn);
+  rlVertex2f(block.x + spot.x * edge, block.y + spot.y * edge);
+}
+
+func draw_top(block *Block) {
+  font::use_plain_color();
+  rlBegin(font::QUADS);
+  font::set_color(shade(&block.paint, 1.35));
+  corner(block, -0.5, 0.5, -0.5);
+  corner(block, -0.5, 0.5, 0.5);
+  corner(block, 0.5, 0.5, 0.5);
+  corner(block, 0.5, 0.5, -0.5);
+  rlEnd();
+}
+
+func draw_side(font *Font, block *Block, turn float) {
+  let facing float := math::cos(turn);
+  if facing <= 0.01 {
+    return;
+  }
+  let side Block := Block{
+    letter: block.letter,
+    x: block.x,
+    y: block.y,
+    edge: block.edge,
+    turn: turn,
+    paint: block.paint
+  };
+  let light float := 0.6 + 0.4 * facing;
+  font::use_plain_color();
+  rlBegin(font::QUADS);
+  font::set_color(shade(&side.paint, light));
+  corner(&side, -0.5, 0.5, 0.5);
+  corner(&side, -0.5, -0.5, 0.5);
+  corner(&side, 0.5, -0.5, 0.5);
+  corner(&side, 0.5, 0.5, 0.5);
+  rlEnd();
+
+  let edge float := block.edge * fitting_size(turn);
+  let right Spot := project(edge, 0.0, 0.0, turn);
+  let down Spot := project(0.0, -edge, 0.0, turn);
+  let layer int := 0;
+  while layer <= LETTER_LAYERS {
+    let paint int := shade(&side.paint, light * 0.55);
+    if layer = LETTER_LAYERS {
+      paint := raylib::WHITE;
+    }
+    let near float := 0.5 + floats::from_int(layer) * LAYER;
+    let middle Spot := project(0.0, 0.0, near * edge, turn);
+    middle.x := middle.x + block.x;
+    middle.y := middle.y + block.y;
+    font::draw_on_side(font, block.letter, &middle, &right, &down,
+                       LETTER_HEIGHT, paint);
+    layer := layer + 1;
+  }
+}
+
+func draw(font *Font, block *Block) {
+  draw_top(block);
+  let side int := 0;
+  while side < 4 {
+    draw_side(font, block,
+              block.turn + floats::from_int(side) * QUARTER_TURN);
+    side := side + 1;
+  }
+}
