@@ -224,7 +224,11 @@ func divide_each(numbers []int, divisors []int) error {
 
   i := 0;
   while i < size(numbers) {
-    numbers[i] := numbers[i] / divisors[i];
+    let share int, err error := divide(numbers[i], divisors[i]);
+    if err != zero {
+      return err;
+    }
+    numbers[i] := share;
     i := i + 1;
   }
   return zero;
@@ -300,8 +304,8 @@ func sum(numbers []int) int {
     i := i + 1;
   }
 
-  let safe int := 2147483647 / size(numbers);
-  if low < -safe || high > safe {
+  let safe int, err error := divide(2147483647, size(numbers));
+  if err != zero || low < -safe || high > safe {
     return careful_sum(numbers);
   }
   return total;

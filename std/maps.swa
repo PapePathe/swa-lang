@@ -158,6 +158,78 @@ test "same_text of a text that was never set" {
   assert_equal same_text(zero, &text[0]), false;
 }
 
+func drop_bits(number int, count int) int {
+  if count >= 16 {
+    number := number / 65536;
+    count := count - 16;
+  }
+  if count >= 8 {
+    number := number / 256;
+    count := count - 8;
+  }
+  if count >= 4 {
+    number := number / 16;
+    count := count - 4;
+  }
+  if count >= 2 {
+    number := number / 4;
+    count := count - 2;
+  }
+  if count >= 1 {
+    number := number / 2;
+  }
+  return number;
+}
+
+test "drop_bits keeps the number without bits to drop" {
+  assert_equal drop_bits(2147483647, 0), 2147483647;
+}
+
+test "drop_bits halves the number for each bit" {
+  assert_equal drop_bits(1000, 1), 500;
+  assert_equal drop_bits(1000, 3), 125;
+}
+
+test "drop_bits of the biggest int" {
+  assert_equal drop_bits(2147483647, 27), 15;
+  assert_equal drop_bits(2147483647, 31), 0;
+}
+
+func first_slot(hashed int, room int) int {
+  let bits int := 27;
+  let reached int := 8;
+  while reached < room {
+    reached := reached * 2;
+    bits := bits - 1;
+  }
+  return drop_bits(hashed, bits);
+}
+
+test "first_slot stays inside the slots" {
+  assert_equal first_slot(0, 8), 0;
+  assert_equal first_slot(2147483647, 8), 15;
+  assert_equal first_slot(2147483647, 16), 31;
+  assert_equal first_slot(2147483647, 1024), 2047;
+}
+
+func fits_in_memory(length int, room int) bool {
+  while room > 1 {
+    if length > 1073741823 {
+      return false;
+    }
+    length := length * 2;
+    room := room / 2;
+  }
+  return true;
+}
+
+test "fits_in_memory up to the biggest int" {
+  assert_equal fits_in_memory(12, 8), true;
+  assert_equal fits_in_memory(15, 134217728), true;
+  assert_equal fits_in_memory(16, 134217728), false;
+  assert_equal fits_in_memory(2147483647, 8), false;
+}
+
 func hash(shape *SwaMapShape, key *byte) int {
   if shape.text_key {
     return hash_text(text_at(key));
@@ -187,7 +259,7 @@ func same_key(shape *SwaMapShape, left *byte, right *byte) bool {
 func slot_of(table *SwaMapPairs, shape *SwaMapShape, room int, key *byte) int {
   let pairs *SwaMapBytes := bytes_at(table.data);
   let slots *SwaMapNumbers := numbers_at(&pairs.at[room * shape.pair_length]);
-  let slot int := hash(shape, key) / (1073741824 / room);
+  let slot int := first_slot(hash(shape, key), room);
   while slots.at[slot] != 0 {
     let pair int := slots.at[slot] - 1;
     if same_key(shape, &pairs.at[pair * shape.pair_length], key) {
@@ -223,7 +295,7 @@ func memory_used(table *SwaMapPairs, shape *SwaMapShape) int {
 }
 
 func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
-  if room > 2147483647 / (shape.pair_length + 8) {
+  if !fits_in_memory(shape.pair_length + 8, room) {
     return error("the map is too big");
   }
   let nothing *SwaMapBytes := bytes_at(zero);

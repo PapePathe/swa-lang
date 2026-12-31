@@ -184,7 +184,11 @@ func divide_each(numbers []int64, divisors []int64) error {
 
   i := 0;
   while i < size(numbers) {
-    numbers[i] := numbers[i] / divisors[i];
+    let share int64, err error := divide(numbers[i], divisors[i]);
+    if err != zero {
+      return err;
+    }
+    numbers[i] := share;
     i := i + 1;
   }
   return zero;

@@ -135,11 +135,16 @@ start() int {
       p := p + 1;
     }
 
-    let average [4096]int := (total + count / 2) / count;
+    let rounded [4096]int := total + count / 2;
 
     let i int := 0;
     while i < length {
-      putc(average[i], clean);
+      let average int, err error := ints::divide(rounded[i], count);
+      if err != zero {
+        print(err);
+        return 1;
+      }
+      putc(average, clean);
       i := i + 1;
     }
     left := left - length;

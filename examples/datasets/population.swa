@@ -19,8 +19,13 @@ start() int {
   ];
 
   let more_people [8]int := people_2023 - people_2013;
-  let percent [8]int := more_people / (people_2013 / 100);
-  let per_km2 [8]int := people_2023 / land_km2;
+  let percent [8]int := more_people;
+  let per_km2 [8]int := people_2023;
+  if ints::divide_each(percent, people_2013 / 100) != zero ||
+     ints::divide_each(per_km2, land_km2) != zero {
+    print("a country has no people or no land\n");
+    return 1;
+  }
 
   let i int := 0;
   while i < 8 {

@@ -123,8 +123,8 @@ test "divide with a result too big" {
 }
 
 test "divide something that is not a number" {
-  let nothing float := 0.0;
-  let share float, err error := divide(nothing / nothing, 2.0);
+  let huge float := 300000000000000000000000000000000000000.0 * 10.0;
+  let share float, err error := divide(huge - huge, 2.0);
   assert_equal string(err), "the result is too big or not a number";
   assert_equal share, 0.0;
 }
@@ -145,7 +145,11 @@ func divide_each(numbers []float, divisors []float) error {
 
   i := 0;
   while i < size(numbers) {
-    numbers[i] := numbers[i] / divisors[i];
+    let share float, err error := divide(numbers[i], divisors[i]);
+    if err != zero {
+      return err;
+    }
+    numbers[i] := share;
     i := i + 1;
   }
   return zero;

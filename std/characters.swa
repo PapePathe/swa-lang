@@ -94,11 +94,17 @@ func encode(bytes *[]byte, letter int) error {
     unit := 262144;
   }
 
-  let err error := bytes::add(bytes, strings::from_code(mark + letter / unit));
+  let part int, err error := ints::divide(letter, unit);
+  if err = zero {
+    err := bytes::add(bytes, strings::from_code(mark + part));
+  }
   while unit > 1 && err = zero {
-    letter := letter - letter / unit * unit;
+    letter := letter - part * unit;
     unit := unit / 64;
-    err := bytes::add(bytes, strings::from_code(128 + letter / unit));
+    part, err := ints::divide(letter, unit);
+    if err = zero {
+      err := bytes::add(bytes, strings::from_code(128 + part));
+    }
   }
   return err;
 }
