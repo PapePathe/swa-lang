@@ -21,10 +21,6 @@ llvm::Function *createFunction(SwaCompilerDriver &driver,
                                llvm::Type *returnType);
 
 class DeclarationVisitor : public EmptyExprVisitor, public TypeLoweringVisitor {
-private:
-  llvm::Function *lastFunc;
-  void setLastFunc(llvm::Function *v);
-
 public:
   DeclarationVisitor(std::unique_ptr<SwaCompilerDriver> d)
       : TypeLoweringVisitor(std::move(d)) {}

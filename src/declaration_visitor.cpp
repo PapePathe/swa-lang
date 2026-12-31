@@ -70,9 +70,7 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
     Ints.push_back(fromC ? driver->Builder.getPtrTy() : evaluate(typ.get()));
   }
 
-  auto *F = createFunction(*driver, *expr, std::move(Ints),
-                           evaluate(expr->Ret.get()));
-  setLastFunc(F);
+  createFunction(*driver, *expr, std::move(Ints), evaluate(expr->Ret.get()));
 
   driver->currentSymbols->defineSwaSymbol(
       expr->Name, std::make_unique<SwaSymbol>(
@@ -117,5 +115,3 @@ void DeclarationVisitor::Visit(BlockExpr *expr) {
 
   driver->currentSymbols = oldTable;
 }
-
-void DeclarationVisitor::setLastFunc(llvm::Function *v) { lastFunc = v; }
