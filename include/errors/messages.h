@@ -86,6 +86,8 @@ enum class ErrorId {
   MismatchedArithmetic,
   UnsupportedArithmetic,
   UnsupportedArrayMaths,
+  DivisionByZero,
+  DivisionTooLarge,
   ArithmeticOnBools,
   UnsupportedMinus,
   NotOfNonBool,

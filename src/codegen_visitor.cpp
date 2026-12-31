@@ -9,6 +9,7 @@
 #include <compiler/modules.h>
 #include <cstddef>
 #include <errors/codegen_errors.h>
+#include <errors/operator_errors.h>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -49,6 +50,62 @@ void CodeGenVisitor::emitPrintf(const std::string &format,
       llvm::FunctionType::get(builder.getInt32Ty(), builder.getPtrTy(), true));
   args.insert(args.begin(), builder.CreateGlobalString(format, "print_fmt"));
   builder.CreateCall(printfn, args);
+}
+
+llvm::Function *CodeGenVisitor::stopFunction() {
+  const std::string name = "swa.stop";
+  if (auto *existing = driver->Module->getFunction(name)) {
+    return existing;
+  }
+
+  auto &builder = driver->Builder;
+  const llvm::IRBuilder<>::InsertPointGuard guard(builder);
+  builder.SetCurrentDebugLocation(llvm::DebugLoc());
+
+  auto *int32 = builder.getInt32Ty();
+  auto *pointer = builder.getPtrTy();
+  auto *nothing = builder.getVoidTy();
+  auto *function = llvm::Function::Create(
+      llvm::FunctionType::get(nothing, pointer, false),
+      llvm::Function::InternalLinkage, name, driver->Module.get());
+  function->addFnAttr(llvm::Attribute::Cold);
+  function->addFnAttr(llvm::Attribute::NoInline);
+  function->addFnAttr(llvm::Attribute::NoReturn);
+  builder.SetInsertPoint(
+      llvm::BasicBlock::Create(driver->Context, "entry", function));
+
+  auto flush = driver->Module->getOrInsertFunction(
+      "fflush", llvm::FunctionType::get(int32, pointer, false));
+  auto write = driver->Module->getOrInsertFunction(
+      "dprintf", llvm::FunctionType::get(int32, {int32, pointer}, true));
+  auto exit = driver->Module->getOrInsertFunction(
+      "_exit", llvm::FunctionType::get(nothing, int32, false));
+
+  builder.CreateCall(flush, llvm::ConstantPointerNull::get(pointer));
+  builder.CreateCall(write, {builder.getInt32(2),
+                             builder.CreateGlobalString("\n%s", "stop_fmt"),
+                             function->getArg(0)});
+  builder.CreateCall(exit, builder.getInt32(1));
+  builder.CreateUnreachable();
+  return function;
+}
+
+void CodeGenVisitor::stopWhen(llvm::Value *failed, const SwaError &error) {
+  auto &builder = driver->Builder;
+  auto *function = builder.GetInsertBlock()->getParent();
+  auto *stop = llvm::BasicBlock::Create(driver->Context, "stop", function);
+  auto *next = llvm::BasicBlock::Create(driver->Context, "checked", function);
+  builder.CreateCondBr(failed, stop, next);
+
+  builder.SetInsertPoint(stop);
+  const auto &sources = *driver->Sources;
+  const auto &word = messagesFor(sources.getDialect()).errorWord;
+  builder.CreateCall(stopFunction(),
+                     builder.CreateGlobalString(error.diagnostic(sources, word),
+                                                "stop_message"));
+  builder.CreateUnreachable();
+
+  builder.SetInsertPoint(next);
 }
 
 const size_t STACK_LIMIT_BYTES = 64 * 1024;
@@ -381,11 +438,49 @@ static bool isByte(llvm::Value *value) {
   return value->getType()->getScalarType()->isIntegerTy(8);
 }
 
-static llvm::Instruction::BinaryOps
-divisionFor(llvm::Value *operand, llvm::Instruction::BinaryOps division) {
-  return isByte(operand) && division == llvm::Instruction::SDiv
-             ? llvm::Instruction::UDiv
-             : division;
+static bool isKnownFalse(const llvm::Value *condition) {
+  const auto *constant = llvm::dyn_cast<llvm::Constant>(condition);
+  return constant && constant->isNullValue();
+}
+
+llvm::Value *CodeGenVisitor::emitDivision(llvm::Value *left, llvm::Value *right,
+                                          const DivExpr *expr) {
+  auto &builder = driver->Builder;
+  auto *type = left->getType();
+  if (type->isFPOrFPVectorTy()) {
+    return builder.CreateFDiv(left, right);
+  }
+
+  auto checkEveryLane = [&](llvm::Value *failed, const SwaError &error) {
+    if (isKnownFalse(failed)) {
+      return;
+    }
+    if (llvm::isa<llvm::Constant>(failed)) {
+      throw error;
+    }
+    stopWhen(type->isVectorTy() ? builder.CreateOrReduce(failed) : failed,
+             error);
+  };
+
+  checkEveryLane(builder.CreateIsNull(right),
+                 DivisionByZero(expr->Right->span));
+  if (isByte(left)) {
+    return builder.CreateUDiv(left, right);
+  }
+
+  auto *smallest = llvm::ConstantInt::get(
+      type, llvm::APInt::getSignedMinValue(type->getScalarSizeInBits()));
+  auto *dividesSmallest = builder.CreateICmpEQ(left, smallest);
+  auto *byMinusOne =
+      builder.CreateICmpEQ(right, llvm::Constant::getAllOnesValue(type));
+  if (!isKnownFalse(dividesSmallest) && !isKnownFalse(byMinusOne)) {
+    const auto *datatype = expr->datatype.get();
+    const auto *array = dynamic_cast<const TypeArray *>(datatype);
+    checkEveryLane(
+        builder.CreateAnd(dividesSmallest, byMinusOne),
+        DivisionTooLarge(expr->span, array ? array->T.get() : datatype));
+  }
+  return builder.CreateSDiv(left, right);
 }
 
 static llvm::CmpInst::Predicate
@@ -686,9 +781,11 @@ llvm::Value *CodeGenVisitor::emitArrayGroup(Expr *expr,
       return isFloat ? builder.CreateFNeg(right) : builder.CreateNeg(right);
     }
     auto *left = emitArrayGroup(operation->left, operands, index, lanes);
-    return builder.CreateBinOp(
-        divisionFor(left, isFloat ? operation->floatOp : operation->intOp),
-        left, right);
+    if (const auto *division = dynamic_cast<const DivExpr *>(expr)) {
+      return emitDivision(left, right, division);
+    }
+    return builder.CreateBinOp(isFloat ? operation->floatOp : operation->intOp,
+                               left, right);
   }
 
   auto *value = operands.at(expr);
@@ -1207,13 +1304,7 @@ void CodeGenVisitor::Visit(DivExpr *expr) {
   }
 
   auto [l, r] = evaluate_bin_expr(expr->Left.get(), expr->Right.get());
-  auto *res = driver->Builder.CreateBinOp(
-      divisionFor(l, l->getType()->isFloatingPointTy()
-                         ? llvm::Instruction::FDiv
-                         : llvm::Instruction::SDiv),
-      l, r);
-
-  setLastValue(res);
+  setLastValue(emitDivision(l, r, expr));
 }
 
 void CodeGenVisitor::Visit(EqExpr *expr) {

@@ -24,6 +24,7 @@ public:
   std::unique_ptr<SymbolTable> Symbols;
   SymbolTable *currentSymbols;
   std::unique_ptr<DebugInfoEmitter> DebugInfo;
+  const SourceManager *Sources = nullptr;
   bool TestMode;
   bool InsideFunction = false;
   bool Debug = false;

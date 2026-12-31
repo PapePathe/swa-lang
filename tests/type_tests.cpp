@@ -1127,3 +1127,72 @@ TEST_F(JITOutputTest, French_Error_Float_Too_Big) {
 
   assertSwaOutput(program, expected_diagnostic);
 }
+
+TEST_F(JITOutputTest, Error_Division_By_A_Literal_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total int := 10;
+      print(total / 0);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print(total / 0);\n"
+      "   |                     \x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Array_Divided_By_A_Literal_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let totals [3]int := [1, 2, 3];
+      print(totals / 0);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> swa_source:5:22\n"
+      "   |\n"
+      " 5 |       print(totals / 0);\n"
+      "   |                      \x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Division_Rounds_Toward_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    func share(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      print(share(7, 2), share(-7, 2), share(-7, -1));
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "3 -3 7");
+}
+
+TEST_F(JITOutputTest, Division_Of_A_Float_By_Zero_Is_Infinite) {
+  const std::string program = R"swa(
+    dialect:english;
+    start() int {
+      let total float := 1.0;
+      let people float := 0.0;
+      print(total / people);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program, "inf");
+}

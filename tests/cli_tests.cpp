@@ -2563,3 +2563,218 @@ TEST_F(CliTest, Build_Without_Linker) {
   EXPECT_EQ(out, "Building in debug mode...\n");
   EXPECT_EQ(err, "error: cannot find clang, cc or gcc to link with\n");
 }
+
+TEST_F(CliTest, Division_By_Zero_Stops_With_A_Message) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    func share(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      print("before");
+      print(share(1, 0));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> examples/program.swa:4:22\n"
+      "   |\n"
+      " 4 |       return total / people;\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_By_Zero_In_A_Release_Build) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    func share(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      print("before");
+      print(share(1, 0));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program", "--release"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> examples/program.swa:4:22\n"
+      "   |\n"
+      " 4 |       return total / people;\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_By_Zero_In_French) {
+  writeSource("program.swa", R"swa(
+    dialecte:french;
+    fonction partage(total entier, personnes entier) entier {
+      retourner total / personnes;
+    }
+    demarrer() entier {
+      afficher(partage(1, 0));
+      retourner 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merreur\x1B[0m: division par zéro\n"
+      "  --> examples/program.swa:4:25\n"
+      "   |\n"
+      " 4 |       retourner total / personnes;\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m cette valeur est zéro\n"
+      "   | \x1B[1;36maide\x1B[0m: vérifiez-la avant de diviser, comme : si diviseur != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_Of_Bytes_By_Zero) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let letter byte := 'a';
+      let none byte := '\0';
+      print(letter / none);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> examples/program.swa:6:22\n"
+      "   |\n"
+      " 6 |       print(letter / none);\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_Of_Arrays_By_Zero) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let totals [11]int := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      let people [11]int := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+      let last int := 10;
+      people[last] := 0;
+      print(totals / people);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> examples/program.swa:8:22\n"
+      "   |\n"
+      " 8 |       print(totals / people);\n"
+      "   |                      \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_Of_The_Smallest_Int_By_Minus_One) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    func share(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      let smallest int := -2147483647;
+      print(share(smallest - 1, -1));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: The result of the division is too big for type 'Int'\n"
+      "  --> examples/program.swa:4:14\n"
+      "   |\n"
+      " 4 |       return total / people;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the smallest value of type 'Int' is divided by -1\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != -1 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Division_Of_The_Smallest_Int64_By_Minus_One) {
+  writeSource("program.swa", R"swa(
+    dialect:english;
+    func share(total int64, people int64) int64 {
+      return total / people;
+    }
+    start() int {
+      let smallest int64 := -9223372036854775807;
+      print(share(smallest - 1, -1));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", "examples/program.swa", "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+      "\n"
+      "\x1B[1;31merror\x1B[0m: The result of the division is too big for type 'Int64'\n"
+      "  --> examples/program.swa:4:14\n"
+      "   |\n"
+      " 4 |       return total / people;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the smallest value of type 'Int64' is divided by -1\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != -1 { ... }\n"
+      "\n");
+}
+
+TEST_F(CliTest, Run_Stops_At_A_Division_By_Zero) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func share(total int, people int) int {
+      return total / people;
+    }
+    start() int {
+      return share(1, 0);
+    }
+  )swa");
+
+  EXPECT_EXIT(runCli({"run", path}), testing::ExitedWithCode(1),
+              "Division by zero");
+}

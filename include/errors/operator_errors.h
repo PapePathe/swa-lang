@@ -34,6 +34,18 @@ public:
                  {{"operator", symbol}, {"type", typeFact(type)}}) {}
 };
 
+class DivisionByZero : public SwaError {
+public:
+  explicit DivisionByZero(Span span)
+      : SwaError(ErrorId::DivisionByZero, span) {}
+};
+
+class DivisionTooLarge : public SwaError {
+public:
+  DivisionTooLarge(Span span, const Type *type)
+      : SwaError(ErrorId::DivisionTooLarge, span, {{"type", typeFact(type)}}) {}
+};
+
 class ArithmeticOnBools : public SwaError {
 public:
   ArithmeticOnBools(Span span, const std::string &symbol)

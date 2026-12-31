@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <optional>
+#include <sstream>
 #include <utility>
 
 Fact typeFact(const Type *type) {
@@ -72,39 +73,41 @@ std::string fillPlaceholders(const std::string &text, const Facts &facts,
   return filled + text.substr(position);
 }
 
-static void printDiagnostic(const SourceManager &sm,
-                            const std::string &category,
-                            const std::string &helpWord, const Span &span,
-                            const Message &message) {
+static std::string formatDiagnostic(const SourceManager &sm,
+                                    const std::string &category,
+                                    const std::string &helpWord,
+                                    const Span &span, const Message &message) {
   auto [line, col] = sm.getLineCol(span.start);
   auto [endLine, endCol] = sm.getLineCol(span.end);
   const std::string snippet = sm.getLineSnippet(line, span.start);
 
-  std::cout << "\033[1;31m" << category << "\033[0m: " << message.title << "\n";
-  std::cout << "  --> " << sm.getName(span.start) << ":" << line << ":" << col
-            << "\n";
+  std::ostringstream text;
+  text << "\033[1;31m" << category << "\033[0m: " << message.title << "\n";
+  text << "  --> " << sm.getName(span.start) << ":" << line << ":" << col
+       << "\n";
 
-  std::cout << "   |\n";
-  std::cout << " " << line << " | " << snippet << "\n";
+  text << "   |\n";
+  text << " " << line << " | " << snippet << "\n";
 
-  std::cout << "   | ";
+  text << "   | ";
   for (size_t i = 1; i < col; ++i)
-    std::cout << " ";
+    text << " ";
   const size_t stop = endLine == line ? endCol : snippet.length() + 1;
   const size_t width = stop > col ? stop - col : 1;
   for (size_t i = 0; i < width; ++i)
-    std::cout << "\033[1;31m^\033[0m";
+    text << "\033[1;31m^\033[0m";
 
   if (!message.label.empty()) {
-    std::cout << " " << message.label;
+    text << " " << message.label;
   }
-  std::cout << "\n";
+  text << "\n";
 
   if (!message.help.empty()) {
-    std::cout << "   | \033[1;36m" << helpWord << "\033[0m: " << message.help
-              << "\n";
+    text << "   | \033[1;36m" << helpWord << "\033[0m: " << message.help
+         << "\n";
   }
-  std::cout << "\n";
+  text << "\n";
+  return text.str();
 }
 
 SwaError::SwaError(ErrorId id, Span span, Facts facts)
@@ -146,8 +149,13 @@ Message SwaError::in(const std::string &dialect) const {
           fillPlaceholders(message.label, facts, dialect), help};
 }
 
+std::string SwaError::diagnostic(const SourceManager &sm,
+                                 const std::string &category) const {
+  return formatDiagnostic(sm, category, messagesFor(sm.getDialect()).helpWord,
+                          span, in(sm.getDialect()));
+}
+
 void SwaError::emitDiagnostic(const SourceManager &sm,
                               const std::string &category) const {
-  printDiagnostic(sm, category, messagesFor(sm.getDialect()).helpWord, span,
-                  in(sm.getDialect()));
+  std::cout << diagnostic(sm, category);
 }

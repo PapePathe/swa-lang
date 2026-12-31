@@ -6,6 +6,7 @@
 #include <ast/visitor.h>
 #include <compiler/driver.h>
 #include <compiler/type_lowering.h>
+#include <errors/error.h>
 
 #include <llvm/IR/DIBuilder.h>
 #include <llvm/IR/Function.h>
@@ -124,6 +125,10 @@ private:
                               llvm::CmpInst::Predicate floatPredicate);
   std::pair<llvm::Value *, llvm::Value *> evaluate_bin_expr(Expr *left,
                                                             Expr *right);
+  llvm::Function *stopFunction();
+  void stopWhen(llvm::Value *failed, const SwaError &error);
+  llvm::Value *emitDivision(llvm::Value *left, llvm::Value *right,
+                            const DivExpr *expr);
   void emitPrintf(const std::string &format, std::vector<llvm::Value *> args);
   llvm::Function *printFloatFunction();
   void emitPrintValue(llvm::Value *value, Type *type, bool insideArray);

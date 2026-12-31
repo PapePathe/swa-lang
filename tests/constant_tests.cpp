@@ -778,3 +778,44 @@ TEST_F(JITOutputTest, Constant_Used_In_Test_Block) {
   assertSwaTestOutput(
       program, "[RUN] swa_test_constant\n  -> \x1B[32m[PASS]\x1B[0m\n");
 }
+
+TEST_F(JITOutputTest, Error_Constant_Divided_By_Zero) {
+  const std::string program = R"swa(
+    dialect:english;
+    const PEOPLE int := 0;
+    const SHARE int := 1 / PEOPLE;
+    start() int {
+      print(SHARE);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31merror\x1B[0m: Division by zero\n"
+      "  --> swa_source:4:28\n"
+      "   |\n"
+      " 4 |     const SHARE int := 1 / PEOPLE;\n"
+      "   |                            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this value is zero\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != 0 { ... }\n"
+      "\n");
+}
+
+TEST_F(JITOutputTest, Error_Constant_Division_Too_Large) {
+  const std::string program = R"swa(
+    dialect:english;
+    const SHARE int := (-2147483647 - 1) / -1;
+    start() int {
+      print(SHARE);
+      return 0;
+    }
+  )swa";
+
+  assertSwaOutput(program,
+      "\x1B[1;31merror\x1B[0m: The result of the division is too big for type 'Int'\n"
+      "  --> swa_source:3:24\n"
+      "   |\n"
+      " 3 |     const SHARE int := (-2147483647 - 1) / -1;\n"
+      "   |                        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the smallest value of type 'Int' is divided by -1\n"
+      "   | \x1B[1;36mhelp\x1B[0m: check it before dividing, such as: if divisor != -1 { ... }\n"
+      "\n");
+}

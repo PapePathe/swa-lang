@@ -106,6 +106,7 @@ SwaCompiler::compile(const std::string &source, const std::string &sourceName,
   auto driver = std::make_unique<SwaCompilerDriver>(
       testMode ? "swa_test_module" : "swa_module", testMode);
   driver->Debug = Debug;
+  driver->Sources = &sm;
   initTargetTripleAndDataLayout(driver->Module.get());
   driver = analyzeProgram(program.get(), loaded.Tests, std::move(driver));
   if (EmitDebugInfo) {
