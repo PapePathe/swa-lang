@@ -1,0 +1,140 @@
+dialect:english;
+
+const PIECES int := 90;
+const COLORS int := 5;
+const GRAVITY float := 500.0;
+
+struct Piece {
+  x float,
+  y float,
+  speed_x float,
+  speed_y float,
+  color int,
+  visible bool,
+}
+
+struct Confetti {
+  pieces [90]Piece,
+}
+
+func between(dice *Dice, low int, high int) float {
+  return floats::from_int(low + word_rules::roll(dice, high - low));
+}
+
+func burst(confetti *Confetti, dice *Dice, x float, y float) {
+  let i int := 0;
+  while i < PIECES {
+    confetti.pieces[i] := Piece{
+      x: x,
+      y: y,
+      speed_x: between(dice, -350, 350),
+      speed_y: between(dice, -450, -50),
+      color: word_rules::roll(dice, COLORS),
+      visible: true
+    };
+    i := i + 1;
+  }
+}
+
+test "burst shows all the pieces" {
+  let confetti Confetti;
+  let dice Dice := Dice{seed: 1};
+  burst(&confetti, &dice, 400.0, 100.0);
+  assert_true confetti.pieces[0].visible;
+  assert_true confetti.pieces[PIECES - 1].visible;
+  assert_equal confetti.pieces[0].x, 400.0;
+}
+
+func rain(confetti *Confetti, dice *Dice, width int, height int) {
+  let i int := 0;
+  while i < PIECES {
+    confetti.pieces[i] := Piece{
+      x: between(dice, 0, width),
+      y: between(dice, -height, 0),
+      speed_x: between(dice, -30, 30),
+      speed_y: between(dice, 80, 180),
+      color: word_rules::roll(dice, COLORS),
+      visible: true
+    };
+    i := i + 1;
+  }
+}
+
+test "rain starts above the window" {
+  let confetti Confetti;
+  let dice Dice := Dice{seed: 1};
+  rain(&confetti, &dice, 800, 450);
+  let i int := 0;
+  while i < PIECES {
+    assert_true confetti.pieces[i].y < 0.0;
+    i := i + 1;
+  }
+}
+
+func clear(confetti *Confetti) {
+  let i int := 0;
+  while i < PIECES {
+    confetti.pieces[i].visible := false;
+    i := i + 1;
+  }
+}
+
+test "clear hides all the pieces" {
+  let confetti Confetti;
+  let dice Dice := Dice{seed: 1};
+  rain(&confetti, &dice, 800, 450);
+  clear(&confetti);
+  assert_false confetti.pieces[0].visible;
+  assert_false confetti.pieces[PIECES - 1].visible;
+}
+
+func move(piece *Piece, seconds float, pull float) {
+  piece.speed_y := piece.speed_y + pull * seconds;
+  piece.x := piece.x + piece.speed_x * seconds;
+  piece.y := piece.y + piece.speed_y * seconds;
+}
+
+func update_burst(confetti *Confetti, seconds float, height float) {
+  let i int := 0;
+  while i < PIECES {
+    move(&confetti.pieces[i], seconds, GRAVITY);
+    if confetti.pieces[i].y > height {
+      confetti.pieces[i].visible := false;
+    }
+    i := i + 1;
+  }
+}
+
+test "update_burst pulls the pieces down" {
+  let confetti Confetti;
+  confetti.pieces[0] := Piece{speed_y: -100.0, visible: true};
+  update_burst(&confetti, 0.5, 450.0);
+  assert_equal confetti.pieces[0].speed_y, 150.0;
+  assert_true confetti.pieces[0].visible;
+}
+
+test "update_burst hides a piece below the window" {
+  let confetti Confetti;
+  confetti.pieces[0] := Piece{y: 449.0, speed_y: 100.0, visible: true};
+  update_burst(&confetti, 0.5, 450.0);
+  assert_false confetti.pieces[0].visible;
+}
+
+func update_rain(confetti *Confetti, seconds float, height float) {
+  let i int := 0;
+  while i < PIECES {
+    move(&confetti.pieces[i], seconds, 0.0);
+    if confetti.pieces[i].y > height {
+      confetti.pieces[i].y := -10.0;
+    }
+    i := i + 1;
+  }
+}
+
+test "update_rain sends a piece back to the top" {
+  let confetti Confetti;
+  confetti.pieces[0] := Piece{y: 449.0, speed_y: 100.0, visible: true};
+  update_rain(&confetti, 0.5, 450.0);
+  assert_equal confetti.pieces[0].y, -10.0;
+  assert_true confetti.pieces[0].visible;
+}

@@ -46,12 +46,14 @@ order. It is made for a child of about 7: there is no clock and no way to lose.
 | click, or space | play again at the end |
 | escape | close the window |
 
-A wrong letter turns orange and stays where it is. Each word gives a star, and
-the next word comes by itself. A round has 10 words, from 3 letters at the start
-to 7 at the end, chosen at random among 183 usual words. To change the words,
-edit `word_at` in `word_rules.swa`: capital letters without accents, and no word
-whose letters also make another one, such as CHIEN and NICHE. When you add a
-word, change the size of the list and its count, such as `WORDS_OF_3`.
+A wrong letter turns orange and stays where it is. After three mistakes on the
+same letter, the right one turns green and wiggles. Each word gives a star and
+some confetti, and the next word comes by itself. A round has 10 words, from 3
+letters at the start to 7 at the end, chosen at random among 183 usual words. To
+change the words, edit `word_at` in `word_rules.swa`: capital letters without
+accents, and no word whose letters also make another one, such as CHIEN and
+NICHE. When you add a word, change the size of the list and its count, such as
+`WORDS_OF_3`.
 
 ## Files
 
@@ -64,6 +66,7 @@ word, change the size of the list and its count, such as `WORDS_OF_3`.
 - `pong.swa` reads the keyboard and draws.
 - `word_rules.swa` is the word game without a window: the words, the mixing and
   the stars. `swa test examples/raylib/word_rules.swa` does not need raylib.
+- `confetti.swa` moves the pieces of confetti, also without a window.
 - `font.swa` loads the letters of Andika and draws text with them.
 - `words.swa` reads the mouse and the keyboard, and draws the word game.
 
