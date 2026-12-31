@@ -540,8 +540,8 @@ TEST_F(JITOutputTest, Print_Float_Infinity) {
   std::string program = R"(
     dialect:english;
     start() int {
-      let nothing float := 0.0;
-      print(1.0 / nothing, -1.0 / nothing);
+      let huge float := 300000000000000000000000000000000000000.0 * 10.0;
+      print(huge, -huge);
       return 0;
     }
   )";

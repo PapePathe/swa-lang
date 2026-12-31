@@ -521,7 +521,57 @@ void TypeCheckVisitor::Visit(DivExpr *expr) {
   }
 
   expr->datatype = arithmeticType(expr->Left.get(), expr->Right.get());
+  checkDivisor(expr);
 }
+
+struct NumberType {
+  std::string module;
+  TokenType keyword;
+};
+
+static NumberType numberType(TypeKind kind) {
+  switch (kind) {
+  case TypeKind::Byte:
+    return {"bytes", TokenType::BYTE};
+  case TypeKind::Int64:
+    return {"int64s", TokenType::INT64};
+  case TypeKind::Float:
+    return {"floats", TokenType::FLOAT};
+  default:
+    return {"ints", TokenType::INT};
+  }
+}
+
+void TypeCheckVisitor::checkDivisor(const DivExpr *expr) {
+  if (mayDivideByAnything) {
+    return;
+  }
+
+  const auto *divisor = expr->Right.get();
+  const auto numbers = knownNumbers(divisor);
+  if (!numbers) {
+    const auto *type = expr->datatype.get();
+    if (type->GetKind() == TypeKind::Array) {
+      errors.push_back(UnknownDivisorOfArray(
+          divisor->span, numberType(elementType(type)->GetKind()).module));
+    } else {
+      const auto [module, keyword] = numberType(type->GetKind());
+      errors.push_back(UnknownDivisor(divisor->span, module, keyword));
+    }
+    return;
+  }
+
+  const auto contains = [&numbers](const KnownNumber &number) {
+    return std::find(numbers->begin(), numbers->end(), number) !=
+           numbers->end();
+  };
+  if (contains(int64_t{0}) || contains(0.0F)) {
+    errors.push_back(DivisionByZero(divisor->span));
+  } else if (contains(int64_t{-1})) {
+    errors.push_back(DivisionByMinusOne(expr->span));
+  }
+}
+
 void TypeCheckVisitor::Visit(EqExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, "=");
 }
@@ -567,6 +617,7 @@ void TypeCheckVisitor::Visit(IdExpr *expr) {
     log("Visit IdExpr type " + sym->type->GetName());
     expr->datatype = sym->type.get()->Clone();
     expr->Constant = sym->constant;
+    expr->ConstantValue = sym->constant ? sym->initExpr : nullptr;
     if (sym->errorVariable && !assigning) {
       errorVariables[*sym->errorVariable].checked = true;
     }
@@ -1190,9 +1241,11 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
 
   lists = {};
   currentModule = expr->Module;
+  mayDivideByAnything = expr->MayDivideByAnything;
   ++functionDepth;
   expr->Body->Accept(*this);
   --functionDepth;
+  mayDivideByAnything = false;
   currentModule.clear();
 
   if (proto.Ret->GetKind() != TypeKind::Void &&

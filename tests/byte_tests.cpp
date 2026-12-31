@@ -415,7 +415,7 @@ TEST_F(JITOutputTest, Bytes_Are_Never_Negative) {
       number := 100;
       memcpy(&small, &number, 1);
       print(big < small, big <= small, big > small, big >= small);
-      print_f(" %d %d", big, big / small);
+      print_f(" %d %d", big, big / 'd');
       return 0;
     }
   )";
@@ -434,7 +434,7 @@ TEST_F(JITOutputTest, Bytes_In_Arrays_Are_Never_Negative) {
       memcpy(&big, &number, 1);
       number := 100;
       memcpy(&small, &number, 1);
-      let half [2]byte := [big, small] / small;
+      let half [2]byte := [big, small] / 'd';
       print_f("%d %d", half[0], half[1]);
       return 0;
     }
