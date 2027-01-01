@@ -610,7 +610,7 @@ SwaSymbol *TypeCheckVisitor::localVariable(const std::string &name) const {
 }
 
 void TypeCheckVisitor::learn(const Expr *condition, bool outcome,
-                             ListOwnership &state) {
+                             FlowState &state) {
   if (const auto *opposite = dynamic_cast<const UnaryNotExpr *>(condition)) {
     learn(opposite->Right.get(), !outcome, state);
     return;
@@ -675,8 +675,8 @@ void TypeCheckVisitor::forgetValue(const std::string &name) {
     variable->initExpr = nullptr;
   }
   if (variable->compared) {
-    lists.impossibleValues.erase({*variable->compared, 0});
-    lists.impossibleValues.erase({*variable->compared, -1});
+    flow.impossibleValues.erase({*variable->compared, 0});
+    flow.impossibleValues.erase({*variable->compared, -1});
   }
 }
 
@@ -690,7 +690,7 @@ bool TypeCheckVisitor::isImpossible(const Expr *variable, int value) const {
   const auto *name = dynamic_cast<const IdExpr *>(variable);
   const auto *symbol = name ? localVariable(name->Name) : nullptr;
   return symbol && symbol->compared &&
-         lists.impossibleValues.count({*symbol->compared, value}) > 0;
+         flow.impossibleValues.count({*symbol->compared, value}) > 0;
 }
 
 void TypeCheckVisitor::Visit(EqExpr *expr) {
@@ -838,12 +838,12 @@ bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
     return true;
   }
 
-  auto unavailable = lists.unavailable.find(*symbol->list);
-  if (unavailable != lists.unavailable.end()) {
+  auto unavailable = flow.lists.unavailable.find(*symbol->list);
+  if (unavailable != flow.lists.unavailable.end()) {
     reportUnavailable(unavailable->second, span);
     return false;
   }
-  if (!lists.renewedInLoop.count(*symbol->list)) {
+  if (!flow.lists.renewedInLoop.count(*symbol->list)) {
     ownedUses.emplace(*symbol->list, span);
   }
   return true;
@@ -879,11 +879,11 @@ void TypeCheckVisitor::giveAway(const Expr *value) {
     return;
   }
   if (auto list = ownedList(value)) {
-    lists.unavailable.emplace(
+    flow.lists.unavailable.emplace(
         *list,
         UnavailableList{UnavailableList::GivenAway, value->datatype->GetKind(),
                         static_cast<const IdExpr *>(value)->Name, value->span,
-                        lists.renewedInLoop.count(*list) > 0});
+                        flow.lists.renewedInLoop.count(*list) > 0});
   }
 }
 
@@ -893,9 +893,9 @@ void TypeCheckVisitor::receiveList(
   if (!symbol.list) {
     return;
   }
-  lists.renew(*symbol.list);
+  flow.lists.renew(*symbol.list);
   if (borrowed) {
-    lists.unavailable.emplace(
+    flow.lists.unavailable.emplace(
         *symbol.list,
         UnavailableList{*borrowed, symbol.type->GetKind(), name, span, true});
   }
@@ -958,20 +958,20 @@ static bool isAlwaysTrue(const Expr *condition) {
 
 void TypeCheckVisitor::Visit(WhileExpr *expr) {
   log("Visit WhileExpr");
-  const ListOwnership before = lists;
-  const ListOwnership enclosingBreak = std::move(listsAtBreak);
-  const ListOwnership enclosingContinue = std::move(listsAtContinue);
+  const FlowState before = flow;
+  const FlowState enclosingBreak = std::move(flowAtBreak);
+  const FlowState enclosingContinue = std::move(flowAtContinue);
   const auto enclosingUses = std::move(ownedUses);
   const size_t firstInnerList = listCount;
-  listsAtBreak = listsAtContinue = ListOwnership{{}, {}, false};
+  flowAtBreak = flowAtContinue = FlowState{false, {}, {}};
   ownedUses.clear();
-  lists.renewedInLoop.clear();
+  flow.lists.renewedInLoop.clear();
   for (const auto &name : expr->ChangedNames) {
     forgetValue(name);
   }
 
   expr->Cond->Accept(*this);
-  ListOwnership after = lists;
+  FlowState after = flow;
   const Type *condType = expr->Cond->datatype.get();
 
   if (condType->GetKind() != TypeKind::DirtyType &&
@@ -979,29 +979,31 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
     errors.push_back(WhileConditionNotBool(expr->Cond->span, condType));
   }
 
-  learn(expr->Cond.get(), true, lists);
+  learn(expr->Cond.get(), true, flow);
   ++loopDepth;
   expr->Body->Accept(*this);
   --loopDepth;
 
-  lists.merge(listsAtContinue);
-  checkLoopLists(before, firstInnerList);
-  listsAtBreak.addPreviousTurn(lists);
-  after.merge(lists);
+  flow.merge(flowAtContinue);
+  if (flow.reachable) {
+    checkLoopLists(before.lists, firstInnerList);
+    flowAtBreak.lists.addPreviousTurn(flow.lists);
+  }
+  after.merge(flow);
   learn(expr->Cond.get(), false, after);
   if (isAlwaysTrue(expr->Cond.get())) {
     after.reachable = false;
   }
-  after.merge(listsAtBreak);
+  after.merge(flowAtBreak);
 
-  lists = std::move(after);
-  lists.renewedInLoop = before.renewedInLoop;
-  listsAtBreak = enclosingBreak;
-  listsAtContinue = enclosingContinue;
-  for (size_t list : before.renewedInLoop) {
+  flow = std::move(after);
+  flow.lists.renewedInLoop = before.lists.renewedInLoop;
+  flowAtBreak = enclosingBreak;
+  flowAtContinue = enclosingContinue;
+  for (size_t list : before.lists.renewedInLoop) {
     ownedUses.erase(list);
-    if (auto entry = lists.unavailable.find(list);
-        entry != lists.unavailable.end()) {
+    if (auto entry = flow.lists.unavailable.find(list);
+        entry != flow.lists.unavailable.end()) {
       entry->second.renewedInLoop = true;
     }
   }
@@ -1010,11 +1012,8 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
 
 void TypeCheckVisitor::checkLoopLists(const ListOwnership &before,
                                       size_t firstInnerList) {
-  if (!lists.reachable) {
-    return;
-  }
-  for (auto entry = lists.unavailable.begin();
-       entry != lists.unavailable.end();) {
+  for (auto entry = flow.lists.unavailable.begin();
+       entry != flow.lists.unavailable.end();) {
     const auto &[list, unavailable] = *entry;
     if (list >= firstInnerList || before.unavailable.count(list)) {
       ++entry;
@@ -1026,7 +1025,7 @@ void TypeCheckVisitor::checkLoopLists(const ListOwnership &before,
         !unavailable.renewedInLoop) {
       errors.push_back(ListGivenInLoop(unavailable.span, unavailable.collection,
                                        unavailable.name));
-      entry = lists.unavailable.erase(entry);
+      entry = flow.lists.unavailable.erase(entry);
       continue;
     }
     if (use != ownedUses.end()) {
@@ -1044,14 +1043,14 @@ void TypeCheckVisitor::ValidateInsideLoop(const Span &span, TokenType keyword) {
 
 void TypeCheckVisitor::Visit(BreakExpr *expr) {
   ValidateInsideLoop(expr->span, TokenType::BREAK);
-  listsAtBreak.merge(lists);
-  lists.reachable = false;
+  flowAtBreak.merge(flow);
+  flow.reachable = false;
 }
 
 void TypeCheckVisitor::Visit(ContinueExpr *expr) {
   ValidateInsideLoop(expr->span, TokenType::CONTINUE);
-  listsAtContinue.merge(lists);
-  lists.reachable = false;
+  flowAtContinue.merge(flow);
+  flow.reachable = false;
 }
 
 bool TypeCheckVisitor::checkAssignable(const Expr *target) {
@@ -1250,15 +1249,15 @@ void TypeCheckVisitor::Visit(IfExpr *expr) {
     errors.push_back(IfConditionNotBool(expr->Cond->span, condType));
   }
 
-  ListOwnership otherwise = lists;
-  learn(expr->Cond.get(), true, lists);
+  FlowState otherwise = flow;
+  learn(expr->Cond.get(), true, flow);
   learn(expr->Cond.get(), false, otherwise);
   expr->Success->Accept(*this);
-  std::swap(lists, otherwise);
+  std::swap(flow, otherwise);
   if (expr->Failure) {
     expr->Failure->Accept(*this);
   }
-  lists.merge(otherwise);
+  flow.merge(otherwise);
 }
 void TypeCheckVisitor::Visit(GTExpr *expr) {
   expr->datatype = ComparisonType(expr->Left, expr->Right, expr->span, ">");
@@ -1369,7 +1368,7 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   const Type *enclosingReturnType = currentReturnType;
   currentReturnType = proto.Ret.get();
 
-  lists = {};
+  flow = {};
   currentModule = expr->Module;
   const auto enclosingAddresses = std::move(addressedNames);
   addressedNames = expr->AddressedNames;
@@ -1518,7 +1517,7 @@ static SwaError incompatibleReturn(const Type *expected, const Expr *value) {
 
 void TypeCheckVisitor::Visit(ReturnExpr *expr) {
   log("Visit ReturnExpr");
-  lists.reachable = false;
+  flow.reachable = false;
   if (!expr->Value) {
     if (currentReturnType && currentReturnType->GetKind() != TypeKind::Void) {
       errors.push_back(MissingReturnValue(expr->span, currentReturnType));
@@ -1816,10 +1815,10 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
 
 void TypeCheckVisitor::Visit(Logical_Or_Expr *expr) {
   expr->Left->Accept(*this);
-  const auto impossibleBefore = lists.impossibleValues;
-  learn(expr->Left.get(), false, lists);
+  const auto impossibleBefore = flow.impossibleValues;
+  learn(expr->Left.get(), false, flow);
   expr->Right->Accept(*this);
-  lists.impossibleValues = impossibleBefore;
+  flow.impossibleValues = impossibleBefore;
   ValidateLogicalOperand(expr->Left.get(), "||");
   ValidateLogicalOperand(expr->Right.get(), "||");
 
@@ -1838,10 +1837,10 @@ void TypeCheckVisitor::ValidateLogicalOperand(const Expr *operand,
 
 void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
   expr->Left->Accept(*this);
-  const auto impossibleBefore = lists.impossibleValues;
-  learn(expr->Left.get(), true, lists);
+  const auto impossibleBefore = flow.impossibleValues;
+  learn(expr->Left.get(), true, flow);
   expr->Right->Accept(*this);
-  lists.impossibleValues = impossibleBefore;
+  flow.impossibleValues = impossibleBefore;
   ValidateLogicalOperand(expr->Left.get(), "&&");
   ValidateLogicalOperand(expr->Right.get(), "&&");
 
@@ -1849,7 +1848,7 @@ void TypeCheckVisitor::Visit(Logical_And_Expr *expr) {
 }
 void TypeCheckVisitor::Visit(Test_Expr *expr) {
   log("Visit Test_Expr " + expr->Name);
-  lists = {};
+  flow = {};
   addressedNames = expr->AddressedNames;
   ++functionDepth;
   expr->Body->Accept(*this);

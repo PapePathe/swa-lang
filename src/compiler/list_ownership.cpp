@@ -10,14 +10,6 @@ void ListOwnership::renew(size_t list) {
 }
 
 void ListOwnership::merge(const ListOwnership &other) {
-  if (!other.reachable) {
-    return;
-  }
-  if (!reachable) {
-    *this = other;
-    return;
-  }
-
   for (const auto &[list, entry] : other.unavailable) {
     auto [known, added] = unavailable.emplace(list, entry);
     if (!added && !entry.renewedInLoop) {
@@ -30,19 +22,9 @@ void ListOwnership::merge(const ListOwnership &other) {
                         other.renewedInLoop.begin(), other.renewedInLoop.end(),
                         std::inserter(renewedInBoth, renewedInBoth.end()));
   renewedInLoop = std::move(renewedInBoth);
-
-  std::set<std::pair<size_t, int>> impossibleInBoth;
-  std::set_intersection(
-      impossibleValues.begin(), impossibleValues.end(),
-      other.impossibleValues.begin(), other.impossibleValues.end(),
-      std::inserter(impossibleInBoth, impossibleInBoth.end()));
-  impossibleValues = std::move(impossibleInBoth);
 }
 
 void ListOwnership::addPreviousTurn(const ListOwnership &previous) {
-  if (!previous.reachable) {
-    return;
-  }
   for (const auto &[list, entry] : previous.unavailable) {
     if (!renewedInLoop.count(list)) {
       unavailable.emplace(list, entry);
