@@ -1,8 +1,8 @@
 {
   "name": "swa-vscode",
   "displayName": "Swa",
-  "description": "Syntax highlighting and Run, Build and Test commands for the Swa programming language, in all its dialects.",
-  "version": "0.2.0",
+  "description": "Syntax highlighting, Run, Build and Test commands and debugging for the Swa programming language, in all its dialects.",
+  "version": "0.3.0",
   "publisher": "papepathe",
   "repository": {
     "type": "git",
@@ -13,7 +13,8 @@
     "vscode": "^1.75.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Debuggers"
   ],
   "main": "./extension.js",
   "capabilities": {
@@ -59,6 +60,13 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "swa.debug",
+        "title": "Debug File",
+        "category": "Swa",
+        "icon": "$(debug-alt)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "swa.test",
         "title": "Test File",
         "category": "Swa",
@@ -81,19 +89,28 @@
           "group": "navigation@1"
         },
         {
-          "command": "swa.test",
+          "command": "swa.debug",
           "when": "isWorkspaceTrusted && resourceLangId == swa",
           "group": "navigation@2"
         },
         {
-          "command": "swa.build",
+          "command": "swa.test",
           "when": "isWorkspaceTrusted && resourceLangId == swa",
           "group": "navigation@3"
+        },
+        {
+          "command": "swa.build",
+          "when": "isWorkspaceTrusted && resourceLangId == swa",
+          "group": "navigation@4"
         }
       ],
       "commandPalette": [
         {
           "command": "swa.run",
+          "when": "editorLangId == swa"
+        },
+        {
+          "command": "swa.debug",
           "when": "editorLangId == swa"
         },
         {
@@ -137,6 +154,10 @@
           "file": {
             "type": "string",
             "description": "The full path of the Swa file"
+          },
+          "output": {
+            "type": "string",
+            "description": "The full path of the executable to build"
           }
         }
       }
@@ -160,6 +181,71 @@
             "file": 1,
             "line": 2,
             "column": 3
+          }
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "swa"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "swa",
+        "label": "Swa",
+        "languages": [
+          "swa"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The Swa file to debug",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The arguments given to the program",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The folder the program runs in. By default, the folder of the file"
+              },
+              "stopAtEntry": {
+                "type": "boolean",
+                "description": "Stop on the first line of the program",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "swa",
+            "request": "launch",
+            "name": "Debug Swa file",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Swa: Debug a file",
+            "description": "Build a Swa file and debug it",
+            "body": {
+              "type": "swa",
+              "request": "launch",
+              "name": "Debug Swa file",
+              "program": "^\"\\${file}\""
+            }
           }
         ]
       }
