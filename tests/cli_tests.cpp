@@ -602,6 +602,48 @@ TEST_F(CliTest, Slice_Of_Structs_Example_Tests) {
                  "  -> \x1B[32m[PASS]\x1B[0m\n");
 }
 
+TEST_F(CliTest, Pong_Example_Compiles) {
+  std::ofstream(dir / "cc") << "#!/bin/sh\nexit 0\n";
+  std::filesystem::permissions(dir / "cc", std::filesystem::perms::owner_all);
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status =
+      run({"build", std::string(SWA_SOURCE_DIR) + "/examples/pong/pong.swa",
+           "-o", "pong"},
+          out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 0);
+  EXPECT_EQ(out, "Building in debug mode...\n"
+                 "Linking executable: pong...\n"
+                 "Successfully generated pong\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Word_Game_Example_Compiles) {
+  std::ofstream(dir / "cc") << "#!/bin/sh\nexit 0\n";
+  std::filesystem::permissions(dir / "cc", std::filesystem::perms::owner_all);
+  std::filesystem::current_path(dir);
+
+  const std::string previousPath = getenv("PATH");
+  setenv("PATH", dir.c_str(), 1);
+  std::string out, err;
+  int status = run(
+      {"build", std::string(SWA_SOURCE_DIR) + "/examples/word_game/words.swa",
+       "-o", "words"},
+      out, err);
+  setenv("PATH", previousPath.c_str(), 1);
+
+  EXPECT_EQ(status, 0);
+  EXPECT_EQ(out, "Building in debug mode...\n"
+                 "Linking executable: words...\n"
+                 "Successfully generated words\n");
+  EXPECT_EQ(err, "");
+}
+
 TEST_F(CliTest, Pong_Example_Rules) {
   std::string out, err;
   EXPECT_EQ(

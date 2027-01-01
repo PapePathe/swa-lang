@@ -30,7 +30,9 @@ swa build examples/pong/pong.swa --release
   not need raylib.
 - `pong.swa` reads the keyboard and draws.
 
-The functions of raylib are called by their own names, such as `DrawText`. The
+A program declares the raylib functions that it calls in a `dep "raylib"` block,
+as at the top of `pong.swa`, and calls them by their own names, such as
+`DrawCircle`. Their declarations are in `std/raylib.swa`, ready to copy. The
 constants and functions written in Swa need the module: `raylib::KEY_UP`,
 `raylib::color(255, 0, 0, 255)`.
 
