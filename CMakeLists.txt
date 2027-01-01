@@ -3,6 +3,10 @@ project(SwaCompiler VERSION 0.0.1)
 
 option(BUILD_TESTING "Build the test suite (requires GoogleTest)" ON)
 
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type of the compiler" FORCE)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT APPLE)
