@@ -1,0 +1,54 @@
+dialect:english;
+
+struct AgesParts {
+  data *byte,
+  count int,
+}
+
+dep "c" {
+  func memmove(ages *map[string]int, same *map[string]int, bytes int) *AgesParts;
+  func free(data *byte);
+}
+
+func release(ages *map[string]int) {
+  let parts *AgesParts := memmove(ages, ages, 0);
+  free(parts.data);
+  parts.data := zero;
+  parts.count := 0;
+}
+
+start() int {
+  let ages map[string]int;
+  ages["Awa"] := 12;
+  ages["Moussa"] := 15;
+  print_f("before release: %d ages\n", size(ages));
+
+  release(&ages);
+  print_f("after release: %d ages\n", size(ages));
+  return 0;
+}
+
+test "release" {
+  let ages map[string]int;
+  ages["Awa"] := 12;
+  release(&ages);
+  assert_equal size(ages), 0;
+}
+
+test "write after release" {
+  let ages map[string]int;
+  ages["Awa"] := 12;
+  release(&ages);
+  ages["Fatou"] := 9;
+  let age int, err error := ages["Fatou"];
+  assert_equal err, zero;
+  assert_equal age, 9;
+  assert_equal size(ages), 1;
+  release(&ages);
+}
+
+test "release an empty map" {
+  let ages map[string]int;
+  release(&ages);
+  assert_equal size(ages), 0;
+}

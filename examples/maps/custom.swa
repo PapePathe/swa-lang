@@ -1,0 +1,179 @@
+dialect:english;
+
+struct Ages {
+  names []string,
+  years []int,
+}
+
+func find(ages *Ages, name string) int {
+  let i int := 0;
+  while i < size(ages.names) {
+    if strings::equal(ages.names[i], name) {
+      return i;
+    }
+    i := i + 1;
+  }
+  return -1;
+}
+
+func has(ages *Ages, name string) bool {
+  return find(ages, name) >= 0;
+}
+
+func set(ages *Ages, name string, years int) error {
+  let place int := find(ages, name);
+  if place >= 0 {
+    ages.years[place] := years;
+    return zero;
+  }
+  let err error := ints::add(&ages.years, years);
+  if err != zero {
+    return err;
+  }
+  err := string_lists::add(&ages.names, name);
+  if err != zero {
+    let last int, undo error := ints::remove_last(&ages.years);
+    if undo != zero {
+      return undo;
+    }
+  }
+  return err;
+}
+
+func get(ages *Ages, name string) (int, error) {
+  let place int := find(ages, name);
+  if place < 0 {
+    return 0, error("this name is not in the map");
+  }
+  return ages.years[place], zero;
+}
+
+func remove(ages *Ages, name string) error {
+  let place int := find(ages, name);
+  if place < 0 {
+    return error("this name is not in the map");
+  }
+  let last_years int, err error := ints::remove_last(&ages.years);
+  if err != zero {
+    return err;
+  }
+  let last_name string, failed error := string_lists::remove_last(&ages.names);
+  if failed != zero {
+    return failed;
+  }
+  if place < size(ages.names) {
+    ages.years[place] := last_years;
+    ages.names[place] := last_name;
+  }
+  return zero;
+}
+
+func release(ages *Ages) {
+  ints::release(&ages.years);
+  string_lists::release(&ages.names);
+}
+
+start() int {
+  let names [3]string := ["Awa", "Moussa", "Fatou"];
+  let years [3]int := [12, 15, 9];
+
+  let ages Ages;
+  let i int := 0;
+  while i < size(names) {
+    let err error := set(&ages, names[i], years[i]);
+    if err != zero {
+      print_f("cannot add %s: %s\n", names[i], string(err));
+      return 1;
+    }
+    i := i + 1;
+  }
+
+  let age int, err error := get(&ages, "Moussa");
+  if err != zero {
+    print_f("cannot find Moussa: %s\n", string(err));
+    return 1;
+  }
+  print_f("Moussa is %d\n", age);
+
+  err := remove(&ages, "Moussa");
+  if err != zero {
+    print_f("cannot remove Moussa: %s\n", string(err));
+    return 1;
+  }
+  age, err := get(&ages, "Moussa");
+  print_f("after remove: %s\n", string(err));
+
+  i := 0;
+  while i < size(ages.names) {
+    print_f("%s is %d\n", ages.names[i], ages.years[i]);
+    i := i + 1;
+  }
+  release(&ages);
+  return 0;
+}
+
+test "set then get" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  let age int, err error := get(&ages, "Awa");
+  assert_equal err, zero;
+  assert_equal age, 12;
+  release(&ages);
+}
+
+test "set replaces the value" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  assert_equal set(&ages, "Awa", 13), zero;
+  assert_equal size(ages.names), 1;
+  assert_equal ages.years[0], 13;
+  release(&ages);
+}
+
+test "get a missing name" {
+  let ages Ages;
+  let age int, err error := get(&ages, "Awa");
+  assert_equal string(err), "this name is not in the map";
+}
+
+test "has" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  assert_equal has(&ages, "Awa"), true;
+  assert_equal has(&ages, "Moussa"), false;
+  release(&ages);
+}
+
+test "remove the first name" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  assert_equal set(&ages, "Moussa", 15), zero;
+  assert_equal remove(&ages, "Awa"), zero;
+  assert_equal has(&ages, "Awa"), false;
+  let age int, err error := get(&ages, "Moussa");
+  assert_equal err, zero;
+  assert_equal age, 15;
+  release(&ages);
+}
+
+test "remove the only name" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  assert_equal remove(&ages, "Awa"), zero;
+  assert_equal size(ages.names), 0;
+  assert_equal size(ages.years), 0;
+  release(&ages);
+}
+
+test "remove a missing name" {
+  let ages Ages;
+  assert_equal string(remove(&ages, "Awa")), "this name is not in the map";
+}
+
+test "release" {
+  let ages Ages;
+  assert_equal set(&ages, "Awa", 12), zero;
+  release(&ages);
+  assert_equal size(ages.names), 0;
+  assert_equal size(ages.years), 0;
+}
