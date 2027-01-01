@@ -127,7 +127,9 @@ public:
 
 class NegativeIndex : public SwaError {
 public:
-  explicit NegativeIndex(Span span) : SwaError(ErrorId::NegativeIndex, span) {}
+  NegativeIndex(Span span, int64_t index)
+      : SwaError(ErrorId::NegativeIndex, span,
+                 {{"index", std::to_string(index)}}) {}
 };
 
 class IndexOutOfBounds : public SwaError {

@@ -848,7 +848,8 @@ TEST_F(JITOutputTest, Error_Array_NegativeIndex) {
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n  --> "
       "swa_source:5:21\n   |\n 5 |           print(arr[-1]);\n   |             "
-      "        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m the index is -1\n"
+      "   | \x1B[1;36mhelp\x1B[0m: the first index is 0\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -1036,7 +1037,8 @@ TEST_F(JITOutputTest, Error_Array_Negative_Constant_Index) {
       "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n  --> "
       "swa_source:6:19\n   |\n 6 |         print(arr[-LAST]);\n   |            "
       "       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^"
-      "\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "\x1B[0m\x1B[1;31m^\x1B[0m the index is -1\n"
+      "   | \x1B[1;36mhelp\x1B[0m: the first index is 0\n\n";
   assertSwaOutput(input, expected_diagnostic);
 }
 
@@ -1101,6 +1103,194 @@ TEST_F(JITOutputTest, Index_Changed_Through_Its_Address_In_A_Loop) {
       }
   )";
   assertSwaOutput(input, "10");
+}
+
+TEST_F(JITOutputTest, Error_Index_That_Is_A_Sum) {
+  std::string input = R"(
+      dialect:english;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        print(row[1 + 2]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n"
+             "  --> swa_source:5:19\n"
+             "   |\n"
+             " 5 |         print(row[1 + 2]);\n"
+             "   |                   "
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             " Index 3 is out of bounds\n"
+             "   | \x1B[1;36mhelp\x1B[0m: Array contains 3 values and valid "
+             "indexes go from 0 to 2\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Error_Index_That_Is_The_Size_Of_The_Array) {
+  std::string input = R"(
+      dialect:english;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        print(row[size(row)]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n"
+             "  --> swa_source:5:19\n"
+             "   |\n"
+             " 5 |         print(row[size(row)]);\n"
+             "   |                   "
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             " Index 3 is out of bounds\n"
+             "   | \x1B[1;36mhelp\x1B[0m: Array contains 3 values and valid "
+             "indexes go from 0 to 2\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Error_Index_That_Is_A_Calculated_Constant) {
+  std::string input = R"(
+      dialect:english;
+      const LAST int := 2 + 3;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        row[LAST] := 4;
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Out of bounds array access\n"
+             "  --> swa_source:6:13\n"
+             "   |\n"
+             " 6 |         row[LAST] := 4;\n"
+             "   |             "
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             " Index 5 is out of bounds\n"
+             "   | \x1B[1;36mhelp\x1B[0m: Array contains 3 values and valid "
+             "indexes go from 0 to 2\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Error_Index_That_Is_A_Negative_Constant) {
+  std::string input = R"(
+      dialect:english;
+      const BEFORE int := 0 - 1;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        print(row[BEFORE]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n"
+             "  --> swa_source:6:19\n"
+             "   |\n"
+             " 6 |         print(row[BEFORE]);\n"
+             "   |                   "
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             " the index is -1\n"
+             "   | \x1B[1;36mhelp\x1B[0m: the first index is 0\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Error_List_Index_That_Is_A_Negative_Constant) {
+  std::string input = R"(
+      dialect:english;
+      const BEFORE int := 0 - 1;
+      start() int {
+        let row []int;
+        print(row[BEFORE]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n"
+             "  --> swa_source:6:19\n"
+             "   |\n"
+             " 6 |         print(row[BEFORE]);\n"
+             "   |                   "
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             "\x1B[1;31m^\x1B[0m"
+             " the index is -1\n"
+             "   | \x1B[1;36mhelp\x1B[0m: the first index is 0\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Error_Index_Variable_That_Is_Negative) {
+  std::string input = R"(
+      dialect:english;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        let i int := -1;
+        print(row[i]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(
+      input, "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n"
+             "  --> swa_source:6:19\n"
+             "   |\n"
+             " 6 |         print(row[i]);\n"
+             "   |                   "
+             "\x1B[1;31m^\x1B[0m"
+             " the index is -1\n"
+             "   | \x1B[1;36mhelp\x1B[0m: the first index is 0\n"
+             "\n");
+}
+
+TEST_F(JITOutputTest, Index_That_Is_The_Last_Of_The_Array) {
+  std::string input = R"(
+      dialect:english;
+      const LAST int := 1 + 1;
+      start() int {
+        let row [3]int := [1, 2, 3];
+        print(row[size(row) - 1], row[LAST], row[LAST - 2]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(input, "3 3 1");
+}
+
+TEST_F(JITOutputTest, Index_That_Is_A_Global_Changed_Later_In_The_File) {
+  std::string input = R"(
+      dialect:english;
+      let i int := 5;
+      start() int {
+        let row [2]int := [10, 20];
+        set();
+        print(row[i]);
+        return 0;
+      }
+      func set() {
+        i := 1;
+      }
+  )";
+  assertSwaOutput(input, "20");
 }
 
 TEST_F(JITOutputTest, Error_Array_DeepIndex_OutOfBounds) {
