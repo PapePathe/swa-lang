@@ -6,6 +6,7 @@
 #include <compiler/driver.h>
 #include <compiler/flow_state.h>
 #include <errors/error.h>
+#include <functional>
 #include <iostream>
 
 #include <llvm/IR/DIBuilder.h>
@@ -76,6 +77,12 @@ private:
   bool checkAssignable(const Expr *target);
   void declareStruct(StructDefExpr *definition);
   bool checkNotParameter(const Expr *value, Span span);
+  size_t lifetimeOf(const IdExpr *variable) const;
+  void checkAddresses(
+      const Expr *value, size_t lifetime,
+      const std::function<SwaError(Span, const std::string &)> &error);
+  void checkReturnedAddresses(const Expr *value);
+  void checkStoredAddresses(const Expr *value, const Expr *target);
   const StructDefExpr *findStruct(const std::string &name, Span span);
   const TypeTuple *evaluateTuple(std::unique_ptr<Expr> &value,
                                  const std::vector<const Type *> &expected);

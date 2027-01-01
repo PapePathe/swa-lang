@@ -359,6 +359,26 @@ public:
                   {"type", TypeInCode{typeCopy(type)}}}) {}
 };
 
+class AddressReturned : public SwaError {
+public:
+  AddressReturned(Span span, const std::string &name)
+      : SwaError(ErrorId::AddressReturned, span, {{"name", name}}) {}
+};
+
+class AddressOutlivesBlock : public SwaError {
+public:
+  AddressOutlivesBlock(Span span, const std::string &name,
+                       const std::string &holder)
+      : SwaError(ErrorId::AddressOutlivesBlock, span,
+                 {{"name", name}, {"holder", holder}}) {}
+};
+
+class AddressOutlivesFunction : public SwaError {
+public:
+  AddressOutlivesFunction(Span span, const std::string &name)
+      : SwaError(ErrorId::AddressOutlivesFunction, span, {{"name", name}}) {}
+};
+
 class MapReadWithoutError : public SwaError {
 public:
   explicit MapReadWithoutError(Span span)

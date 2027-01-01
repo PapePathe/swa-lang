@@ -5,6 +5,7 @@
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -103,6 +104,19 @@ llvm::Type *SymbolTable::lookupType(const std::string &name) {
 }
 
 SymbolTable *SymbolTable::getParent() const { return Parent; }
+
+size_t SymbolTable::depthOf(const std::string &name) const {
+  const auto *scope = this;
+  while (scope && !scope->findInScope(name)) {
+    scope = scope->Parent;
+  }
+
+  size_t depth = 0;
+  for (; scope; scope = scope->Parent) {
+    ++depth;
+  }
+  return depth;
+}
 
 void SymbolTable::registerForCleanup(std::string &name, llvm::Value *ptr) {
   // trach which variable holds this resource

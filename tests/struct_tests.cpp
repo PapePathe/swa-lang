@@ -676,3 +676,387 @@ TEST_F(JITOutputTest, French_Error_Unknown_Field) {
 
   assertSwaOutput(program, expected_diagnostic);
 }
+
+TEST_F(JITOutputTest, Error_Return_Address_Of_Variable) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    func make() *Box {
+      let b Box := Box{count: 7};
+      return &b;
+    }
+    start() int {
+      let p *Box := make();
+      print(p.count);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The function returns a pointer to its own variable b\n"
+      "  --> swa_source:6:14\n"
+      "   |\n"
+      " 6 |       return &b;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the value itself, without a pointer\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Return_Address_Of_Variable) {
+  std::string program = R"(
+    dialecte:french;
+    structure Boite { nombre entier }
+    fonction creer() *Boite {
+      variable b Boite := Boite{nombre: 7};
+      retourner &b;
+    }
+    demarrer() entier {
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: la fonction retourne un pointeur vers sa propre variable b\n"
+      "  --> swa_source:6:17\n"
+      "   |\n"
+      " 6 |       retourner &b;\n"
+      "   |                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b disparaît à la fin de la fonction\n"
+      "   | \x1B[1;36maide\x1B[0m: retournez la valeur elle-même, sans pointeur\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Address_Of_Part_Of_Variable) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    struct Shelf { boxes [2]Box }
+    func make() *Box {
+      let shelf Shelf;
+      return &shelf.boxes[1];
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The function returns a pointer to its own variable shelf\n"
+      "  --> swa_source:7:14\n"
+      "   |\n"
+      " 7 |       return &shelf.boxes[1];\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m shelf is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the value itself, without a pointer\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Address_Of_Parameter) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    func same(b Box) *Box {
+      return &b;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The function returns a pointer to its own variable b\n"
+      "  --> swa_source:5:14\n"
+      "   |\n"
+      " 5 |       return &b;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the value itself, without a pointer\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Address_In_Struct) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    struct Holder { box *Box }
+    func make() Holder {
+      let b Box;
+      return Holder{box: &b};
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The function returns a pointer to its own variable b\n"
+      "  --> swa_source:7:26\n"
+      "   |\n"
+      " 7 |       return Holder{box: &b};\n"
+      "   |                          \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the value itself, without a pointer\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Return_Address_With_Error) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    func make() (*Box, error) {
+      let b Box;
+      return &b, zero;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The function returns a pointer to its own variable b\n"
+      "  --> swa_source:6:14\n"
+      "   |\n"
+      " 6 |       return &b, zero;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: return the value itself, without a pointer\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Pointer_Outlives_Variable_Of_Loop) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    start() int {
+      let first Box := Box{count: 1};
+      let p *Box := &first;
+      let i int := 0;
+      while i < 2 {
+        let inner Box := Box{count: i + 10};
+        if i = 0 { p := &inner; }
+        i := i + 1;
+      }
+      print(p.count);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The pointer lives longer than the variable inner\n"
+      "  --> swa_source:10:25\n"
+      "   |\n"
+      " 10 |         if i = 0 { p := &inner; }\n"
+      "   |                         \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m inner is gone at the end of its block\n"
+      "   | \x1B[1;36mhelp\x1B[0m: declare inner in the same block as p\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Pointer_Outlives_Variable_Of_Block) {
+  std::string program = R"(
+    dialecte:french;
+    structure Boite { nombre entier }
+    demarrer() entier {
+      variable premiere Boite;
+      variable p *Boite := &premiere;
+      si vrai {
+        variable b Boite;
+        p := &b;
+      }
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: le pointeur vit plus longtemps que la variable b\n"
+      "  --> swa_source:9:14\n"
+      "   |\n"
+      " 9 |         p := &b;\n"
+      "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b disparaît à la fin de son bloc\n"
+      "   | \x1B[1;36maide\x1B[0m: déclarez b dans le même bloc que p\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Field_Outlives_Variable_Of_Block) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    struct Holder { box *Box }
+    start() int {
+      let holder Holder;
+      if true {
+        let b Box;
+        holder.box := &b;
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The pointer lives longer than the variable b\n"
+      "  --> swa_source:9:23\n"
+      "   |\n"
+      " 9 |         holder.box := &b;\n"
+      "   |                       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone at the end of its block\n"
+      "   | \x1B[1;36mhelp\x1B[0m: declare b in the same block as holder\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Caller_Keeps_Address_Of_Variable) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    struct Holder { box *Box }
+    func fill(holder *Holder) {
+      let b Box;
+      holder.box := &b;
+    }
+    start() int {
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31mtype check error\x1B[0m: The pointer lives longer than the variable b\n"
+      "  --> swa_source:7:21\n"
+      "   |\n"
+      " 7 |       holder.box := &b;\n"
+      "   |                     \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b is gone when the function ends\n"
+      "   | \x1B[1;36mhelp\x1B[0m: take a pointer to b as parameter, so that it belongs to the caller\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Caller_Keeps_Address_Of_Variable) {
+  std::string program = R"(
+    dialecte:french;
+    structure Boite { nombre entier }
+    structure Etagere { boite *Boite }
+    fonction remplir(etagere *Etagere) {
+      variable b Boite;
+      etagere.boite := &b;
+    }
+    demarrer() entier {
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur de type\x1B[0m: le pointeur vit plus longtemps que la variable b\n"
+      "  --> swa_source:7:24\n"
+      "   |\n"
+      " 7 |       etagere.boite := &b;\n"
+      "   |                        \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m b disparaît à la fin de la fonction\n"
+      "   | \x1B[1;36maide\x1B[0m: prenez un pointeur vers b en paramètre, pour que la variable appartienne à l'appelant\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Pointer_To_Variable_Of_Outer_Block) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    start() int {
+      let first Box := Box{count: 1};
+      let second Box := Box{count: 2};
+      let p *Box := &first;
+      if true {
+        p := &second;
+      }
+      print(p.count);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2");
+}
+
+TEST_F(JITOutputTest, Pointer_In_The_Block_Of_Its_Variable) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    start() int {
+      if true {
+        let first Box := Box{count: 1};
+        let second Box := Box{count: 2};
+        let p *Box := &first;
+        p := &second;
+        print(p.count);
+      }
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2");
+}
+
+TEST_F(JITOutputTest, Pointer_Parameter_Takes_Address_Of_Variable) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    func read(p *Box) int {
+      let b Box := Box{count: 5};
+      p := &b;
+      return p.count;
+    }
+    start() int {
+      let first Box;
+      print(read(&first), first.count);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5 0");
+}
+
+TEST_F(JITOutputTest, Return_Address_In_List_Parameter) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    func second(boxes []Box) *Box {
+      return &boxes[1];
+    }
+    start() int {
+      let boxes [2]Box := [Box{count: 1}, Box{count: 2}];
+      let p *Box := second(boxes);
+      print(p.count);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2");
+}
+
+TEST_F(JITOutputTest, Return_Address_In_Struct_Of_Caller) {
+  std::string program = R"(
+    dialect:english;
+    struct Box { count int }
+    struct Shelf { boxes [2]Box }
+    func second(shelf *Shelf) *Box {
+      return &shelf.boxes[1];
+    }
+    start() int {
+      let shelf Shelf;
+      shelf.boxes[1].count := 4;
+      let p *Box := second(&shelf);
+      print(p.count);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4");
+}
