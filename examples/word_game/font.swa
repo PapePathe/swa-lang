@@ -1,5 +1,23 @@
 dialect:english;
 
+dep "raylib" {
+  func rlBegin(shape int);
+  func rlEnd();
+  func rlColor4f(red float, green float, blue float, alpha float);
+  func rlVertex2f(x float, y float);
+  func rlTexCoord2f(x float, y float);
+  func rlSetTexture(texture int);
+  func rlLoadTexture(pixels *int, width int, height int, format int,
+                     smaller_copies int) int;
+  func rlTextureParameters(texture int, name int, value int);
+  func FileExists(path string) bool;
+  func LoadFileData(path string, bytes *int) *byte;
+  func UnloadFileData(data *byte);
+  func LoadFontData(data *byte, bytes int, height int, letters *int, count int,
+                    kind int, found *int) *RaylibGlyphs;
+  func UnloadFontData(glyphs *RaylibGlyphs, count int);
+}
+
 const FILE string := "fonts/Kalam-Bold.ttf";
 
 const FIRST_LETTER int := 32;

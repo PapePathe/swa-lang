@@ -1,5 +1,32 @@
 dialect:english;
 
+dep "raylib" {
+  func SetTraceLogLevel(level int);
+  func SetConfigFlags(flags int);
+  func InitWindow(width int, height int, title string);
+  func CloseWindow();
+  func WindowShouldClose() bool;
+  func SetTargetFPS(frames int);
+  func GetFrameTime() float;
+  func IsKeyPressed(key int) bool;
+  func GetCharPressed() int;
+  func IsMouseButtonPressed(button int) bool;
+  func GetRandomValue(low int, high int) int;
+  func BeginDrawing();
+  func EndDrawing();
+  func ClearBackground(paint int);
+  func DrawRectangle(x int, y int, width int, height int, paint int);
+  func rlPushMatrix();
+  func rlPopMatrix();
+  func rlBegin(shape int);
+  func rlEnd();
+  func rlColor4f(red float, green float, blue float, alpha float);
+  func rlVertex2f(x float, y float);
+  func FileExists(path string) bool;
+  func ChangeDirectory(path string) int;
+  func GetApplicationDirectory() string;
+}
+
 const WIDTH int := 800;
 const HEIGHT int := 450;
 
