@@ -334,7 +334,9 @@ static const Messages ENGLISH = {
           "index it"}},
         {ErrorId::IndexNotInt,
          {"Array index must be of type int or int64", "", ""}},
-        {ErrorId::NegativeIndex, {"Array index must be positive", "", ""}},
+        {ErrorId::NegativeIndex,
+         {"Array index must be positive", "the index is {index}",
+          "the first index is 0"}},
         {ErrorId::IndexOutOfBounds,
          {"Out of bounds array access", "Index {index} is out of bounds",
           "Array contains {size} values and valid indexes go from 0 to "
@@ -773,7 +775,8 @@ static const Messages FRENCH = {
         {ErrorId::IndexNotInt,
          {"l'indice d'un tableau doit être un entier ou un entier64", "", ""}},
         {ErrorId::NegativeIndex,
-         {"l'indice d'un tableau ne peut pas être négatif", "", ""}},
+         {"l'indice d'un tableau ne peut pas être négatif",
+          "l'indice est {index}", "le premier indice est 0"}},
         {ErrorId::IndexOutOfBounds,
          {"indice en dehors du tableau", "l'indice {index} n'existe pas",
           "La taille du tableau est {size}, et ses indices vont de 0 à "

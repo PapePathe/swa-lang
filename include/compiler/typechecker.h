@@ -66,6 +66,7 @@ private:
                           const std::string &opName);
   SwaSymbol *localVariable(const std::string &name) const;
   void learn(const Expr *condition, bool outcome, ListOwnership &state);
+  std::optional<int64_t> knownIndex(const Expr *index) const;
   void forgetValue(const std::string &name);
   void forgetValue(const Expr *target);
   bool isImpossible(const Expr *variable, int value) const;

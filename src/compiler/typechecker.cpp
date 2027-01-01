@@ -2020,6 +2020,23 @@ std::unique_ptr<Type> TypeCheckVisitor::ComparisonType(
   return std::make_unique<TypeDirty>(span);
 }
 
+std::optional<int64_t> TypeCheckVisitor::knownIndex(const Expr *index) const {
+  const Expr *value = index;
+  const auto *name = dynamic_cast<const IdExpr *>(index);
+  if (name && !name->Constant) {
+    const auto *variable = localVariable(name->Name);
+    if (!variable || !variable->initExpr ||
+        addressedNames.count(name->Name) > 0) {
+      return std::nullopt;
+    }
+    value = variable->initExpr;
+  }
+
+  const auto numbers = calculateConstant(value);
+  return numbers ? std::optional(std::get<int64_t>(numbers->front()))
+                 : std::nullopt;
+}
+
 static SwaError outOfBounds(Span span, size_t index, size_t size) {
   if (size == 0) {
     return IndexInEmptyArray(span, index);
@@ -2095,47 +2112,16 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     return;
   }
 
-  const auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr->Index.get());
-  const auto known = minus ? calculateConstant(minus) : std::nullopt;
-  if (known && std::get<int64_t>(known->front()) < 0) {
-    errors.push_back(NegativeIndex(expr->Index->span));
-    expr->datatype = std::make_unique<TypeDirty>(expr->span);
-    return;
-  }
-
-  if (auto num = dynamic_cast<NumberExpr *>(expr->Index.get())) {
-    if (num->Value < 0) {
-      log("Array_Access_Expr Index is a negative number");
-      errors.push_back(NegativeIndex(expr->Index->span));
+  if (const auto index = knownIndex(expr->Index.get())) {
+    const auto *array =
+        dynamic_cast<const TypeArray *>(expr->Array->datatype.get());
+    const bool negative = *index < 0;
+    if (negative || (array && *index >= array->Size)) {
+      errors.push_back(
+          negative ? SwaError(NegativeIndex(expr->Index->span, *index))
+                   : outOfBounds(expr->Index->span, *index, array->Size));
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
-    }
-
-    auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
-
-    if (arr && num->Value >= arr->Size) {
-      errors.push_back(outOfBounds(expr->Index->span, num->Value, arr->Size));
-      expr->datatype = std::make_unique<TypeDirty>(expr->span);
-      return;
-    }
-  }
-
-  if (auto id = dynamic_cast<IdExpr *>(expr->Index.get());
-      id && addressedNames.count(id->Name) == 0) {
-    try {
-      auto sym = driver->currentSymbols->lookupSwaSymbol(id->Name);
-
-      if (auto num = dynamic_cast<NumberExpr *>(sym->initExpr)) {
-        auto arr = dynamic_cast<TypeArray *>(expr->Array->datatype.get());
-
-        if (arr && num->Value >= 0 && num->Value >= arr->Size) {
-          errors.push_back(
-              outOfBounds(expr->Index->span, num->Value, arr->Size));
-          expr->datatype = std::make_unique<TypeDirty>(expr->span);
-          return;
-        }
-      }
-    } catch (std::exception err) {
     }
   }
 
