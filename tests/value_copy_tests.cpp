@@ -492,3 +492,22 @@ TEST_F(JITOutputTest, Map_Argument_Next_To_Its_Pointer) {
 
   assertSwaOutput(program, "36");
 }
+
+TEST_F(JITOutputTest, Copy_With_A_Function_Named_Exit) {
+  std::string program = R"(
+    dialect:english;
+    func exit(message string, code int) int {
+      print(message);
+      return code;
+    }
+    start() int {
+      let a []int;
+      if ints::add(&a, 7) != zero { return 1; }
+      let b []int := a;
+      print(b[0], "");
+      return exit("bye", 0);
+    }
+  )";
+
+  assertSwaOutput(program, "7 bye");
+}

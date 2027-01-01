@@ -1,0 +1,66 @@
+dialect:english;
+
+dep "c" {
+  func malloc(length int64) *byte;
+  func memcpy(to *byte, from *byte, length int64) *byte;
+  func memset(data *byte, value int, length int64) *byte;
+  func memcmp(left *byte, right *byte, length int64) int;
+  func free(data *byte);
+  func fdopen(number int, mode string) *byte;
+  func fputs(text string, file *byte) int;
+  func exit(code int);
+}
+
+func copy(data *byte, length int64) (*byte, error) {
+  if length = 0 {
+    return zero, zero;
+  }
+  let result *byte := malloc(length);
+  if result = zero {
+    return zero, error("there is no memory left");
+  }
+  return memcpy(result, data, length), zero;
+}
+
+test "copy has the same bytes" {
+  let letters *byte := memset(malloc(8), 65, 8);
+  let other *byte, err error := copy(letters, 8);
+  assert_equal err, zero;
+  assert_equal memcmp(other, letters, 8), 0;
+  free(other);
+  free(letters);
+}
+
+test "copy does not change with the original" {
+  let letter byte := 'A';
+  let other *byte, err error := copy(&letter, 1);
+  letter := 'E';
+  assert_equal err, zero;
+  assert_not_equal memcmp(other, &letter, 1), 0;
+  free(other);
+}
+
+test "copy of nothing" {
+  let letter byte := 'A';
+  let other *byte, err error := copy(&letter, 0);
+  assert_equal err, zero;
+  assert_equal other = zero, true;
+}
+
+test "copy without enough memory" {
+  let letter byte := 'A';
+  let other *byte, err error := copy(&letter, 1000000000000000000);
+  assert_equal string(err), "there is no memory left";
+  assert_equal other = zero, true;
+}
+
+func copy_or_stop(data *byte, length int64) *byte {
+  let result *byte, err error := copy(data, length);
+  if err != zero {
+    let errors *byte := fdopen(2, "w");
+    fputs(string(err), errors);
+    fputs("\n", errors);
+    exit(1);
+  }
+  return result;
+}
