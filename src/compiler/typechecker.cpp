@@ -805,6 +805,105 @@ static const Expr *storageRoot(const Expr *target) {
   }
 }
 
+struct Holder {
+  const IdExpr *variable;
+  bool throughPointer;
+};
+
+static Holder holderOf(const Expr *target) {
+  bool throughPointer = false;
+  while (true) {
+    if (const auto *access = dynamic_cast<const Array_Access_Expr *>(target)) {
+      target = access->Array.get();
+    } else if (const auto *field =
+                   dynamic_cast<const FieldAccessExpr *>(target)) {
+      target = field->Object.get();
+    } else {
+      return {dynamic_cast<const IdExpr *>(target), throughPointer};
+    }
+    throughPointer =
+        throughPointer || target->datatype->GetKind() == TypeKind::Pointer;
+  }
+}
+
+static void
+forEachAddress(const Expr *value,
+               const std::function<void(const AddressOfExpr *)> &visit) {
+  if (const auto *address = dynamic_cast<const AddressOfExpr *>(value)) {
+    visit(address);
+  } else if (const auto *literal =
+                 dynamic_cast<const StructLiteralExpr *>(value)) {
+    for (const auto &field : literal->Fields) {
+      forEachAddress(field.Value.get(), visit);
+    }
+  } else if (const auto *array = dynamic_cast<const Array_Init_Expr *>(value)) {
+    for (const auto &element : array->Elements) {
+      forEachAddress(element.get(), visit);
+    }
+  } else if (const auto *tuple = dynamic_cast<const TupleExpr *>(value)) {
+    for (const auto &element : tuple->Values) {
+      forEachAddress(element.get(), visit);
+    }
+  }
+}
+
+static const IdExpr *addressedVariable(const AddressOfExpr *address) {
+  return address->datatype->GetKind() == TypeKind::DirtyType
+             ? nullptr
+             : dynamic_cast<const IdExpr *>(storageRoot(address->Target.get()));
+}
+
+size_t TypeCheckVisitor::lifetimeOf(const IdExpr *variable) const {
+  const size_t depth = driver->currentSymbols->depthOf(variable->Name);
+  if (depth == globals->depthOf(variable->Name)) {
+    return 0;
+  }
+  const auto *symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
+  if (!symbol->parameter) {
+    return depth;
+  }
+  return isCollection(variable->datatype.get()) ? 0 : depth + 1;
+}
+
+void TypeCheckVisitor::checkAddresses(
+    const Expr *value, size_t lifetime,
+    const std::function<SwaError(Span, const std::string &)> &error) {
+  forEachAddress(value, [&](const AddressOfExpr *address) {
+    const auto *variable = addressedVariable(address);
+    if (variable && lifetimeOf(variable) > lifetime) {
+      errors.push_back(error(address->span, variable->Name));
+    }
+  });
+}
+
+void TypeCheckVisitor::checkReturnedAddresses(const Expr *value) {
+  checkAddresses(value, 0, [](Span span, const std::string &name) {
+    return AddressReturned(span, name);
+  });
+}
+
+void TypeCheckVisitor::checkStoredAddresses(const Expr *value,
+                                            const Expr *target) {
+  const Holder holder = holderOf(target);
+  if (!holder.variable) {
+    return;
+  }
+
+  const std::string &holderName = holder.variable->Name;
+  const auto *symbol = driver->currentSymbols->lookupSwaSymbol(holderName);
+  if (symbol->parameter && (holder.throughPointer ||
+                            isCollection(holder.variable->datatype.get()))) {
+    checkAddresses(value, 0, [](Span span, const std::string &name) {
+      return AddressOutlivesFunction(span, name);
+    });
+    return;
+  }
+  checkAddresses(value, lifetimeOf(holder.variable),
+                 [&](Span span, const std::string &name) {
+                   return AddressOutlivesBlock(span, name, holderName);
+                 });
+}
+
 bool TypeCheckVisitor::checkNotParameter(const Expr *value, Span span) {
   auto *variable = dynamic_cast<const IdExpr *>(value);
   if (!variable || !isCollection(variable->datatype.get())) {
@@ -966,6 +1065,7 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
     return;
   }
   checkMapChange(expr->Target.get());
+  checkStoredAddresses(expr->Value.get(), expr->Target.get());
 }
 
 void TypeCheckVisitor::checkMapChange(const Expr *target) {
@@ -1049,6 +1149,9 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
           incompatibleType(expected, tuple->Types[i].get(), target->span));
     }
     checkMapChange(target);
+    if (const auto *values = dynamic_cast<TupleExpr *>(expr->Value.get())) {
+      checkStoredAddresses(values->Values[i].get(), target);
+    }
   }
 }
 
@@ -1395,6 +1498,7 @@ void TypeCheckVisitor::Visit(ReturnExpr *expr) {
     return;
   }
 
+  checkReturnedAddresses(expr->Value.get());
   if (auto *values = dynamic_cast<TupleExpr *>(expr->Value.get())) {
     auto *tuple = currentReturnType->GetKind() == TypeKind::Tuple
                       ? static_cast<const TypeTuple *>(currentReturnType)

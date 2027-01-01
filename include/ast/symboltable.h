@@ -7,6 +7,7 @@
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
@@ -58,6 +59,7 @@ public:
   SwaSymbol *lookupSwaSymbol(const std::string &name);
   SwaSymbol *lookupSwaFunc(const std::string &name);
   SymbolTable *getParent() const;
+  size_t depthOf(const std::string &name) const;
 
   SymbolTable *CreateChild() {
     auto child = std::make_unique<SymbolTable>(this);
