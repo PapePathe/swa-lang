@@ -4,7 +4,7 @@
 #include <ast/symboltable.h>
 #include <ast/visitor.h>
 #include <compiler/driver.h>
-#include <compiler/list_ownership.h>
+#include <compiler/flow_state.h>
 #include <errors/error.h>
 #include <iostream>
 
@@ -47,9 +47,9 @@ private:
   };
   std::vector<ErrorVariable> errorVariables;
   std::vector<SwaError> thrownAwayErrors;
-  ListOwnership lists;
-  ListOwnership listsAtBreak;
-  ListOwnership listsAtContinue;
+  FlowState flow;
+  FlowState flowAtBreak;
+  FlowState flowAtContinue;
   std::map<size_t, Span> ownedUses;
   size_t listCount = 0;
   bool assigning = false;
@@ -65,7 +65,7 @@ private:
                           std::unique_ptr<Expr> &right, const Span &span,
                           const std::string &opName);
   SwaSymbol *localVariable(const std::string &name) const;
-  void learn(const Expr *condition, bool outcome, ListOwnership &state);
+  void learn(const Expr *condition, bool outcome, FlowState &state);
   std::optional<int64_t> knownIndex(const Expr *index) const;
   void forgetValue(const std::string &name);
   void forgetValue(const Expr *target);
