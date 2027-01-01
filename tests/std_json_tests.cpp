@@ -9,7 +9,9 @@
 TEST_F(CliTest, Json_Test_Blocks) {
   std::string out, err;
   EXPECT_EQ(
-      run({"test", std::string(SWA_SOURCE_DIR) + "/std/json.swa"}, out, err), 0)
+      run({"test", std::string(SWA_SOURCE_DIR) + "/tests/std/json_tests.swa"},
+          out, err),
+      0)
       << out << err;
 }
 
