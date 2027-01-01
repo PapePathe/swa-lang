@@ -103,6 +103,7 @@ enum class ErrorId {
   NegativeIndex,
   IndexOutOfBounds,
   IndexOutsideList,
+  EmptyPointer,
   IndexInEmptyArray,
   EmptyArrayLiteral,
   MixedArrayLiteral,

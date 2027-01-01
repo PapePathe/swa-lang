@@ -469,6 +469,9 @@ std::unique_ptr<Expr> Parser::parseFieldAccess(std::unique_ptr<Expr> object) {
   expect(TokenType::DOT);
   auto field = expect(TokenType::IDENTIFIER);
   auto span = Span::merge(object->span, field.span);
+  if (!firstAccess) {
+    firstAccess = span;
+  }
   return std::make_unique<FieldAccessExpr>(std::move(object), field.value,
                                            field.span, span);
 }
@@ -483,8 +486,8 @@ std::unique_ptr<Expr> Parser::parseArrayAccess(std::unique_ptr<Expr> sequence) {
       expect(TokenType::CLOSE_BRACKET, [](Span s) { return UnclosedIndex(s); });
 
   s.end = lasttok.span.end;
-  if (!firstIndex) {
-    firstIndex = s;
+  if (!firstAccess) {
+    firstAccess = s;
   }
 
   return std::make_unique<Array_Access_Expr>(std::move(sequence),

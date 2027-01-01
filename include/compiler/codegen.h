@@ -99,6 +99,7 @@ private:
   llvm::Function *printAnyFunction();
   llvm::Function *libraryFunction(const std::string &library,
                                   const std::string &name);
+  void checkPointer(llvm::Value *pointer, Span span);
   void checkIndex(llvm::Value *index, llvm::Value *size, Span span);
   llvm::Constant *mapShape(const TypeMap *map);
   llvm::Value *mapAddress(Expr *map);

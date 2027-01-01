@@ -486,6 +486,38 @@ llvm::Function *CodeGenVisitor::libraryFunction(const std::string &library,
   return function;
 }
 
+void CodeGenVisitor::checkPointer(llvm::Value *pointer, Span span) {
+  auto &builder = driver->Builder;
+  auto *function = builder.GetInsertBlock()->getParent();
+  auto *stop =
+      llvm::BasicBlock::Create(driver->Context, "pointer_empty", function);
+  auto *valid =
+      llvm::BasicBlock::Create(driver->Context, "pointer_valid", function);
+  builder.CreateCondBr(builder.CreateIsNull(pointer), stop, valid);
+
+  builder.SetInsertPoint(stop);
+  const auto &sources = *driver->Sources;
+  const std::string text = EmptyPointer(span).diagnostic(
+      sources, messagesFor(sources.getDialect()).errorWord);
+  const std::string file = sources.getName(span.start);
+  const size_t placeStart = text.find(file) + file.size();
+  const size_t placeEnd = text.rfind('^') + 1;
+  const auto literal = [&builder](const std::string &part) {
+    return builder.CreateGlobalString(part, "pointer_message");
+  };
+
+  auto *stopFunction = libraryFunction(CHECK_LIBRARY, "stop_at_pointer");
+  stopFunction->addFnAttr(llvm::Attribute::Cold);
+  stopFunction->addFnAttr(llvm::Attribute::NoInline);
+  builder.CreateCall(stopFunction,
+                     {literal(text.substr(0, placeStart)),
+                      literal(text.substr(placeStart, placeEnd - placeStart)),
+                      literal(text.substr(placeEnd))});
+  builder.CreateUnreachable();
+
+  builder.SetInsertPoint(valid);
+}
+
 void CodeGenVisitor::checkIndex(llvm::Value *index, llvm::Value *size,
                                 Span span) {
   auto &builder = driver->Builder;
@@ -553,7 +585,9 @@ llvm::Constant *CodeGenVisitor::mapShape(const TypeMap *map) {
 llvm::Value *CodeGenVisitor::mapAddress(Expr *map) {
   auto *address = evaluate(map);
   if (map->datatype->GetKind() == TypeKind::Pointer) {
-    return loadIfAddress(address);
+    auto *pointer = loadIfAddress(address);
+    checkPointer(pointer, map->span);
+    return pointer;
   }
   if (address->getType()->isPointerTy()) {
     return address;
@@ -1337,6 +1371,7 @@ void CodeGenVisitor::Visit(FieldAccessExpr *expr) {
 
   if (objectType->GetKind() == TypeKind::Pointer) {
     object = loadIfAddress(object);
+    checkPointer(object, expr->Object->span);
     objectType = static_cast<const TypePointer *>(objectType)->T.get();
   }
 
