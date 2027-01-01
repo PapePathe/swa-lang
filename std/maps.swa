@@ -7,7 +7,7 @@ dep "c" {
   func wmemcpy(number *int, same *int, count int) *byte;
   func memcpy(to *byte, from *byte, length int) *byte;
   func memcmp(left *byte, right *byte, length int) int;
-  func realloc(data *byte, length *byte) *byte;
+  func realloc(data *byte, length int64) *byte;
   func free(data *byte);
   func strcmp(left *byte, right *byte) int;
   func fdopen(number int, mode string) *byte;
@@ -298,9 +298,8 @@ func resize(table *SwaMapPairs, shape *SwaMapShape, room int) error {
   if !fits_in_memory(shape.pair_length + 8, room) {
     return error("the map is too big");
   }
-  let nothing *SwaMapBytes := bytes_at(zero);
   let data *byte :=
-      realloc(table.data, &nothing.at[room * (shape.pair_length + 8)]);
+      realloc(table.data, int64s::from_int(room * (shape.pair_length + 8)));
   if data = zero {
     return error("there is no memory left");
   }

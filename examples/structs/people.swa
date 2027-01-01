@@ -10,8 +10,8 @@ struct PersonParts {
   count int,
 }
 
-struct ManyPeople {
-  at [2147483647]Person,
+struct TwoPeople {
+  at [2]Person,
 }
 
 struct PersonBox {
@@ -21,14 +21,24 @@ struct PersonBox {
 dep "c" {
   func memmove(people *[]Person, same *[]Person, bytes int) *PersonParts;
   func memcpy(people *[]Person, same *[]Person, bytes int) *PersonBox;
-  func realloc(data *Person, bytes *Person) *Person;
+  func realloc(data *Person, bytes int64) *Person;
+  func memset(person *Person, value int, bytes int) int64;
   func free(data *Person);
 }
 
+func place(person *Person) int64 {
+  return memset(person, 0, 0);
+}
+
+func person_size() int64 {
+  let two TwoPeople;
+  return place(&two.at[1]) - place(&two.at[0]);
+}
+
 func add(people *[]Person, person Person) error {
-  let none *ManyPeople := zero;
   let parts *PersonParts := memmove(people, people, 0);
-  let data *Person := realloc(parts.data, &none.at[parts.count + 1]);
+  let data *Person := realloc(
+      parts.data, int64s::from_int(parts.count + 1) * person_size());
   if data = zero {
     return error("there is no memory left");
   }
