@@ -667,8 +667,14 @@ void TypeCheckVisitor::learn(const Expr *condition, bool outcome,
 }
 
 void TypeCheckVisitor::forgetValue(const std::string &name) {
-  const auto *variable = localVariable(name);
-  if (variable && variable->compared) {
+  auto *variable = localVariable(name);
+  if (!variable) {
+    return;
+  }
+  if (!variable->constant) {
+    variable->initExpr = nullptr;
+  }
+  if (variable->compared) {
     lists.impossibleValues.erase({*variable->compared, 0});
     lists.impossibleValues.erase({*variable->compared, -1});
   }
@@ -2089,11 +2095,11 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     return;
   }
 
-  if (auto v = dynamic_cast<UnaryMinusExpr *>(expr->Index.get())) {
-    log("Array_Access_Expr Index is a uminus expr");
+  const auto *minus = dynamic_cast<const UnaryMinusExpr *>(expr->Index.get());
+  const auto known = minus ? calculateConstant(minus) : std::nullopt;
+  if (known && std::get<int64_t>(known->front()) < 0) {
     errors.push_back(NegativeIndex(expr->Index->span));
     expr->datatype = std::make_unique<TypeDirty>(expr->span);
-
     return;
   }
 
@@ -2114,7 +2120,8 @@ void TypeCheckVisitor::Visit(Array_Access_Expr *expr) {
     }
   }
 
-  if (auto id = dynamic_cast<IdExpr *>(expr->Index.get())) {
+  if (auto id = dynamic_cast<IdExpr *>(expr->Index.get());
+      id && addressedNames.count(id->Name) == 0) {
     try {
       auto sym = driver->currentSymbols->lookupSwaSymbol(id->Name);
 

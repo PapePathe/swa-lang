@@ -1012,17 +1012,95 @@ TEST_F(JITOutputTest, Array_With_Index_Identifier_Negative) {
   std::string input = R"(
       dialect:english;
       start() int {
-        let arr [2]int := [10, 20];
-        let x int := 5;
+        let arr [3]int := [10, 20, 30];
+        let x int := 0;
+        x := x - 2;
         print(arr[-x]);
+        return 0;
+      }
+  )";
+  assertSwaOutput(input, "30");
+}
+
+TEST_F(JITOutputTest, Error_Array_Negative_Constant_Index) {
+  std::string input = R"(
+      dialect:english;
+      const LAST int := 1;
+      start() int {
+        let arr [2]int := [10, 20];
+        print(arr[-LAST]);
         return 0;
       }
   )";
   std::string expected_diagnostic =
       "\x1B[1;31mtype check error\x1B[0m: Array index must be positive\n  --> "
-      "swa_source:6:19\n   |\n 6 |         print(arr[-x]);\n   |               "
-      "    \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
+      "swa_source:6:19\n   |\n 6 |         print(arr[-LAST]);\n   |            "
+      "       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^"
+      "\x1B[0m\x1B[1;31m^\x1B[0m\n\n";
   assertSwaOutput(input, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Index_That_A_Loop_Brings_Inside_An_Array) {
+  std::string input = R"(
+      dialect:english;
+      start() int {
+        let arr [3]int := [10, 20, 30];
+        let i int := 5;
+        while i >= 0 {
+          if i < 3 {
+            print(arr[i], "");
+          }
+          i := i - 1;
+        }
+        return 0;
+      }
+  )";
+  assertSwaOutput(input, "30 20 10 ");
+}
+
+TEST_F(JITOutputTest, Index_That_An_Inner_Loop_Brings_Inside_An_Array) {
+  std::string input = R"(
+      dialect:english;
+      start() int {
+        let arr [3]int := [10, 20, 30];
+        let i int := 3;
+        let turn int := 0;
+        while turn < 2 {
+          if i < 3 {
+            print(arr[i]);
+          }
+          while i > 1 {
+            i := i - 1;
+          }
+          turn := turn + 1;
+        }
+        return 0;
+      }
+  )";
+  assertSwaOutput(input, "20");
+}
+
+TEST_F(JITOutputTest, Index_Changed_Through_Its_Address_In_A_Loop) {
+  std::string input = R"(
+      dialect:english;
+      dep "c" {
+        func memset(numbers *int, value int, bytes int) *int;
+      }
+      start() int {
+        let arr [3]int := [10, 20, 30];
+        let i int := 5;
+        let turn int := 0;
+        while turn < 2 {
+          if i < 3 {
+            print(arr[i]);
+          }
+          memset(&i, 0, 4);
+          turn := turn + 1;
+        }
+        return 0;
+      }
+  )";
+  assertSwaOutput(input, "10");
 }
 
 TEST_F(JITOutputTest, Error_Array_DeepIndex_OutOfBounds) {
