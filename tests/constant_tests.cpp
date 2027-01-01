@@ -576,13 +576,6 @@ TEST_F(JITOutputTest, Error_Constant_Slice) {
       "   |\n"
       " 4 |       const SAME []int := numbers;\n"
       "   |                  \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a constant cannot be of type Slice[Int]\n"
-      "\n"
-      "\x1B[1;31mtype check error\x1B[0m: The slice numbers is borrowed\n"
-      "  --> swa_source:4:27\n"
-      "   |\n"
-      " 4 |       const SAME []int := numbers;\n"
-      "   |                           \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);

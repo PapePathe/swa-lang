@@ -21,10 +21,9 @@ struct SwaSymbol {
   SwaSymbolKind kind;
   ProtoExpr *proto = nullptr;
   Expr *initExpr = nullptr;
-  bool borrowed = false;
+  bool parameter = false;
   bool constant = false;
   std::optional<size_t> errorVariable;
-  std::optional<size_t> list;
   std::optional<size_t> compared;
   SwaSymbol(std::unique_ptr<Type> type, SwaSymbolKind kind)
       : type(std::move(type)), kind(kind) {}

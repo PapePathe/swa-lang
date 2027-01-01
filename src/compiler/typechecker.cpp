@@ -127,14 +127,6 @@ static bool isCollection(const Type *type) {
   return type->GetKind() == TypeKind::Slice || type->GetKind() == TypeKind::Map;
 }
 
-static std::optional<UnavailableList::Reason> borrowedFrom(const Expr *value) {
-  const auto *any = dynamic_cast<const FromAnyExpr *>(value);
-  if (mapAccess(any ? any->Value.get() : value)) {
-    return UnavailableList::ReadFromMap;
-  }
-  return any ? std::optional(UnavailableList::ReadFromAny) : std::nullopt;
-}
-
 static bool canAssign(const Type *expected, const Type *actual) {
   return expected->IsEqual(actual) ||
          (expected->GetKind() == TypeKind::Error && isZero(actual));
@@ -257,15 +249,10 @@ void TypeCheckVisitor::visitOperands(Expr *left, Expr *right) {
 bool TypeCheckVisitor::convertTo(const Type *expected,
                                  std::unique_ptr<Expr> &value) {
   if (expected->GetKind() == TypeKind::Any && anyKind(value->datatype.get())) {
-    giveAway(value.get());
     value = std::make_unique<ToAnyExpr>(std::move(value));
     return true;
   }
-  if (!canAssign(expected, value->datatype.get())) {
-    return false;
-  }
-  giveAway(value.get());
-  return true;
+  return canAssign(expected, value->datatype.get());
 }
 
 bool TypeCheckVisitor::passTo(const Type *parameter,
@@ -470,7 +457,6 @@ void TypeCheckVisitor::Visit(DeclarationExpr *expr) {
                                   SwaSymbolKind::Variable, expr->Value.get());
   sym->constant = expr->Constant;
   trackError(*sym, *expr);
-  trackList(*sym);
 
   if (expr->Value.get() == nullptr) {
     log("Visit DeclarationExpr value is nil");
@@ -819,94 +805,18 @@ static const Expr *storageRoot(const Expr *target) {
   }
 }
 
-bool TypeCheckVisitor::checkNotBorrowed(const Expr *value, Span span) {
+bool TypeCheckVisitor::checkNotParameter(const Expr *value, Span span) {
   auto *variable = dynamic_cast<const IdExpr *>(value);
   if (!variable || !isCollection(variable->datatype.get())) {
     return true;
   }
 
   const auto *symbol = driver->currentSymbols->lookupSwaSymbol(variable->Name);
-  if (symbol->borrowed) {
-    if (variable->datatype->GetKind() == TypeKind::Map) {
-      errors.push_back(BorrowedMap(span, variable->Name));
-    } else {
-      errors.push_back(BorrowedSlice(span, variable->Name));
-    }
-    return false;
+  if (symbol->parameter) {
+    errors.push_back(
+        ParameterChanged(span, variable->Name, variable->datatype.get()));
   }
-  if (!symbol->list) {
-    return true;
-  }
-
-  auto unavailable = flow.lists.unavailable.find(*symbol->list);
-  if (unavailable != flow.lists.unavailable.end()) {
-    reportUnavailable(unavailable->second, span);
-    return false;
-  }
-  if (!flow.lists.renewedInLoop.count(*symbol->list)) {
-    ownedUses.emplace(*symbol->list, span);
-  }
-  return true;
-}
-
-void TypeCheckVisitor::reportUnavailable(const UnavailableList &list,
-                                         Span span) {
-  if (list.reason == UnavailableList::GivenAway) {
-    errors.push_back(ListGivenAway(span, list.collection, list.name));
-  } else if (list.reason == UnavailableList::ReadFromAny) {
-    errors.push_back(ListReadFromAny(span, list.collection, list.name));
-  } else {
-    errors.push_back(ListReadFromMap(span, list.collection, list.name));
-  }
-}
-
-void TypeCheckVisitor::trackList(SwaSymbol &symbol) {
-  if (functionDepth > 0 && isCollection(symbol.type.get())) {
-    symbol.list = listCount++;
-  }
-}
-
-std::optional<size_t> TypeCheckVisitor::ownedList(const Expr *value) const {
-  auto *variable = dynamic_cast<const IdExpr *>(value);
-  if (!variable || !isCollection(variable->datatype.get())) {
-    return std::nullopt;
-  }
-  return driver->currentSymbols->lookupSwaSymbol(variable->Name)->list;
-}
-
-void TypeCheckVisitor::giveAway(const Expr *value) {
-  if (!checkNotBorrowed(value, value->span)) {
-    return;
-  }
-  if (auto list = ownedList(value)) {
-    flow.lists.unavailable.emplace(
-        *list,
-        UnavailableList{UnavailableList::GivenAway, value->datatype->GetKind(),
-                        static_cast<const IdExpr *>(value)->Name, value->span,
-                        flow.lists.renewedInLoop.count(*list) > 0});
-  }
-}
-
-void TypeCheckVisitor::receiveList(
-    const SwaSymbol &symbol, const std::string &name, Span span,
-    std::optional<UnavailableList::Reason> borrowed) {
-  if (!symbol.list) {
-    return;
-  }
-  flow.lists.renew(*symbol.list);
-  if (borrowed) {
-    flow.lists.unavailable.emplace(
-        *symbol.list,
-        UnavailableList{*borrowed, symbol.type->GetKind(), name, span, true});
-  }
-}
-
-void TypeCheckVisitor::receiveList(
-    const Expr *target, std::optional<UnavailableList::Reason> borrowed) {
-  if (auto *variable = dynamic_cast<const IdExpr *>(target)) {
-    receiveList(*driver->currentSymbols->lookupSwaSymbol(variable->Name),
-                variable->Name, variable->span, borrowed);
-  }
+  return !symbol->parameter;
 }
 
 bool TypeCheckVisitor::checkNotShared(const Expr *value, Span span) {
@@ -940,7 +850,7 @@ void TypeCheckVisitor::Visit(AddressOfExpr *expr) {
       return;
     }
     if (!checkNotShared(root, expr->span) ||
-        !checkNotBorrowed(expr->Target.get(), expr->span)) {
+        !checkNotParameter(expr->Target.get(), expr->span)) {
       expr->datatype = std::make_unique<TypeDirty>(expr->span);
       return;
     }
@@ -958,14 +868,9 @@ static bool isAlwaysTrue(const Expr *condition) {
 
 void TypeCheckVisitor::Visit(WhileExpr *expr) {
   log("Visit WhileExpr");
-  const FlowState before = flow;
   const FlowState enclosingBreak = std::move(flowAtBreak);
   const FlowState enclosingContinue = std::move(flowAtContinue);
-  const auto enclosingUses = std::move(ownedUses);
-  const size_t firstInnerList = listCount;
-  flowAtBreak = flowAtContinue = FlowState{false, {}, {}};
-  ownedUses.clear();
-  flow.lists.renewedInLoop.clear();
+  flowAtBreak = flowAtContinue = FlowState{false, {}};
   for (const auto &name : expr->ChangedNames) {
     forgetValue(name);
   }
@@ -985,10 +890,6 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
   --loopDepth;
 
   flow.merge(flowAtContinue);
-  if (flow.reachable) {
-    checkLoopLists(before.lists, firstInnerList);
-    flowAtBreak.lists.addPreviousTurn(flow.lists);
-  }
   after.merge(flow);
   learn(expr->Cond.get(), false, after);
   if (isAlwaysTrue(expr->Cond.get())) {
@@ -997,42 +898,8 @@ void TypeCheckVisitor::Visit(WhileExpr *expr) {
   after.merge(flowAtBreak);
 
   flow = std::move(after);
-  flow.lists.renewedInLoop = before.lists.renewedInLoop;
   flowAtBreak = enclosingBreak;
   flowAtContinue = enclosingContinue;
-  for (size_t list : before.lists.renewedInLoop) {
-    ownedUses.erase(list);
-    if (auto entry = flow.lists.unavailable.find(list);
-        entry != flow.lists.unavailable.end()) {
-      entry->second.renewedInLoop = true;
-    }
-  }
-  ownedUses.insert(enclosingUses.begin(), enclosingUses.end());
-}
-
-void TypeCheckVisitor::checkLoopLists(const ListOwnership &before,
-                                      size_t firstInnerList) {
-  for (auto entry = flow.lists.unavailable.begin();
-       entry != flow.lists.unavailable.end();) {
-    const auto &[list, unavailable] = *entry;
-    if (list >= firstInnerList || before.unavailable.count(list)) {
-      ++entry;
-      continue;
-    }
-
-    auto use = ownedUses.find(list);
-    if (unavailable.reason == UnavailableList::GivenAway &&
-        !unavailable.renewedInLoop) {
-      errors.push_back(ListGivenInLoop(unavailable.span, unavailable.collection,
-                                       unavailable.name));
-      entry = flow.lists.unavailable.erase(entry);
-      continue;
-    }
-    if (use != ownedUses.end()) {
-      reportUnavailable(unavailable, use->second);
-    }
-    ++entry;
-  }
 }
 
 void TypeCheckVisitor::ValidateInsideLoop(const Span &span, TokenType keyword) {
@@ -1098,14 +965,13 @@ void TypeCheckVisitor::Visit(AssignExpr *expr) {
                                       expr->Value->span));
     return;
   }
-  if (checkMapChange(expr->Target.get())) {
-    receiveList(expr->Target.get(), std::nullopt);
-  }
+  checkMapChange(expr->Target.get());
 }
 
-bool TypeCheckVisitor::checkMapChange(const Expr *target) {
-  const auto *access = mapAccess(target);
-  return !access || checkNotBorrowed(access->Array.get(), access->Array->span);
+void TypeCheckVisitor::checkMapChange(const Expr *target) {
+  if (const auto *access = mapAccess(target)) {
+    checkNotParameter(access->Array.get(), access->Array->span);
+  }
 }
 
 bool TypeCheckVisitor::readAny(std::unique_ptr<Expr> &value,
@@ -1182,9 +1048,7 @@ void TypeCheckVisitor::Visit(MultiAssignExpr *expr) {
       errors.push_back(
           incompatibleType(expected, tuple->Types[i].get(), target->span));
     }
-    if (checkMapChange(target)) {
-      receiveList(target, borrowedFrom(expr->Value.get()));
-    }
+    checkMapChange(target);
   }
 }
 
@@ -1214,10 +1078,6 @@ void TypeCheckVisitor::Visit(MultiDeclarationExpr *expr) {
     auto symbol = std::make_unique<SwaSymbol>(variable.T->Clone(),
                                               SwaSymbolKind::Variable);
     trackError(*symbol, variable);
-    trackList(*symbol);
-    if (auto borrowed = borrowedFrom(expr->Value.get())) {
-      receiveList(*symbol, variable.Name, variable.span, borrowed);
-    }
     driver->currentSymbols->defineSwaSymbol(variable.Name, std::move(symbol));
   }
 }
@@ -1361,7 +1221,7 @@ void TypeCheckVisitor::Visit(FuncExpr *expr) {
   for (size_t i = 0; i < proto.Args.size(); ++i) {
     auto symbol = std::make_unique<SwaSymbol>(proto.ArgsTypes[i]->Clone(),
                                               SwaSymbolKind::Variable);
-    symbol->borrowed = isCollection(proto.ArgsTypes[i].get());
+    symbol->parameter = true;
     driver->currentSymbols->defineSwaSymbol(proto.Args[i], std::move(symbol));
   }
 
@@ -1788,12 +1648,6 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
             errors.push_back(IncompatibleArgument(expr->Args[i]->span, i + 1,
                                                   sym->proto->sourceName(),
                                                   expected, actual));
-          }
-        }
-        for (const auto &argument : expr->Args) {
-          if (auto *address = dynamic_cast<AddressOfExpr *>(argument.get());
-              address && address->datatype->GetKind() == TypeKind::Pointer) {
-            checkNotBorrowed(address->Target.get(), address->span);
           }
         }
       }

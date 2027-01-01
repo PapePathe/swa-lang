@@ -511,3 +511,45 @@ TEST_F(JITOutputTest, Copy_With_A_Function_Named_Exit) {
 
   assertSwaOutput(program, "7 bye");
 }
+
+TEST_F(JITOutputTest, List_Added_To_Itself) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let all []any;
+      if lists::add(&all, 7) != zero { return 1; }
+      if lists::add(&all, all) != zero { return 2; }
+      if lists::add(&all, all) != zero { return 3; }
+      let last []any, err error := all[2];
+      if err != zero { return 4; }
+      let number int, missing error := last[0];
+      if missing != zero { return 5; }
+      print(size(all), size(last), number);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "3 2 7");
+}
+
+TEST_F(JITOutputTest, Any_Argument_Is_Separate_From_The_Pointer) {
+  std::string program = R"(
+    dialect:english;
+    func first(all *[]any, value any) int {
+      lists::release(all);
+      let items []any, err error := value;
+      if err != zero { return 0; }
+      let number int, missing error := items[0];
+      if missing != zero { return 0; }
+      return number;
+    }
+    start() int {
+      let all []any;
+      if lists::add(&all, 7) != zero { return 1; }
+      print(first(&all, all), size(all));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 0");
+}

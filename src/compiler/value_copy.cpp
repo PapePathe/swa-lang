@@ -35,7 +35,8 @@ void CodeGenVisitor::ownStoredValue(llvm::Value *storage, const Expr *value) {
 llvm::Value *CodeGenVisitor::copyArgument(llvm::Value *value,
                                           const Expr *argument) {
   const auto kind = argument->datatype->GetKind();
-  if (kind != TypeKind::Slice && kind != TypeKind::Map) {
+  if (kind != TypeKind::Slice && kind != TypeKind::Map &&
+      kind != TypeKind::Any) {
     return value;
   }
   auto *storage = createEntryAlloca(value->getType(), "argument");

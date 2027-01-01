@@ -761,8 +761,8 @@ TEST_F(JITOutputTest, Error_Any_Read_Into_Two_Ints) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, Error_Any_From_Borrowed_Slice) {
-  std::string program = R"swa(
+TEST_F(JITOutputTest, Any_From_A_List_Parameter) {
+  std::string program = R"(
     dialect:english;
     func keep(row []any) {
       show(row);
@@ -775,18 +775,9 @@ TEST_F(JITOutputTest, Error_Any_From_Borrowed_Slice) {
       keep(row);
       return 0;
     }
-  )swa";
+  )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The slice row is borrowed\n"
-      "  --> swa_source:4:12\n"
-      "   |\n"
-      " 4 |       show(row);\n"
-      "   |            \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m a slice parameter can only be indexed, measured or passed to a function\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the slice itself, take a pointer to it as parameter\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "[1, 2]");
 }
 
 TEST_F(JITOutputTest, Error_Any_Constant) {

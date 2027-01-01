@@ -50,8 +50,6 @@ private:
   FlowState flow;
   FlowState flowAtBreak;
   FlowState flowAtContinue;
-  std::map<size_t, Span> ownedUses;
-  size_t listCount = 0;
   bool assigning = false;
   int functionDepth = 0;
   std::set<std::string> addressedNames;
@@ -77,16 +75,7 @@ private:
   bool checkNotShared(const Expr *value, Span span);
   bool checkAssignable(const Expr *target);
   void declareStruct(StructDefExpr *definition);
-  bool checkNotBorrowed(const Expr *value, Span span);
-  void trackList(SwaSymbol &symbol);
-  std::optional<size_t> ownedList(const Expr *value) const;
-  void giveAway(const Expr *value);
-  void receiveList(const SwaSymbol &symbol, const std::string &name, Span span,
-                   std::optional<UnavailableList::Reason> borrowed);
-  void receiveList(const Expr *target,
-                   std::optional<UnavailableList::Reason> borrowed);
-  void reportUnavailable(const UnavailableList &list, Span span);
-  void checkLoopLists(const ListOwnership &before, size_t firstInnerList);
+  bool checkNotParameter(const Expr *value, Span span);
   const StructDefExpr *findStruct(const std::string &name, Span span);
   const TypeTuple *evaluateTuple(std::unique_ptr<Expr> &value,
                                  const std::vector<const Type *> &expected);
@@ -98,7 +87,7 @@ private:
   void trackError(SwaSymbol &symbol, const DeclarationExpr &variable);
   void visitTarget(Expr *target);
   void visitMapAccess(Array_Access_Expr *expr);
-  bool checkMapChange(const Expr *target);
+  void checkMapChange(const Expr *target);
   const Expr *writtenElement = nullptr;
   const Expr *checkedRead = nullptr;
   void checkNotThrownAway(const CallExpr *call);
