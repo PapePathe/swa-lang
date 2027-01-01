@@ -115,6 +115,7 @@ add_executable(compiler_tests
   tests/std_errno_tests.cpp
   tests/std_files_tests.cpp
   tests/std_int64s_tests.cpp
+  tests/std_json_tests.cpp
   tests/std_lists_tests.cpp
   tests/std_maps_tests.cpp
   tests/std_paths_tests.cpp
@@ -151,13 +152,13 @@ set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "clang | gcc, libc6-dev")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "clang | gcc, libc6-dev, libjansson-dev")
 set(CPACK_DEBIAN_PACKAGE_SUGGESTS "libsqlite3-dev")
 set(CPACK_DEBIAN_PACKAGE_SECTION "devel")
 
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
 set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-only AND MIT")
-set(CPACK_RPM_PACKAGE_REQUIRES "(clang or gcc), glibc-devel")
+set(CPACK_RPM_PACKAGE_REQUIRES "(clang or gcc), glibc-devel, jansson-devel")
 set(CPACK_RPM_PACKAGE_SUGGESTS "sqlite-devel")
 
 if(APPLE)

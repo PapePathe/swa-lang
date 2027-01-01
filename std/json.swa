@@ -1,0 +1,476 @@
+dialect:english;
+
+dep "jansson" {
+  func json_loads(text string, flags int64, failure *SwaJsonFailure) *SwaJsonValue;
+  func json_delete(value *SwaJsonValue);
+  func json_integer_value(value *SwaJsonValue) int64;
+  func json_string_value(value *SwaJsonValue) string;
+  func json_dumps(value *SwaJsonValue, flags int64) string;
+  func json_object_iter(value *SwaJsonValue) *byte;
+  func json_object_iter_next(value *SwaJsonValue, place *byte) *byte;
+  func json_object_iter_key(place *byte) string;
+  func json_object_iter_value(place *byte) *SwaJsonValue;
+  func json_array_size(value *SwaJsonValue) int64;
+  func json_array_get(value *SwaJsonValue, index int64) *SwaJsonValue;
+}
+
+dep "c" {
+  func strdup(text string) string;
+  func strndup(from *byte, most int64) string;
+  func strtof(text string, rest *byte) float;
+}
+
+const JSON_OBJECT int := 0;
+const JSON_ARRAY int := 1;
+const JSON_STRING int := 2;
+const JSON_INTEGER int := 3;
+const JSON_REAL int := 4;
+const JSON_TRUE int := 5;
+const JSON_FALSE int := 6;
+
+const JSON_ANY_VALUE int64 := 4;
+const JSON_WRITE_ANY_VALUE int64 := 512;
+
+struct SwaJsonValue {
+  kind int,
+}
+
+struct SwaJsonFailure {
+  line int,
+  column int,
+  position int,
+  source [80]byte,
+  text [160]byte,
+}
+
+func parse(text string) (any, error) {
+  let root *SwaJsonValue, err error := read(text);
+  if err != zero {
+    return zero, err;
+  }
+  let value any, err error := to_any(root);
+  json_delete(root);
+  return value, err;
+}
+
+test "parse a text" {
+  let value any, err error := parse("\"Awa\"");
+  assert_equal err, zero;
+  let name string, err error := value;
+  assert_equal err, zero;
+  assert_equal name, "Awa";
+}
+
+test "parse a text with escaped letters" {
+  let value any, err error := parse("\"a\\n\\u00e9\\\"\"");
+  assert_equal err, zero;
+  let text string, err error := value;
+  assert_equal err, zero;
+  assert_equal text, "a\né\"";
+}
+
+test "parse an empty text value" {
+  let value any, err error := parse("\"\"");
+  assert_equal err, zero;
+  let text string, err error := value;
+  assert_equal err, zero;
+  assert_equal text, "";
+}
+
+test "parse a whole number" {
+  let value any, err error := parse("-36");
+  assert_equal err, zero;
+  let age int, err error := value;
+  assert_equal err, zero;
+  assert_equal age, -36;
+}
+
+test "parse the biggest int" {
+  let value any, err error := parse("2147483647");
+  assert_equal err, zero;
+  let number int, err error := value;
+  assert_equal err, zero;
+  assert_equal number, 2147483647;
+}
+
+test "parse a number too big for an int" {
+  let value any, err error := parse("9007199254740993");
+  assert_equal err, zero;
+  let number int64, err error := value;
+  assert_equal err, zero;
+  assert_equal number, 9007199254740993;
+}
+
+test "parse a number too big for an int64" {
+  let value any, err error := parse("9223372036854775808");
+  assert_equal string(err), "line 1, column 19: too big integer near '9223372036854775808'";
+  assert_equal value, zero;
+}
+
+test "parse a decimal number" {
+  let value any, err error := parse("1.5");
+  assert_equal err, zero;
+  let note float, err error := value;
+  assert_equal err, zero;
+  assert_equal note, 1.5;
+}
+
+test "parse a number with an exponent" {
+  let value any, err error := parse("-25e-1");
+  assert_equal err, zero;
+  let note float, err error := value;
+  assert_equal err, zero;
+  assert_equal note, -2.5;
+}
+
+test "parse a number too big for a float" {
+  let value any, err error := parse("[1e300]");
+  assert_equal string(err), "the number 1e300 does not fit in a float";
+  assert_equal value, zero;
+}
+
+test "parse a negative number too big for a float" {
+  let value any, err error := parse("-1e300");
+  assert_equal string(err), "the number -1e300 does not fit in a float";
+  assert_equal value, zero;
+}
+
+test "parse true" {
+  let value any, err error := parse("true");
+  assert_equal err, zero;
+  let answer bool, err error := value;
+  assert_equal err, zero;
+  assert_true answer;
+}
+
+test "parse false" {
+  let value any, err error := parse("false");
+  assert_equal err, zero;
+  let answer bool, err error := value;
+  assert_equal err, zero;
+  assert_false answer;
+}
+
+test "parse null" {
+  let value any, err error := parse("null");
+  assert_equal err, zero;
+  assert_equal value, zero;
+}
+
+test "parse a list" {
+  let value any, err error := parse("[1, 2]");
+  assert_equal err, zero;
+  let numbers []any, err error := value;
+  assert_equal err, zero;
+  assert_equal size(numbers), 2;
+}
+
+test "parse an object" {
+  let value any, err error := parse("{\"age\": 36}");
+  assert_equal err, zero;
+  let person map[string]any, err error := value;
+  assert_equal err, zero;
+  assert_equal size(person), 1;
+}
+
+test "parse nothing" {
+  let value any, err error := parse("");
+  assert_equal string(err), "the JSON is empty";
+  assert_equal value, zero;
+}
+
+test "parse only spaces" {
+  let value any, err error := parse(" \n\t ");
+  assert_equal string(err), "the JSON is empty";
+  assert_equal value, zero;
+}
+
+test "parse a text that was never set" {
+  let text string;
+  let value any, err error := parse(text);
+  assert_equal string(err), "the JSON is empty";
+  assert_equal value, zero;
+}
+
+test "parse gives the line and the column of a mistake" {
+  let value any, err error := parse("{\n  \"age\": oops\n}");
+  assert_equal string(err), "line 2, column 13: invalid token near 'oops'";
+  assert_equal value, zero;
+}
+
+test "parse two values" {
+  let value any, err error := parse("1 2");
+  assert_equal string(err), "line 1, column 3: end of file expected near '2'";
+  assert_equal value, zero;
+}
+
+test "parse a comma after the last value" {
+  let value any, err error := parse("[1, 2, ]");
+  assert_equal string(err), "line 1, column 8: unexpected token near ']'";
+  assert_equal value, zero;
+}
+
+test "parse a list that is not closed" {
+  let value any, err error := parse("[1, 2");
+  assert_equal string(err), "line 1, column 5: ']' expected near end of file";
+  assert_equal value, zero;
+}
+
+func parse_map(text string) (map[string]any, error) {
+  let result map[string]any;
+  let root *SwaJsonValue, err error := read(text);
+  if err != zero {
+    return result, err;
+  }
+  if root.kind != JSON_OBJECT {
+    json_delete(root);
+    return result, error("the JSON is not an object between { and }, use json::parse_array for a list or json::parse for any value");
+  }
+  result, err := to_map(root);
+  json_delete(root);
+  return result, err;
+}
+
+test "parse_map reads a key" {
+  let person map[string]any, err error := parse_map("{\"name\": \"Awa\", \"age\": 36}");
+  assert_equal err, zero;
+  let name string, err error := person["name"];
+  assert_equal err, zero;
+  assert_equal name, "Awa";
+}
+
+test "parse_map of an empty object" {
+  let person map[string]any, err error := parse_map("{}");
+  assert_equal err, zero;
+  assert_equal size(person), 0;
+}
+
+test "parse_map keeps the last value of a key written twice" {
+  let person map[string]any, err error := parse_map("{\"age\": 1, \"age\": 2}");
+  assert_equal err, zero;
+  let age int, err error := person["age"];
+  assert_equal err, zero;
+  assert_equal age, 2;
+}
+
+test "parse_map reads an object in an object" {
+  let person map[string]any, err error := parse_map("{\"home\": {\"city\": \"Dakar\"}}");
+  assert_equal err, zero;
+  let home map[string]any, err error := person["home"];
+  assert_equal err, zero;
+  let city string, err error := home["city"];
+  assert_equal err, zero;
+  assert_equal city, "Dakar";
+}
+
+test "parse_map of a list" {
+  let person map[string]any, err error := parse_map("[1]");
+  assert_equal string(err), "the JSON is not an object between { and }, use json::parse_array for a list or json::parse for any value";
+  assert_equal size(person), 0;
+}
+
+test "parse_map of a mistake" {
+  let person map[string]any, err error := parse_map("{\"age\" 36}");
+  assert_equal string(err), "line 1, column 9: ':' expected near '36'";
+  assert_equal size(person), 0;
+}
+
+test "parse_map gives nothing when a value does not fit" {
+  let person map[string]any, err error := parse_map("{\"age\": 36, \"weight\": 1e300}");
+  assert_equal string(err), "the number 1e300 does not fit in a float";
+  assert_equal size(person), 0;
+}
+
+func parse_array(text string) ([]any, error) {
+  let result []any;
+  let root *SwaJsonValue, err error := read(text);
+  if err != zero {
+    return result, err;
+  }
+  if root.kind != JSON_ARRAY {
+    json_delete(root);
+    return result, error("the JSON is not a list between [ and ], use json::parse_map for an object or json::parse for any value");
+  }
+  result, err := to_list(root);
+  json_delete(root);
+  return result, err;
+}
+
+test "parse_array keeps the order" {
+  let names []any, err error := parse_array("[\"Awa\", \"Moussa\"]");
+  assert_equal err, zero;
+  assert_equal size(names), 2;
+  let second string, err error := names[1];
+  assert_equal err, zero;
+  assert_equal second, "Moussa";
+}
+
+test "parse_array of an empty list" {
+  let names []any, err error := parse_array("[]");
+  assert_equal err, zero;
+  assert_equal size(names), 0;
+}
+
+test "parse_array reads an object in a list" {
+  let people []any, err error := parse_array("[{\"name\": \"Awa\"}]");
+  assert_equal err, zero;
+  let person map[string]any, err error := people[0];
+  assert_equal err, zero;
+  let name string, err error := person["name"];
+  assert_equal err, zero;
+  assert_equal name, "Awa";
+}
+
+test "parse_array of an object" {
+  let names []any, err error := parse_array("{}");
+  assert_equal string(err), "the JSON is not a list between [ and ], use json::parse_map for an object or json::parse for any value";
+  assert_equal size(names), 0;
+}
+
+test "parse_array gives nothing when a value does not fit" {
+  let notes []any, err error := parse_array("[1.5, 1e300]");
+  assert_equal string(err), "the number 1e300 does not fit in a float";
+  assert_equal size(notes), 0;
+}
+
+func read(text string) (*SwaJsonValue, error) {
+  if is_blank(text) {
+    return zero, error("the JSON is empty");
+  }
+  let failure SwaJsonFailure;
+  let root *SwaJsonValue := json_loads(text, JSON_ANY_VALUE, &failure);
+  if root = zero {
+    return zero, mistake(&failure);
+  }
+  return root, zero;
+}
+
+func is_blank(text string) bool {
+  let count int := strings::length(text);
+  let letters *StringLetters := strings::letters(text);
+  let i int := 0;
+  while i < count {
+    if !bytes::is_space(letters.at[i]) {
+      return false;
+    }
+    i := i + 1;
+  }
+  return true;
+}
+
+func mistake(failure *SwaJsonFailure) error {
+  let line string, err error := ints::to_string(failure.line);
+  if err != zero {
+    return err;
+  }
+  let column string, err error := ints::to_string(failure.column);
+  if err != zero {
+    return err;
+  }
+  let reason string := strndup(&failure.text[0], 159);
+  return join(["line ", line, ", column ", column, ": ", reason]);
+}
+
+func join(parts []string) error {
+  let letters []byte;
+  let i int := 0;
+  while i < size(parts) {
+    let err error := bytes::add_text(&letters, parts[i]);
+    if err != zero {
+      return err;
+    }
+    i := i + 1;
+  }
+  let message string, err error := bytes::to_string(letters);
+  if err != zero {
+    return err;
+  }
+  return error(message);
+}
+
+func to_any(value *SwaJsonValue) (any, error) {
+  let kind int := value.kind;
+  if kind = JSON_OBJECT {
+    let object map[string]any, err error := to_map(value);
+    if err != zero {
+      return zero, err;
+    }
+    return object, zero;
+  }
+  if kind = JSON_ARRAY {
+    let array []any, err error := to_list(value);
+    if err != zero {
+      return zero, err;
+    }
+    return array, zero;
+  }
+  if kind = JSON_STRING {
+    return strdup(json_string_value(value)), zero;
+  }
+  if kind = JSON_INTEGER {
+    let number int64 := json_integer_value(value);
+    let small int, too_big error := int64s::to_int(number);
+    if too_big != zero {
+      return number, zero;
+    }
+    return small, zero;
+  }
+  if kind = JSON_REAL {
+    return to_float(value);
+  }
+  if kind = JSON_TRUE {
+    return true, zero;
+  }
+  if kind = JSON_FALSE {
+    return false, zero;
+  }
+  return zero, zero;
+}
+
+func to_map(object *SwaJsonValue) (map[string]any, error) {
+  let result map[string]any;
+  let place *byte := json_object_iter(object);
+  while place != zero {
+    let value any, err error := to_any(json_object_iter_value(place));
+    if err != zero {
+      let nothing map[string]any;
+      return nothing, err;
+    }
+    result[strdup(json_object_iter_key(place))] := value;
+    place := json_object_iter_next(object, place);
+  }
+  return result, zero;
+}
+
+func to_list(array *SwaJsonValue) ([]any, error) {
+  let result []any;
+  let count int64 := json_array_size(array);
+  let i int64 := 0;
+  while i < count {
+    let value any, err error := to_any(json_array_get(array, i));
+    if err != zero {
+      lists::release(&result);
+      return result, err;
+    }
+    let err error := lists::add(&result, value);
+    if err != zero {
+      lists::release(&result);
+      return result, err;
+    }
+    i := i + 1;
+  }
+  return result, zero;
+}
+
+func to_float(value *SwaJsonValue) (any, error) {
+  let text string := json_dumps(value, JSON_WRITE_ANY_VALUE);
+  let number float := strtof(text, zero);
+  let limit float := 340282346638528859811704183484516925440.0;
+  if number > limit || number < -limit {
+    let err error := join(["the number ", text, " does not fit in a float"]);
+    strings::release(&text);
+    return zero, err;
+  }
+  strings::release(&text);
+  return number, zero;
+}
