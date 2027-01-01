@@ -16,6 +16,11 @@
 #include <set>
 #include <string>
 
+struct DepFunction {
+  std::string CName;
+  std::string Library;
+};
+
 class SwaCompilerDriver {
 public:
   llvm::LLVMContext Context;
@@ -27,7 +32,7 @@ public:
   bool TestMode;
   bool InsideFunction = false;
   bool Debug = false;
-  std::map<std::string, std::string> DepFunctions;
+  std::map<std::string, DepFunction> DepFunctions;
   std::set<std::string> DepLibraries;
 
   StructTable Structs;

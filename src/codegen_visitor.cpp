@@ -1191,7 +1191,7 @@ void CodeGenVisitor::declareGlobal(DeclarationExpr *expr, llvm::Type *type) {
 
   auto *glob = new llvm::GlobalVariable(*driver->Module, type, false,
                                         llvm::GlobalValue::ExternalLinkage,
-                                        initializer, expr->Name);
+                                        initializer, symbolName(expr->Name));
 
   driver->currentSymbols->define(expr->Name, glob, type);
   if (driver->DebugInfo) {
@@ -1507,7 +1507,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentFunctionSymbols = localTable;
   driver->InsideFunction = true;
   llvm::Function *TheFunction =
-      driver->Module->getFunction(expr->Proto->getName());
+      driver->Module->getFunction(symbolName(expr->Proto->getName()));
 
   if (!TheFunction) {
     expr->Proto->Accept(*this);
@@ -1806,7 +1806,12 @@ void CodeGenVisitor::Visit(CallExpr *expr) {
 
 llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
   if (auto s = dynamic_cast<IdExpr *>(expr->Callee.get()); s != nullptr) {
-    auto ft = driver->Module->getFunction(s->Name);
+    auto *ft = driver->Module->getFunction(symbolName(s->Name));
+    const auto dep = driver->DepFunctions.find(s->Name);
+    const bool isCFunction = !ft && dep != driver->DepFunctions.end();
+    if (isCFunction) {
+      ft = driver->Module->getFunction(dep->second.CName);
+    }
 
     if (ft == nullptr) {
       throw std::logic_error("function " + s->Name + " was not declared");
@@ -1838,7 +1843,7 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
     }
 
     auto *type = ft->getFunctionType();
-    if (ft->isDeclaration() && driver->DepFunctions.count(s->Name)) {
+    if (isCFunction) {
       std::vector<llvm::Type *> types;
       for (const auto *argument : args) {
         types.push_back(argument->getType());

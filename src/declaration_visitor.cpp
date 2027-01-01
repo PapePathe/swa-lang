@@ -24,6 +24,11 @@ bool passedByAddress(const Type *type) {
          type->GetKind() == TypeKind::Struct;
 }
 
+std::string symbolName(const std::string &name) {
+  const bool isInModule = name.find("::") != std::string::npos;
+  return name == "main" || isInModule ? name : "main." + name;
+}
+
 llvm::Function *createFunction(SwaCompilerDriver &driver,
                                const ProtoExpr &proto,
                                std::vector<llvm::Type *> argTypes,
@@ -43,8 +48,10 @@ llvm::Function *createFunction(SwaCompilerDriver &driver,
   auto *type = llvm::FunctionType::get(
       returnsByAddress ? driver.Builder.getVoidTy() : returnType, argTypes,
       false);
-  auto *function = llvm::Function::Create(type, llvm::Function::ExternalLinkage,
-                                          proto.Name, driver.Module.get());
+  auto *function = llvm::Function::Create(
+      type, llvm::Function::ExternalLinkage,
+      proto.CName.empty() ? symbolName(proto.Name) : proto.CName,
+      driver.Module.get());
 
   auto *argument = function->arg_begin();
   if (returnsByAddress) {
@@ -70,7 +77,9 @@ void DeclarationVisitor::Visit(ProtoExpr *expr) {
     Ints.push_back(fromC ? driver->Builder.getPtrTy() : evaluate(typ.get()));
   }
 
-  createFunction(*driver, *expr, std::move(Ints), evaluate(expr->Ret.get()));
+  if (expr->CName.empty() || !driver->Module->getFunction(expr->CName)) {
+    createFunction(*driver, *expr, std::move(Ints), evaluate(expr->Ret.get()));
+  }
 
   driver->currentSymbols->defineSwaSymbol(
       expr->Name, std::make_unique<SwaSymbol>(
@@ -84,7 +93,7 @@ void DeclarationVisitor::Visit(DepExpr *expr) {
       continue;
     }
     function->Accept(*this);
-    driver->DepFunctions[function->Name] = expr->Library;
+    driver->DepFunctions[function->Name] = {function->CName, expr->Library};
   }
 }
 void DeclarationVisitor::Visit(StructDefExpr *expr) {

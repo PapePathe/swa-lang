@@ -62,10 +62,10 @@ static void loadDepLibraries(const SwaCompilerDriver &driver) {
     }
   }
 
-  for (const auto &[function, library] : driver.DepFunctions) {
-    if (!llvm::sys::DynamicLibrary::SearchForAddressOfSymbol(function)) {
-      throw std::runtime_error("cannot find C function '" + function +
-                               "' from dep \"" + library + "\"");
+  for (const auto &[name, function] : driver.DepFunctions) {
+    if (!llvm::sys::DynamicLibrary::SearchForAddressOfSymbol(function.CName)) {
+      throw std::runtime_error("cannot find C function '" + function.CName +
+                               "' from dep \"" + function.Library + "\"");
     }
   }
 }

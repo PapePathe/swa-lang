@@ -256,8 +256,8 @@ void DebugInfoEmitter::beginFunction(llvm::Function *function,
   llvm::DIFile *functionFile = file(span.start);
   const unsigned functionLine = line(span.start);
   auto *subprogram = builder.createFunction(
-      functionFile, name, function->getName(), functionFile, functionLine,
-      functionType(proto), functionLine, llvm::DINode::FlagPrototyped,
+      functionFile, name, "", functionFile, functionLine, functionType(proto),
+      functionLine, llvm::DINode::FlagPrototyped,
       llvm::DISubprogram::SPFlagDefinition);
   function->setSubprogram(subprogram);
   function->addFnAttr("frame-pointer", "all");
@@ -331,8 +331,8 @@ void DebugInfoEmitter::declareGlobal(llvm::GlobalVariable *global,
                                      const std::string &name,
                                      const Type *swaType, Span span) {
   auto *expression = builder.createGlobalVariableExpression(
-      compileUnit, name, global->getName(), file(span.start), line(span.start),
-      type(swaType), false);
+      compileUnit, name, "", file(span.start), line(span.start), type(swaType),
+      false);
   global->addDebugInfo(expression);
 }
 

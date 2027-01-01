@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <utility>
@@ -121,15 +122,21 @@ bool readFile(const std::filesystem::path &path, std::string &contents) {
 }
 
 void qualifyNames(ParsedFile &file, const std::string &module) {
-  std::set<std::string> functions;
+  std::map<std::string, std::string> functions;
   for (auto &stmt : file.program->Exprs) {
     if (auto function = dynamic_cast<FuncExpr *>(stmt.get())) {
       if (function->Proto->Name == "main") {
         throw StartInModule(function->Proto->span);
       }
       function->Module = module;
-      functions.insert(function->Proto->Name);
-      function->Proto->Name = module + "::" + function->Proto->Name;
+      const std::string name = module + "::" + function->Proto->Name;
+      functions[function->Proto->Name] = name;
+      function->Proto->Name = name;
+    } else if (auto dep = dynamic_cast<DepExpr *>(stmt.get())) {
+      for (auto &function : dep->Functions) {
+        function->Name = module + "." + function->CName;
+        functions.emplace(function->CName, function->Name);
+      }
     } else if (auto global = dynamic_cast<DeclarationExpr *>(stmt.get())) {
       global->Module = module;
       global->Name = module + "::" + global->Name;
@@ -137,8 +144,9 @@ void qualifyNames(ParsedFile &file, const std::string &module) {
   }
 
   for (auto *name : file.calledNames) {
-    if (functions.count(name->Name)) {
-      name->Name = module + "::" + name->Name;
+    if (auto function = functions.find(name->Name);
+        function != functions.end()) {
+      name->Name = function->second;
     }
   }
 }
