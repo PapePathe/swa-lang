@@ -5,8 +5,8 @@
 #include <errors/codegen_errors.h>
 #include <lexer/lexer.h>
 
-#include <llvm/Config/llvm-config.h>
 #include <llvm/Bitcode/BitcodeWriter.h>
+#include <llvm/Config/llvm-config.h>
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/LLVMContext.h>
@@ -27,6 +27,8 @@
 #include <llvm/Target/TargetOptions.h>
 #include <llvm/TargetParser/Host.h>
 #include <llvm/TargetParser/Triple.h>
+#include <llvm/Transforms/IPO/GlobalDCE.h>
+#include <llvm/Transforms/IPO/Internalize.h>
 #include <llvm/Transforms/Instrumentation/AddressSanitizer.h>
 
 #include <compiler/codegen.h>
@@ -68,6 +70,38 @@ static void loadDepLibraries(const SwaCompilerDriver &driver) {
                                "' from dep \"" + function.Library + "\"");
     }
   }
+}
+
+static void
+runPasses(llvm::Module &module, llvm::TargetMachine *targetMachine,
+          const std::function<llvm::ModulePassManager(llvm::PassBuilder &)>
+              &passesFrom) {
+  llvm::LoopAnalysisManager LAM;
+  llvm::FunctionAnalysisManager FAM;
+  llvm::CGSCCAnalysisManager CGAM;
+  llvm::ModuleAnalysisManager MAM;
+
+  llvm::PassBuilder PB(targetMachine);
+
+  PB.registerModuleAnalyses(MAM);
+  PB.registerCGSCCAnalyses(CGAM);
+  PB.registerFunctionAnalyses(FAM);
+  PB.registerLoopAnalyses(LAM);
+  PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
+
+  passesFrom(PB).run(module, MAM);
+}
+
+static void removeUnusedFunctions(llvm::Module &module) {
+  runPasses(module, nullptr, [](llvm::PassBuilder &) {
+    llvm::ModulePassManager passes;
+    passes.addPass(llvm::InternalizePass([](const llvm::GlobalValue &value) {
+      const auto name = value.getName();
+      return name == "main" || name.starts_with("main.");
+    }));
+    passes.addPass(llvm::GlobalDCEPass());
+    return passes;
+  });
 }
 
 static std::unique_ptr<SwaCompilerDriver>
@@ -128,6 +162,7 @@ SwaCompiler::compile(const std::string &source, const std::string &sourceName,
     dumpModuleToFile(driver->Module.get(), LLVMOutputPath);
   }
   verifyModule(driver->Module.get());
+  removeUnusedFunctions(*driver->Module);
   return driver;
 }
 
@@ -218,26 +253,6 @@ void dumpModuleToFile(llvm::Module *module, const std::string &filename) {
   module->print(fileStream, nullptr);
 
   fileStream.flush();
-}
-
-static void
-runPasses(llvm::Module &module, llvm::TargetMachine *targetMachine,
-          const std::function<llvm::ModulePassManager(llvm::PassBuilder &)>
-              &passesFrom) {
-  llvm::LoopAnalysisManager LAM;
-  llvm::FunctionAnalysisManager FAM;
-  llvm::CGSCCAnalysisManager CGAM;
-  llvm::ModuleAnalysisManager MAM;
-
-  llvm::PassBuilder PB(targetMachine);
-
-  PB.registerModuleAnalyses(MAM);
-  PB.registerCGSCCAnalyses(CGAM);
-  PB.registerFunctionAnalyses(FAM);
-  PB.registerLoopAnalyses(LAM);
-  PB.crossRegisterProxies(LAM, FAM, CGAM, MAM);
-
-  passesFrom(PB).run(module, MAM);
 }
 
 static void turnOffLeakReports(llvm::Module &module) {

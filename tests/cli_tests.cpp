@@ -1013,6 +1013,27 @@ TEST_F(CliTest, Postgres_Example_Round_Trip) {
       << out;
 }
 
+TEST_F(CliTest, Build_Leaves_Out_Unused_Functions_Of_Modules) {
+  auto path = writeSource("program.swa", R"(
+    dialect:english;
+    start() int {
+      let ages []int;
+      if ints::add(&ages, 36) != zero { return 1; }
+      print(ages[0]);
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "36");
+  const std::string program = readFile("program");
+  EXPECT_NE(program.find("ints::add"), std::string::npos);
+  EXPECT_EQ(program.find("ints::sum"), std::string::npos);
+}
+
 TEST_F(CliTest, Build_Postgres_Example) {
   std::filesystem::current_path(dir);
 
