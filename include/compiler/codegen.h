@@ -98,7 +98,9 @@ private:
   llvm::Value *anyReadError(llvm::Value *kind, AnyKind expected);
   llvm::Value *isZeroAny(Expr *left, Expr *right);
   llvm::Function *printAnyFunction();
-  llvm::Function *mapFunction(const std::string &name);
+  llvm::Function *libraryFunction(const std::string &library,
+                                  const std::string &name);
+  void checkIndex(llvm::Value *index, llvm::Value *size, Span span);
   llvm::Constant *mapShape(const TypeMap *map);
   llvm::Value *mapAddress(Expr *map);
   llvm::Value *mapKey(Array_Access_Expr *access);

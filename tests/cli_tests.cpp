@@ -2615,6 +2615,282 @@ TEST_F(CliTest, Build_Without_Linker) {
   EXPECT_EQ(err, "error: cannot find clang, cc or gcc to link with\n");
 }
 
+TEST_F(CliTest, Index_Past_The_End_Of_A_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int) int {
+      return row[i];
+    }
+    start() int {
+      print("before");
+      print(pick([1, 2], 2));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:18\n"
+            "   |\n"
+            " 4 |       return row[i];\n"
+            "   |                  \x1B[1;31m^\x1B[0m the index is 2, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Index_Past_The_End_Of_A_List_Stops_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int) int {
+      return row[i];
+    }
+    start() int {
+      print("before");
+      print(pick([1, 2], 5));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:18\n"
+            "   |\n"
+            " 4 |       return row[i];\n"
+            "   |                  \x1B[1;31m^\x1B[0m the index is 5, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Negative_Index_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int) int {
+      return row[i];
+    }
+    start() int {
+      print(pick([1, 2], -1));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:18\n"
+            "   |\n"
+            " 4 |       return row[i];\n"
+            "   |                  \x1B[1;31m^\x1B[0m the index is -1, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Index_In_An_Empty_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int) int {
+      return row[i];
+    }
+    start() int {
+      let row []int;
+      print(pick(row, 0));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:18\n"
+            "   |\n"
+            " 4 |       return row[i];\n"
+            "   |                  \x1B[1;31m^\x1B[0m the index is 0, but the size is 0\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Index_Past_The_End_Of_An_Array_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row [2]int := [1, 2];
+      let i int := 0;
+      while i < 100 {
+        row[i] := 7;
+        i := i + 1;
+      }
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":7:13\n"
+            "   |\n"
+            " 7 |         row[i] := 7;\n"
+            "   |             \x1B[1;31m^\x1B[0m the index is 2, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Address_Past_The_End_Of_A_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func touch(row []int, i int) {
+      let place *int := &row[i];
+    }
+    start() int {
+      touch([1, 2], 2);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:30\n"
+            "   |\n"
+            " 4 |       let place *int := &row[i];\n"
+            "   |                              \x1B[1;31m^\x1B[0m the index is 2, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Int64_Index_Past_The_End_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func pick(row []int, i int64) int {
+      return row[i];
+    }
+    start() int {
+      print(pick([1, 2], 4294967296));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":4:18\n"
+            "   |\n"
+            " 4 |       return row[i];\n"
+            "   |                  \x1B[1;31m^\x1B[0m the index is 4294967296, but the size is 2\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Index_Outside_A_List_In_A_Struct_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Marks {
+      all []int,
+    }
+    start() int {
+      let marks Marks;
+      let err error := ints::add(&marks.all, 12);
+      if err != zero { return 1; }
+      let i int := 1;
+      print(marks.all[i]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Index outside the list\n"
+            "  --> " + path + ":11:23\n"
+            "   |\n"
+            " 11 |       print(marks.all[i]);\n"
+            "   |                       \x1B[1;31m^\x1B[0m the index is 1, but the size is 1\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if i >= 0 && i < size(row) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, French_Index_Outside_A_List_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialecte:french;
+    fonction choisir(notes []entier, i entier) entier {
+      retourner notes[i];
+    }
+    demarrer() entier {
+      afficher(choisir([1, 2], 3));
+      retourner 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merreur\x1B[0m: indice en dehors du tableau\n"
+            "  --> " + path + ":4:23\n"
+            "   |\n"
+            " 4 |       retourner notes[i];\n"
+            "   |                       \x1B[1;31m^\x1B[0m l'indice est 3, mais la taille est 2\n"
+            "   | \x1B[1;36maide\x1B[0m: vérifiez-le avant, comme : si i >= 0 && i < taille(notes) { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, First_And_Last_Index_Of_A_List) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func change(row []int, i int) int {
+      let place *int := &row[i];
+      return row[i];
+    }
+    start() int {
+      let row [3]int := [7, 8, 9];
+      let last int := size(row) - 1;
+      row[last] := 10;
+      print(change(row, 0), change(row, last));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "7 10");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
 TEST_F(CliTest, Sanitize_Reports_A_List_Used_After_Release) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
@@ -2659,27 +2935,6 @@ TEST_F(CliTest, Sanitize_Reports_A_List_Released_Twice) {
   const std::string report = readFile("err.txt");
   EXPECT_NE(report.find("attempting double-free"), std::string::npos) << report;
   EXPECT_NE(report.find("program.swa:9"), std::string::npos) << report;
-}
-
-TEST_F(CliTest, Sanitize_Reports_An_Index_Outside_A_List) {
-  auto path = writeSource("program.swa", R"swa(
-    dialect:english;
-    func pick(row []int, i int) int {
-      return row[i];
-    }
-    start() int {
-      print(pick([1, 2], 2));
-      return 0;
-    }
-  )swa");
-  std::filesystem::current_path(dir);
-
-  std::string out, err;
-  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
-  EXPECT_NE(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
-  const std::string report = readFile("err.txt");
-  EXPECT_NE(report.find("stack-buffer-overflow"), std::string::npos) << report;
-  EXPECT_NE(report.find("program.swa:4"), std::string::npos) << report;
 }
 
 TEST_F(CliTest, Sanitize_Is_Silent_For_A_Correct_Program) {

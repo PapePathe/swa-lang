@@ -30,6 +30,7 @@ public:
   }
   const std::vector<IdExpr *> &CalledNames() const { return calledNames; }
   const std::optional<Span> &FirstMap() const { return firstMap; }
+  const std::optional<Span> &FirstIndex() const { return firstIndex; }
   std::unique_ptr<BlockExpr> parseProgram();
 
 private:
@@ -37,6 +38,7 @@ private:
   std::vector<std::pair<std::string, Span>> moduleReferences;
   std::vector<IdExpr *> calledNames;
   std::optional<Span> firstMap;
+  std::optional<Span> firstIndex;
   std::set<std::string> changedNames;
   std::set<std::string> addressedNames;
 

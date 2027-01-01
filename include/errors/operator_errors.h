@@ -139,6 +139,12 @@ public:
                   {"last", std::to_string(size - 1)}}) {}
 };
 
+class IndexOutsideList : public SwaError {
+public:
+  explicit IndexOutsideList(Span span)
+      : SwaError(ErrorId::IndexOutsideList, span) {}
+};
+
 class IndexInEmptyArray : public SwaError {
 public:
   IndexInEmptyArray(Span span, size_t index)

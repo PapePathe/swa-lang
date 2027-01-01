@@ -175,7 +175,8 @@ void CodeGenVisitor::copyMap(llvm::Value *map, const TypeMap *type) {
   auto *mapType =
       llvm::StructType::get(builder.getPtrTy(), builder.getInt32Ty());
   auto *bytes = builder.CreateZExt(
-      builder.CreateCall(mapFunction("memory_used"), {map, mapShape(type)}),
+      builder.CreateCall(libraryFunction(MAP_LIBRARY, "memory_used"),
+                         {map, mapShape(type)}),
       builder.getInt64Ty());
   auto *data =
       builder.CreateCall(copyMemoryFunction(),

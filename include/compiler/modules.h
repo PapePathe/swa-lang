@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
-const std::string MAP_LIBRARY = "swa.maps";
+const std::string INTERNAL_PREFIX = "swa.";
+const std::string MAP_LIBRARY = INTERNAL_PREFIX + "maps";
+const std::string CHECK_LIBRARY = INTERNAL_PREFIX + "checks";
 
 struct LoadedProgram {
   std::unique_ptr<BlockExpr> Program;
