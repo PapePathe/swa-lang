@@ -31,6 +31,7 @@ struct ParsedFile {
   std::vector<std::pair<std::string, Span>> references;
   std::vector<IdExpr *> calledNames;
   std::optional<Span> firstMap;
+  std::optional<Span> firstIndex;
 };
 
 struct ModuleReference {
@@ -101,6 +102,7 @@ ParsedFile parseFile(const std::string &source, size_t base,
   file.references = parser.ModuleReferences();
   file.calledNames = parser.CalledNames();
   file.firstMap = parser.FirstMap();
+  file.firstIndex = parser.FirstIndex();
   return file;
 }
 
@@ -151,6 +153,9 @@ void addReferences(std::vector<ModuleReference> &pending,
   }
   if (file.firstMap) {
     pending.push_back({MAP_LIBRARY, *file.firstMap, directory});
+  }
+  if (file.firstIndex) {
+    pending.push_back({CHECK_LIBRARY, *file.firstIndex, directory});
   }
 }
 
@@ -224,12 +229,14 @@ LoadedProgram loadProgram(const std::string &source,
       continue;
     }
 
-    const bool isMapLibrary = module.name == MAP_LIBRARY;
+    const bool isInternal = module.name.rfind(INTERNAL_PREFIX, 0) == 0;
     const std::string fileName =
-        (isMapLibrary ? MAP_LIBRARY_FILE : module.name) + ".swa";
+        (isInternal ? module.name.substr(INTERNAL_PREFIX.size())
+                    : module.name) +
+        ".swa";
     auto path = module.directory / fileName;
     if (!stdDirectory.empty() &&
-        (isMapLibrary || !std::filesystem::is_regular_file(path))) {
+        (isInternal || !std::filesystem::is_regular_file(path))) {
       path = stdDirectory / SYSTEM_DIRECTORY / fileName;
       if (!std::filesystem::is_regular_file(path)) {
         path = stdDirectory / fileName;

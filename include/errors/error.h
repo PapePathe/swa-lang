@@ -33,6 +33,8 @@ public:
   const char *what() const noexcept override { return "Swa Error"; }
   Span getSpan() const { return span; }
   Message in(const std::string &dialect) const;
+  std::string diagnostic(const SourceManager &sm,
+                         const std::string &category) const;
   void emitDiagnostic(const SourceManager &sm,
                       const std::string &category) const;
 };

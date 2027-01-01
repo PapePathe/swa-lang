@@ -483,6 +483,9 @@ std::unique_ptr<Expr> Parser::parseArrayAccess(std::unique_ptr<Expr> sequence) {
       expect(TokenType::CLOSE_BRACKET, [](Span s) { return UnclosedIndex(s); });
 
   s.end = lasttok.span.end;
+  if (!firstIndex) {
+    firstIndex = s;
+  }
 
   return std::make_unique<Array_Access_Expr>(std::move(sequence),
                                              std::move(indexExpr), s);

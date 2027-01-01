@@ -9,6 +9,7 @@
 #include <compiler/modules.h>
 #include <cstddef>
 #include <errors/codegen_errors.h>
+#include <errors/operator_errors.h>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -475,12 +476,53 @@ llvm::Value *CodeGenVisitor::anyReadError(llvm::Value *kind,
       builder.CreateInBoundsGEP(type, errors, {builder.getInt32(0), kind}));
 }
 
-llvm::Function *CodeGenVisitor::mapFunction(const std::string &name) {
-  auto *function = driver->Module->getFunction(MAP_LIBRARY + "::" + name);
+llvm::Function *CodeGenVisitor::libraryFunction(const std::string &library,
+                                                const std::string &name) {
+  auto *function = driver->Module->getFunction(library + "::" + name);
   if (!function) {
-    throw std::logic_error("function " + name + " of maps was not declared");
+    throw std::logic_error("function " + name + " of " + library +
+                           " was not declared");
   }
   return function;
+}
+
+void CodeGenVisitor::checkIndex(llvm::Value *index, llvm::Value *size,
+                                Span span) {
+  auto &builder = driver->Builder;
+  auto *int64 = builder.getInt64Ty();
+  index = builder.CreateSExt(index, int64);
+  size = builder.CreateSExt(size, int64);
+
+  auto *function = builder.GetInsertBlock()->getParent();
+  auto *stop =
+      llvm::BasicBlock::Create(driver->Context, "index_outside", function);
+  auto *inside =
+      llvm::BasicBlock::Create(driver->Context, "index_inside", function);
+  builder.CreateCondBr(builder.CreateICmpULT(index, size), inside, stop);
+
+  builder.SetInsertPoint(stop);
+  const auto &sources = *driver->Sources;
+  const std::string text = IndexOutsideList(span).diagnostic(
+      sources, messagesFor(sources.getDialect()).errorWord);
+  const std::string indexMark = "{index}";
+  const std::string sizeMark = "{size}";
+  const size_t indexStart = text.rfind(indexMark);
+  const size_t sizeStart = text.rfind(sizeMark);
+  const size_t indexEnd = indexStart + indexMark.size();
+  const auto literal = [&builder](const std::string &part) {
+    return builder.CreateGlobalString(part, "index_message");
+  };
+
+  auto *stopFunction = libraryFunction(CHECK_LIBRARY, "stop_at_index");
+  stopFunction->addFnAttr(llvm::Attribute::Cold);
+  stopFunction->addFnAttr(llvm::Attribute::NoInline);
+  builder.CreateCall(stopFunction,
+                     {literal(text.substr(0, indexStart)), index,
+                      literal(text.substr(indexEnd, sizeStart - indexEnd)),
+                      size, literal(text.substr(sizeStart + sizeMark.size()))});
+  builder.CreateUnreachable();
+
+  builder.SetInsertPoint(inside);
 }
 
 llvm::Constant *CodeGenVisitor::mapShape(const TypeMap *map) {
@@ -532,7 +574,7 @@ void CodeGenVisitor::storeInMap(Array_Access_Expr *access, llvm::Value *key,
                                 llvm::Value *value) {
   auto *map = mapAddress(access->Array.get());
   driver->Builder.CreateCall(
-      mapFunction("store"),
+      libraryFunction(MAP_LIBRARY, "store"),
       {map, mapShape(indexedMap(access->Array.get())), key, value});
 }
 
@@ -544,7 +586,7 @@ void CodeGenVisitor::readFromMap(Array_Access_Expr *access) {
   auto *result = createExpressionStorage(type, "map_read");
   auto *key = mapKey(access);
   auto *place =
-      builder.CreateCall(mapFunction("find"),
+      builder.CreateCall(libraryFunction(MAP_LIBRARY, "find"),
                          {mapAddress(access->Array.get()), mapShape(map), key});
 
   auto *function = builder.GetInsertBlock()->getParent();
@@ -2143,7 +2185,10 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
   llvm::Value *idxVal = loadIfAddress(evaluate(expr->Index.get()));
 
   if (expr->Array->datatype->GetKind() == TypeKind::Slice) {
-    auto *data = driver->Builder.CreateExtractValue(loadIfAddress(seqPtr), 0);
+    auto *list = loadIfAddress(seqPtr);
+    checkIndex(idxVal, driver->Builder.CreateExtractValue(list, 1),
+               expr->Index->span);
+    auto *data = driver->Builder.CreateExtractValue(list, 0);
     setLastValue(driver->Builder.Insert(
         llvm::GetElementPtrInst::Create(evaluate(expr->datatype.get()), data,
                                         {idxVal}),
@@ -2152,6 +2197,13 @@ void CodeGenVisitor::Visit(Array_Access_Expr *expr) {
   }
 
   auto *t = evaluate(expr->Array->datatype.get());
+  auto *length = driver->Builder.getInt64(
+      llvm::cast<llvm::ArrayType>(t)->getNumElements());
+  const auto *known = llvm::dyn_cast<llvm::ConstantInt>(idxVal);
+  if (!known || known->isNegative() ||
+      known->getZExtValue() >= length->getZExtValue()) {
+    checkIndex(idxVal, length, expr->Index->span);
+  }
 
   llvm::Value *zero = llvm::ConstantInt::get(driver->Builder.getInt32Ty(), 0);
   auto *elemPtr = driver->Builder.Insert(

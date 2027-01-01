@@ -339,6 +339,10 @@ static const Messages ENGLISH = {
          {"Out of bounds array access", "Index {index} is out of bounds",
           "Array contains {size} values and valid indexes go from 0 to "
           "{last}"}},
+        {ErrorId::IndexOutsideList,
+         {"Index outside the list",
+          "the index is {index}, but the size is {size}",
+          "check it first, such as: if i >= 0 && i < size(row) { ... }"}},
         {ErrorId::IndexInEmptyArray,
          {"Out of bounds array access", "Index {index} is out of bounds",
           "Array is empty and has no valid indexes"}},
@@ -774,6 +778,10 @@ static const Messages FRENCH = {
          {"indice en dehors du tableau", "l'indice {index} n'existe pas",
           "La taille du tableau est {size}, et ses indices vont de 0 à "
           "{last}"}},
+        {ErrorId::IndexOutsideList,
+         {"indice en dehors du tableau",
+          "l'indice est {index}, mais la taille est {size}",
+          "vérifiez-le avant, comme : si i >= 0 && i < taille(notes) { ... }"}},
         {ErrorId::IndexInEmptyArray,
          {"indice en dehors du tableau", "l'indice {index} n'existe pas",
           "Le tableau est vide et n'a aucun indice"}},

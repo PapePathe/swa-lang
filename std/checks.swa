@@ -1,0 +1,40 @@
+dialect:english;
+
+dep "c" {
+  func fflush(file *byte) int;
+  func fdopen(number int, mode string) *byte;
+  func fputs(text string, file *byte) int;
+  func _exit(code int);
+}
+
+func write_digits(number int64, file *byte) {
+  let digits [10]string := ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  let rest int64 := number / 10;
+  if rest != 0 {
+    write_digits(rest, file);
+  }
+  fputs(digits[rest * 10 - number], file);
+}
+
+func write_number(number int64, file *byte) {
+  if number < 0 {
+    fputs("-", file);
+    write_digits(number, file);
+  } else {
+    write_digits(-number, file);
+  }
+}
+
+func stop_at_index(before string, index int64, between string, length int64,
+                   after string) {
+  fflush(zero);
+  let errors *byte := fdopen(2, "w");
+  fputs("\n", errors);
+  fputs(before, errors);
+  write_number(index, errors);
+  fputs(between, errors);
+  write_number(length, errors);
+  fputs(after, errors);
+  fflush(errors);
+  _exit(1);
+}
