@@ -3032,6 +3032,238 @@ TEST_F(CliTest, Index_Outside_A_List_In_A_Struct_Stops) {
             "\n");
 }
 
+TEST_F(CliTest, Field_Of_An_Empty_Pointer_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { count int }
+    func read(box *Box) int {
+      return box.count;
+    }
+    start() int {
+      let none *Box;
+      print("before");
+      print(read(none));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":5:14\n"
+            "   |\n"
+            " 5 |       return box.count;\n"
+            "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Field_Of_An_Empty_Pointer_Stops_In_A_Release_Build) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { count int }
+    func read(box *Box) int {
+      return box.count;
+    }
+    start() int {
+      let none *Box;
+      print("before");
+      print(read(none));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "before");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":5:14\n"
+            "   |\n"
+            " 5 |       return box.count;\n"
+            "   |              \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Change_Through_An_Empty_Pointer_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { count int }
+    func change(box *Box) {
+      box.count := 3;
+    }
+    start() int {
+      let none *Box;
+      change(none);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":5:7\n"
+            "   |\n"
+            " 5 |       box.count := 3;\n"
+            "   |       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Empty_Pointer_In_A_Struct_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { count int, next *Box }
+    start() int {
+      let box Box;
+      print(box.next.count);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":6:13\n"
+            "   |\n"
+            " 6 |       print(box.next.count);\n"
+            "   |             \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Address_Through_An_Empty_Pointer_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { counts [4]int }
+    func last(box *Box) *int {
+      return &box.counts[3];
+    }
+    start() int {
+      let none *Box;
+      print(last(none) = zero);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":5:15\n"
+            "   |\n"
+            " 5 |       return &box.counts[3];\n"
+            "   |               \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Empty_Pointer_To_A_Map_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func add(ages *map[string]int) {
+      ages["Awa"] := 36;
+    }
+    start() int {
+      let none *map[string]int;
+      add(none);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merror\x1B[0m: Empty pointer\n"
+            "  --> " + path + ":4:7\n"
+            "   |\n"
+            " 4 |       ages[\"Awa\"] := 36;\n"
+            "   |       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this pointer is zero\n"
+            "   | \x1B[1;36mhelp\x1B[0m: check it first, such as: if box != zero { ... }\n"
+            "\n");
+}
+
+TEST_F(CliTest, Empty_Pointer_That_Is_Checked_First) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Box { count int, next *Box }
+    func total(box *Box) int {
+      let sum int := 0;
+      while box != zero {
+        sum := sum + box.count;
+        box := box.next;
+      }
+      return sum;
+    }
+    start() int {
+      let last Box;
+      last.count := 2;
+      let first Box;
+      first.count := 40;
+      first.next := &last;
+      print(total(&first), total(zero));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "42 0");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, French_Empty_Pointer_Stops) {
+  auto path = writeSource("program.swa", R"swa(
+    dialecte:french;
+    structure Boite { nombre entier }
+    fonction lire(boite *Boite) entier {
+      retourner boite.nombre;
+    }
+    demarrer() entier {
+      variable vide *Boite;
+      afficher(lire(vide));
+      retourner 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt 2> err.txt")), 1);
+  EXPECT_EQ(readFile("out.txt"), "");
+  EXPECT_EQ(readFile("err.txt"),
+            "\n\x1B[1;31merreur\x1B[0m: pointeur vide\n"
+            "  --> " + path + ":5:17\n"
+            "   |\n"
+            " 5 |       retourner boite.nombre;\n"
+            "   |                 \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m ce pointeur vaut zero\n"
+            "   | \x1B[1;36maide\x1B[0m: vérifiez-le avant, comme : si boite != zero { ... }\n"
+            "\n");
+}
+
 TEST_F(CliTest, French_Index_Outside_A_List_Stops) {
   auto path = writeSource("program.swa", R"swa(
     dialecte:french;

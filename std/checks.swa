@@ -25,15 +25,29 @@ func write_number(number int64, file *byte) {
   }
 }
 
-func stop_at_index(before string, index int64, between string, length int64,
-                   after string) {
+func start_message() *byte {
   fflush(zero);
   let errors *byte := fdopen(2, "w");
   fputs("\n", errors);
+  return errors;
+}
+
+func stop_at_index(before string, index int64, between string, length int64,
+                   after string) {
+  let errors *byte := start_message();
   fputs(before, errors);
   write_number(index, errors);
   fputs(between, errors);
   write_number(length, errors);
+  fputs(after, errors);
+  fflush(errors);
+  _exit(1);
+}
+
+func stop_at_pointer(before string, place string, after string) {
+  let errors *byte := start_message();
+  fputs(before, errors);
+  fputs(place, errors);
   fputs(after, errors);
   fflush(errors);
   _exit(1);

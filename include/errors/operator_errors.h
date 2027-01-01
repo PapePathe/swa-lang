@@ -147,6 +147,11 @@ public:
       : SwaError(ErrorId::IndexOutsideList, span) {}
 };
 
+class EmptyPointer : public SwaError {
+public:
+  explicit EmptyPointer(Span span) : SwaError(ErrorId::EmptyPointer, span) {}
+};
+
 class IndexInEmptyArray : public SwaError {
 public:
   IndexInEmptyArray(Span span, size_t index)
