@@ -253,3 +253,107 @@ TEST_F(JITOutputTest, Dep_Function_With_Struct_Argument) {
             std::string::npos)
       << output;
 }
+
+TEST_F(JITOutputTest, Function_Named_Strlen) {
+  std::string program = R"(
+    dialect:english;
+    func strlen(number int) int {
+      return number + 1;
+    }
+    start() int {
+      print(strlen(3), strings::length("Awa"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 3");
+}
+
+TEST_F(JITOutputTest, Function_With_The_Signature_Of_Strlen) {
+  std::string program = R"(
+    dialect:english;
+    func strlen(text string) int {
+      return 7;
+    }
+    start() int {
+      print(strlen("Awa"), strings::length("Awa"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "7 3");
+}
+
+TEST_F(JITOutputTest, Function_Named_Printf) {
+  std::string program = R"(
+    dialect:english;
+    func printf(number int) int {
+      return number + 1;
+    }
+    start() int {
+      print(printf(3));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4");
+}
+
+TEST_F(JITOutputTest, Function_Named_Print_Float) {
+  std::string program = R"(
+    dialect:english;
+    func print_float(number float) float {
+      return number + 1.0;
+    }
+    start() int {
+      print(print_float(1.5));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "2.5");
+}
+
+TEST_F(JITOutputTest, Function_Named_Malloc_With_A_List) {
+  std::string program = R"(
+    dialect:english;
+    func malloc(number int) int {
+      return number + 1;
+    }
+    start() int {
+      let a []int;
+      if ints::add(&a, 7) != zero { return 1; }
+      let b []int := a;
+      print(malloc(3), size(b));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 1");
+}
+
+TEST_F(JITOutputTest, Global_Named_Strlen) {
+  std::string program = R"(
+    dialect:english;
+    let strlen int := 5;
+    start() int {
+      print(strlen, strings::length("Awa"));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5 3");
+}
+
+TEST_F(JITOutputTest, Global_Named_Printf) {
+  std::string program = R"(
+    dialect:english;
+    let printf int := 5;
+    start() int {
+      print(printf);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "5");
+}

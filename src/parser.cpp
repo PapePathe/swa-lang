@@ -966,6 +966,7 @@ std::unique_ptr<Expr> Parser::parseDep() {
     auto functionSpan = expect(TokenType::FUNCTION).span;
     auto name = expect(TokenType::IDENTIFIER).value;
     functions.push_back(parsePrototype(name, functionSpan));
+    functions.back()->CName = name;
     expect(TokenType::SEMICOLON);
   }
 

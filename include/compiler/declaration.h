@@ -15,6 +15,7 @@
 #include <vector>
 
 bool passedByAddress(const Type *type);
+std::string symbolName(const std::string &name);
 llvm::Function *createFunction(SwaCompilerDriver &driver,
                                const ProtoExpr &proto,
                                std::vector<llvm::Type *> argTypes,

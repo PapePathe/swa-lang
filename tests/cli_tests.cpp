@@ -1030,7 +1030,7 @@ TEST_F(CliTest, Build_Emits_Debug_Info) {
        }) {
     EXPECT_NE(ir.find(expected), std::string::npos) << expected;
   }
-  EXPECT_NE(ir.find("call i32 @helper"), std::string::npos);
+  EXPECT_NE(ir.find("call i32 @main.helper"), std::string::npos);
   EXPECT_NE(ir.find("\"frame-pointer\"=\"all\""), std::string::npos);
 }
 
@@ -2353,6 +2353,76 @@ TEST_F(CliTest, Release_Build_With_Two_Declarations_Of_A_Dep_Function) {
       << out;
   EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
   EXPECT_EQ(readFile("out.txt"), "5000000000 7");
+}
+
+TEST_F(CliTest, Dep_Block_After_The_Functions_That_Use_It) {
+  writeSource("texts.swa", R"(
+    dialect:english;
+    func width(text string) int {
+      return strlen(text);
+    }
+    dep "c" {
+      func strlen(text string) int;
+    }
+  )");
+  auto path = writeSource("program.swa", R"(
+    dialect:english;
+    dep "c" {
+      func strlen(text string) int64;
+    }
+    start() int {
+      print(strlen("Awa"), texts::width("Fatou"));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "3 5");
+}
+
+TEST_F(CliTest, Release_Build_With_A_Function_Named_Like_A_C_Function) {
+  auto path = writeSource("program.swa", R"(
+    dialect:english;
+    func strlen(text string) int {
+      return 7;
+    }
+    start() int {
+      print(strlen("Awa"), strings::length("Awa"));
+      return 0;
+    }
+  )");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--release"}, out, err), 0)
+      << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("./program > out.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "7 3");
+}
+
+TEST_F(CliTest, Error_In_A_Module_Shows_The_Name_Of_The_Dep_Function) {
+  writeSource("texts.swa", R"(dialect:english;
+dep "c" {
+  func strlen(text string) int;
+}
+func width(text string) int {
+  return strlen(5);
+}
+)");
+  auto path = writeSource("program.swa", R"(
+    dialect:english;
+    start() int {
+      print(texts::width("Awa"));
+      return 0;
+    }
+  )");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_NE(out.find("Argument 1 of 'strlen' expects String but got Int"),
+            std::string::npos)
+      << out;
 }
 
 TEST_F(CliTest, Missing_Local_Dep_Library) {

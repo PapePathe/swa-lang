@@ -1757,8 +1757,9 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
       expr->datatype = sym->type->Clone();
 
       if (sym->proto && sym->proto->Args.size() != expr->Args.size()) {
-        errors.push_back(WrongArgumentCount(
-            expr->span, id->Name, sym->proto->Args.size(), expr->Args.size()));
+        errors.push_back(
+            WrongArgumentCount(expr->span, sym->proto->sourceName(),
+                               sym->proto->Args.size(), expr->Args.size()));
         expr->datatype = std::make_unique<TypeDirty>(expr->span);
         return;
       }
@@ -1780,7 +1781,8 @@ void TypeCheckVisitor::Visit(CallExpr *expr) {
             errors.push_back(*error);
           } else {
             errors.push_back(IncompatibleArgument(expr->Args[i]->span, i + 1,
-                                                  id->Name, expected, actual));
+                                                  sym->proto->sourceName(),
+                                                  expected, actual));
           }
         }
         for (const auto &argument : expr->Args) {

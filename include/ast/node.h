@@ -331,6 +331,7 @@ public:
 class ProtoExpr : public Expr {
 public:
   std::string Name;
+  std::string CName;
   std::vector<std::string> Args;
   std::vector<std::unique_ptr<Type>> ArgsTypes;
   std::unique_ptr<Type> Ret;
@@ -342,6 +343,7 @@ public:
         ArgsTypes(std::move(argsTypes)), Ret(std::move(ret)), Expr(s) {}
 
   const std::string &getName() const { return Name; }
+  const std::string &sourceName() const { return CName.empty() ? Name : CName; }
 
   void Accept(ExprVisitor &visitor) override { visitor.Visit(this); }
 };
