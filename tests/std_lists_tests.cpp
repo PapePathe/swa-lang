@@ -129,58 +129,41 @@ TEST_F(JITOutputTest, Lists_From_French) {
   assertSwaOutput(program, "2 Awa 36");
 }
 
-TEST_F(JITOutputTest, Error_Lists_Add_The_Same_List_Twice) {
+TEST_F(JITOutputTest, Lists_Add_The_Same_List_Twice) {
   std::string program = R"(
     dialect:english;
     start() int {
       let row []any;
+      if lists::add(&row, 1) != zero { return 1; }
       let table []any;
       if lists::add(&table, row) != zero { return 1; }
+      if lists::add(&row, 2) != zero { return 1; }
       if lists::add(&table, row) != zero { return 1; }
+      let value any := table;
+      print(value);
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
-      "  --> swa_source:7:29\n"
-      "   |\n"
-      " 7 |       if lists::add(&table, row) != zero { return 1; }\n"
-      "   |                             "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it now belongs to what it was stored in\n"
-      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store "
-      "a copy\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "[[1], [1, 2]]");
 }
 
-TEST_F(JITOutputTest, Error_Lists_Release_A_List_In_A_List) {
+TEST_F(JITOutputTest, Lists_Release_A_List_Copied_In_A_List) {
   std::string program = R"(
     dialect:english;
     start() int {
       let row []any;
+      if lists::add(&row, 1) != zero { return 1; }
       let table []any;
       if lists::add(&table, row) != zero { return 1; }
       lists::release(&row);
+      let value any := table;
+      print(value, size(row));
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The list row was given away\n"
-      "  --> swa_source:7:22\n"
-      "   |\n"
-      " 7 |       lists::release(&row);\n"
-      "   |                      "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it now belongs to what it was stored in\n"
-      "   | \x1B[1;36mhelp\x1B[0m: finish the list before storing it, or store "
-      "a copy\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "[[1]] 0");
 }
 
 TEST_F(CliTest, Lists_In_A_Release_Build) {

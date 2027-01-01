@@ -11,12 +11,18 @@
 
 class Type;
 
-using Fact =
-    std::variant<std::string, TokenType, TypeKind, std::shared_ptr<const Type>>;
+struct TypeInCode {
+  std::shared_ptr<const Type> type;
+};
+
+using Fact = std::variant<std::string, TokenType, TypeKind,
+                          std::shared_ptr<const Type>, TypeInCode>;
 using Facts = std::unordered_map<std::string, Fact>;
 
+std::shared_ptr<const Type> typeCopy(const Type *type);
 Fact typeFact(const Type *type);
 std::string typeName(const Type *type, const std::string &dialect);
+std::string typeInCode(const Type *type, const std::string &dialect);
 
 std::string fillPlaceholders(const std::string &text, const Facts &facts,
                              const std::string &dialect);

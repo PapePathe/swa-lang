@@ -350,44 +350,13 @@ public:
   explicit NotAddressable(Span span) : SwaError(ErrorId::NotAddressable, span) {}
 };
 
-class BorrowedSlice : public SwaError {
+class ParameterChanged : public SwaError {
 public:
-  BorrowedSlice(Span span, const std::string &name)
-      : SwaError(ErrorId::BorrowedSlice, span, {{"name", name}}) {}
-};
-
-class BorrowedMap : public SwaError {
-public:
-  BorrowedMap(Span span, const std::string &name)
-      : SwaError(ErrorId::BorrowedMap, span, {{"name", name}}) {}
-};
-
-class ListGivenAway : public SwaError {
-public:
-  ListGivenAway(Span span, TypeKind kind, const std::string &name)
-      : SwaError(ErrorId::ListGivenAway, span,
-                 {{"collection", kind}, {"name", name}}) {}
-};
-
-class ListGivenInLoop : public SwaError {
-public:
-  ListGivenInLoop(Span span, TypeKind kind, const std::string &name)
-      : SwaError(ErrorId::ListGivenInLoop, span,
-                 {{"collection", kind}, {"name", name}}) {}
-};
-
-class ListReadFromAny : public SwaError {
-public:
-  ListReadFromAny(Span span, TypeKind kind, const std::string &name)
-      : SwaError(ErrorId::ListReadFromAny, span,
-                 {{"collection", kind}, {"name", name}}) {}
-};
-
-class ListReadFromMap : public SwaError {
-public:
-  ListReadFromMap(Span span, TypeKind kind, const std::string &name)
-      : SwaError(ErrorId::ListReadFromMap, span,
-                 {{"collection", kind}, {"name", name}}) {}
+  ParameterChanged(Span span, const std::string &name, const Type *type)
+      : SwaError(ErrorId::ParameterChanged, span,
+                 {{"collection", type->GetKind()},
+                  {"name", name},
+                  {"type", TypeInCode{typeCopy(type)}}}) {}
 };
 
 class MapReadWithoutError : public SwaError {

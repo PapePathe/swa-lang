@@ -48,7 +48,6 @@ add_executable(swa
     src/declaration_visitor.cpp
     src/codegen_visitor.cpp
     src/compiler/flow_state.cpp
-    src/compiler/list_ownership.cpp
     src/compiler/type_lowering.cpp
     src/compiler/typechecker.cpp
     src/compiler/value_copy.cpp
@@ -87,7 +86,6 @@ add_executable(compiler_tests
   src/debug_info.cpp
   src/modules.cpp
   src/compiler/flow_state.cpp
-  src/compiler/list_ownership.cpp
   src/compiler/type_lowering.cpp
   src/compiler/typechecker.cpp
   src/compiler/value_copy.cpp

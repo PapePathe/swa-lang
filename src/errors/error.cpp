@@ -4,11 +4,14 @@
 #include <iostream>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 
-Fact typeFact(const Type *type) {
+std::shared_ptr<const Type> typeCopy(const Type *type) {
   return std::shared_ptr<const Type>(type->Clone());
 }
+
+Fact typeFact(const Type *type) { return typeCopy(type); }
 
 std::string typeName(const Type *type, const std::string &dialect) {
   if (auto *tuple = dynamic_cast<const TypeTuple *>(type)) {
@@ -40,6 +43,54 @@ std::string typeName(const Type *type, const std::string &dialect) {
   return word;
 }
 
+static TokenType typeKeyword(TypeKind kind) {
+  switch (kind) {
+  case TypeKind::Int:
+    return TokenType::INT;
+  case TypeKind::Int64:
+    return TokenType::INT64;
+  case TypeKind::Float:
+    return TokenType::FLOAT;
+  case TypeKind::Bool:
+    return TokenType::BOOL;
+  case TypeKind::Byte:
+    return TokenType::BYTE;
+  case TypeKind::Any:
+    return TokenType::ANY;
+  case TypeKind::String:
+    return TokenType::STRING;
+  case TypeKind::Error:
+    return TokenType::ERROR;
+  case TypeKind::Map:
+    return TokenType::MAP;
+  default:
+    throw std::logic_error("this type has no keyword");
+  }
+}
+
+std::string typeInCode(const Type *type, const std::string &dialect) {
+  if (const auto *structure = dynamic_cast<const TypeStruct *>(type)) {
+    return structure->Name;
+  }
+  if (const auto *pointer = dynamic_cast<const TypePointer *>(type)) {
+    return "*" + typeInCode(pointer->T.get(), dialect);
+  }
+  if (const auto *slice = dynamic_cast<const TypeSlice *>(type)) {
+    return "[]" + typeInCode(slice->T.get(), dialect);
+  }
+  if (const auto *array = dynamic_cast<const TypeArray *>(type)) {
+    return "[" + std::to_string(array->Size) + "]" +
+           typeInCode(array->T.get(), dialect);
+  }
+
+  const std::string keyword = tokenName(typeKeyword(type->GetKind()), dialect);
+  if (const auto *map = dynamic_cast<const TypeMap *>(type)) {
+    return keyword + "[" + typeInCode(map->Key.get(), dialect) + "]" +
+           typeInCode(map->Value.get(), dialect);
+  }
+  return keyword;
+}
+
 static std::string factText(const Fact &fact, const std::string &dialect) {
   if (auto *type = std::get_if<TokenType>(&fact)) {
     return tokenName(*type, dialect);
@@ -49,6 +100,9 @@ static std::string factText(const Fact &fact, const std::string &dialect) {
   }
   if (auto *type = std::get_if<std::shared_ptr<const Type>>(&fact)) {
     return typeName(type->get(), dialect);
+  }
+  if (const auto *written = std::get_if<TypeInCode>(&fact)) {
+    return typeInCode(written->type.get(), dialect);
   }
   return std::get<std::string>(fact);
 }

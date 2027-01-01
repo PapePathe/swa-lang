@@ -19,5 +19,4 @@ void FlowState::merge(const FlowState &other) {
       other.impossibleValues.begin(), other.impossibleValues.end(),
       std::inserter(impossibleInBoth, impossibleInBoth.end()));
   impossibleValues = std::move(impossibleInBoth);
-  lists.merge(other.lists);
 }

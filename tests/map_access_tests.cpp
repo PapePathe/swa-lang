@@ -832,15 +832,12 @@ TEST_F(JITOutputTest, Error_Write_In_A_Map_Parameter) {
   )";
 
   std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The map ages is borrowed\n"
+      "\x1B[1;31mtype check error\x1B[0m: The function cannot change the map ages\n"
       "  --> swa_source:4:7\n"
       "   |\n"
       " 4 |       ages[\"Awa\"] := 37;\n"
-      "   |       "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " a map parameter can only be read, measured or passed to a function\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the map itself, take a pointer to "
-      "it as parameter\n"
+      "   |       \x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m it belongs to the caller\n"
+      "   | \x1B[1;36mhelp\x1B[0m: to change it, take a pointer as parameter: ages *map[string]int\n"
       "\n";
 
   assertSwaOutput(program, expected_diagnostic);
@@ -873,174 +870,115 @@ TEST_F(JITOutputTest, Error_Write_In_A_Returned_Map) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
-TEST_F(JITOutputTest, Error_Write_In_A_Given_Map) {
+TEST_F(JITOutputTest, Map_Write_After_It_Is_Stored_In_An_Any) {
   std::string program = R"(
     dialect:english;
     start() int {
       let person map[string]any;
       let value any := person;
       person["name"] := "Awa";
+      print(value, size(person));
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "{} 1");
+}
+
+TEST_F(JITOutputTest, Map_Written_In_Itself) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let person map[string]any;
+      person["name"] := "Awa";
+      person["me"] := person;
+      let value any := person;
       print(value);
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The map person was given away\n"
-      "  --> swa_source:6:7\n"
-      "   |\n"
-      " 6 |       person[\"name\"] := \"Awa\";\n"
-      "   |       "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it now belongs to what it was stored in\n"
-      "   | \x1B[1;36mhelp\x1B[0m: finish the map before storing it, or store "
-      "a copy\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "{\"name\": \"Awa\", \"me\": {\"name\": \"Awa\"}}");
 }
 
-TEST_F(JITOutputTest, Error_Write_A_Map_In_Itself) {
-  std::string program = R"(
-    dialect:english;
-    start() int {
-      let person map[string]any;
-      person["me"] := person;
-      return 0;
-    }
-  )";
-
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The map person was given away\n"
-      "  --> swa_source:5:7\n"
-      "   |\n"
-      " 5 |       person[\"me\"] := person;\n"
-      "   |       "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it now belongs to what it was stored in\n"
-      "   | \x1B[1;36mhelp\x1B[0m: finish the map before storing it, or store "
-      "a copy\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
-}
-
-TEST_F(JITOutputTest, Error_Write_In_A_Map_Read_From_An_Any) {
+TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_An_Any) {
   std::string program = R"(
     dialect:english;
     start() int {
       let person map[string]any;
       let value any := person;
       let found map[string]any, err error := value;
-      print(err);
       found["name"] := "Awa";
+      print(value, size(found), err);
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The map found is borrowed\n"
-      "  --> swa_source:8:7\n"
-      "   |\n"
-      " 8 |       found[\"name\"] := \"Awa\";\n"
-      "   |       "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m"
-      " it was read from an Any, which still owns it\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the map, make a copy of it first\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "{} 1 no error");
 }
 
-TEST_F(JITOutputTest, Error_Write_In_A_Map_Read_From_A_Map) {
+TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_A_Map) {
   std::string program = R"(
     dialect:english;
     start() int {
+      let row map[string]int;
+      row["a"] := 1;
       let table map[string]map[string]int;
-      let row map[string]int, err error := table["a"];
-      print(err);
-      row["b"] := 1;
+      table["first"] := row;
+      let found map[string]int, err error := table["first"];
+      found["b"] := 2;
+      let again map[string]int, problem error := table["first"];
+      if problem != zero { return 1; }
+      print(size(found), size(again), err);
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The map row is borrowed\n"
-      "  --> swa_source:7:7\n"
-      "   |\n"
-      " 7 |       row[\"b\"] := 1;\n"
-      "   |       "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it was read from a map, which still owns it\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the map, make a copy of it first\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "2 1 no error");
 }
 
-TEST_F(JITOutputTest, Error_Grow_A_List_Read_From_A_Map) {
+TEST_F(JITOutputTest, Map_List_Read_From_A_Map_Grows) {
   std::string program = R"(
     dialect:english;
     start() int {
+      let row []int;
+      if ints::add(&row, 7) != zero { return 1; }
       let rows map[string][]int;
-      let row []int, err error := rows["a"];
-      print(err);
-      if ints::add(&row, 1) != zero {
-        return 1;
-      }
+      rows["a"] := row;
+      let found []int, err error := rows["a"];
+      if ints::add(&found, 8) != zero { return 1; }
+      let again []int, problem error := rows["a"];
+      if problem != zero { return 1; }
+      print(size(found), size(again), err);
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The list row is borrowed\n"
-      "  --> swa_source:7:20\n"
-      "   |\n"
-      " 7 |       if ints::add(&row, 1) != zero {\n"
-      "   |                    "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " it was read from a map, which still owns it\n"
-      "   | \x1B[1;36mhelp\x1B[0m: to change the list, make a copy of it "
-      "first\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "2 1 no error");
 }
 
-TEST_F(JITOutputTest, French_Error_Grow_A_List_Read_From_A_Map) {
+TEST_F(JITOutputTest, French_List_Read_From_A_Map_Grows) {
   std::string program = R"(
     dialecte:french;
     demarrer() entier {
+      variable ligne []entier;
+      si ints::add(&ligne, 7) != zero { retourner 1; }
       variable lignes map[chaine][]entier;
-      variable ligne []entier, err erreur := lignes["a"];
-      afficher(err);
-      si ints::add(&ligne, 1) != zero {
-        retourner 1;
-      }
+      lignes["a"] := ligne;
+      variable lue []entier, err erreur := lignes["a"];
+      si err != zero { retourner 1; }
+      si ints::add(&lue, 8) != zero { retourner 1; }
+      variable encore []entier, souci erreur := lignes["a"];
+      si souci != zero { retourner 1; }
+      afficher(taille(lue), taille(encore));
       retourner 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31merreur de type\x1B[0m: la liste ligne est empruntée\n"
-      "  --> swa_source:7:20\n"
-      "   |\n"
-      " 7 |       si ints::add(&ligne, 1) != zero {\n"
-      "   |                    "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " elle a été lue dans une map, qui la possède toujours\n"
-      "   | \x1B[1;36maide\x1B[0m: pour changer la liste, faites-en d'abord "
-      "une copie\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "2 1");
 }
 
-TEST_F(JITOutputTest, Error_Write_The_Same_List_In_A_Loop) {
+TEST_F(JITOutputTest, Map_Write_The_Same_List_In_A_Loop) {
   std::string program = R"(
     dialect:english;
     start() int {
@@ -1049,26 +987,19 @@ TEST_F(JITOutputTest, Error_Write_The_Same_List_In_A_Loop) {
       let i int := 0;
       while i < 2 {
         rows[i] := row;
+        if ints::add(&row, i) != zero { return 1; }
         i := i + 1;
       }
+      let first []int, err error := rows[0];
+      if err != zero { return 1; }
+      let second []int, problem error := rows[1];
+      if problem != zero { return 1; }
+      print(size(first), size(second), size(row));
       return 0;
     }
   )";
 
-  std::string expected_diagnostic =
-      "\x1B[1;31mtype check error\x1B[0m: The list row would be given away "
-      "twice\n"
-      "  --> swa_source:8:20\n"
-      "   |\n"
-      " 8 |         rows[i] := row;\n"
-      "   |                    "
-      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
-      " the loop can store the same list again\n"
-      "   | \x1B[1;36mhelp\x1B[0m: declare the list inside the loop, to have a "
-      "new one each time\n"
-      "\n";
-
-  assertSwaOutput(program, expected_diagnostic);
+  assertSwaOutput(program, "0 1 2");
 }
 
 TEST_F(CliTest, Map_Access_In_A_Debug_Build) {
