@@ -74,7 +74,6 @@ private:
   llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);
   void replaceWithCopy(llvm::Value *storage, const Type *type);
   llvm::Function *copyFunction(const Type *type);
-  llvm::Function *copyMemoryFunction();
   void emitCopy(llvm::Value *storage, const Type *type);
   void copyList(llvm::Value *list, const Type *element);
   void copyMap(llvm::Value *map, const TypeMap *type);

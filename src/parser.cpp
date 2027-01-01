@@ -803,7 +803,9 @@ std::unique_ptr<Type> Parser::parseType() {
   }
 
   if (tok.type == TokenType::ANY) {
-    return std::make_unique<TypeAny>(expect(TokenType::ANY).span);
+    auto span = expect(TokenType::ANY).span;
+    firstCollection = firstCollection.value_or(span);
+    return std::make_unique<TypeAny>(span);
   }
 
   if (tok.type == TokenType::MAP) {
@@ -822,6 +824,7 @@ std::unique_ptr<Type> Parser::parseType() {
     if (!firstMap) {
       firstMap = span;
     }
+    firstCollection = firstCollection.value_or(span);
     return std::make_unique<TypeMap>(std::move(key), std::move(value), span);
   }
 
@@ -845,6 +848,7 @@ std::unique_ptr<Type> Parser::parseType() {
     span.end = typ->span.end;
 
     if (slice) {
+      firstCollection = firstCollection.value_or(span);
       return std::make_unique<TypeSlice>(std::move(typ), span);
     }
 

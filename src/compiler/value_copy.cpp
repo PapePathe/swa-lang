@@ -156,7 +156,7 @@ void CodeGenVisitor::copyList(llvm::Value *list, const Type *element) {
   auto *bytes =
       builder.CreateMul(count, builder.getInt64(driver->GetTypeSize(type)));
   auto *data =
-      builder.CreateCall(copyMemoryFunction(),
+      builder.CreateCall(libraryFunction(MEMORY_LIBRARY, "copy_or_stop"),
                          {builder.CreateLoad(builder.getPtrTy(), list), bytes});
   builder.CreateStore(data, list);
 
@@ -179,7 +179,7 @@ void CodeGenVisitor::copyMap(llvm::Value *map, const TypeMap *type) {
                          {map, mapShape(type)}),
       builder.getInt64Ty());
   auto *data =
-      builder.CreateCall(copyMemoryFunction(),
+      builder.CreateCall(libraryFunction(MEMORY_LIBRARY, "copy_or_stop"),
                          {builder.CreateLoad(builder.getPtrTy(), map), bytes});
   builder.CreateStore(data, map);
 
@@ -225,63 +225,6 @@ void CodeGenVisitor::copyAny(llvm::Value *any) {
                            std::make_unique<TypeAny>(span), span));
   }
   builder.SetInsertPoint(end);
-}
-
-llvm::Function *CodeGenVisitor::copyMemoryFunction() {
-  const std::string name = "swa.copy_memory";
-  if (auto *existing = driver->Module->getFunction(name)) {
-    return existing;
-  }
-
-  auto &builder = driver->Builder;
-  const llvm::IRBuilder<>::InsertPointGuard guard(builder);
-  builder.SetCurrentDebugLocation(llvm::DebugLoc());
-
-  auto *pointer = builder.getPtrTy();
-  auto *int32 = builder.getInt32Ty();
-  auto *int64 = builder.getInt64Ty();
-  auto *function = llvm::Function::Create(
-      llvm::FunctionType::get(pointer, {pointer, int64}, false),
-      llvm::Function::InternalLinkage, name, driver->Module.get());
-  auto *source = function->getArg(0);
-  auto *bytes = function->getArg(1);
-  const auto newBlock = [&](const std::string &label) {
-    return llvm::BasicBlock::Create(driver->Context, label, function);
-  };
-  auto *entry = newBlock("entry");
-  auto *empty = newBlock("empty");
-  auto *allocate = newBlock("allocate");
-  auto *noMemory = newBlock("no_memory");
-  auto *copy = newBlock("copy");
-
-  builder.SetInsertPoint(entry);
-  builder.CreateCondBr(builder.CreateIsNull(bytes), empty, allocate);
-
-  builder.SetInsertPoint(empty);
-  builder.CreateRet(llvm::ConstantPointerNull::get(pointer));
-
-  builder.SetInsertPoint(allocate);
-  auto *data = builder.CreateMalloc(int64, builder.getInt8Ty(), bytes, nullptr);
-  builder.CreateCondBr(builder.CreateIsNull(data), noMemory, copy);
-
-  builder.SetInsertPoint(noMemory);
-  auto &module = *driver->Module;
-  builder.CreateCall(
-      module.getOrInsertFunction(
-          "dprintf", llvm::FunctionType::get(int32, {int32, pointer}, true)),
-      {builder.getInt32(2),
-       builder.CreateGlobalString("there is no memory left\n", "no_memory")});
-  builder.CreateCall(
-      module.getOrInsertFunction(
-          "exit", llvm::FunctionType::get(builder.getVoidTy(), {int32}, false)),
-      {builder.getInt32(1)});
-  builder.CreateUnreachable();
-
-  builder.SetInsertPoint(copy);
-  builder.CreateMemCpy(data, llvm::MaybeAlign(), source, llvm::MaybeAlign(),
-                       bytes);
-  builder.CreateRet(data);
-  return function;
 }
 
 void CodeGenVisitor::emitLoopOver(

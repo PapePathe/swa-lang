@@ -1620,6 +1620,45 @@ TEST_F(CliTest, Copy_Without_Memory_Stops_The_Program) {
   EXPECT_EQ(readFile("err.txt"), "there is no memory left\n");
 }
 
+TEST_F(CliTest, Memory_Copy_Without_Memory_Returns_An_Error) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let letter byte := 'A';
+      let other *byte, err error := memory::copy(&letter, 1000000000000000000);
+      print(other = zero, err);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << err;
+  EXPECT_EQ(out, "true there is no memory left");
+}
+
+TEST_F(CliTest, Copy_With_A_Module_Named_Memory) {
+  writeSource("memory.swa", R"swa(
+    dialect:english;
+    func copy(number int) int {
+      return number + 1;
+    }
+  )swa");
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let ages []int;
+      if ints::add(&ages, 36) != zero { return 1; }
+      let same []int := ages;
+      print(memory::copy(2), same[0]);
+      return 0;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << err;
+  EXPECT_EQ(out, "3 36");
+}
+
 TEST_F(CliTest, Ints_To_String_Without_Memory_Returns_An_Error) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;

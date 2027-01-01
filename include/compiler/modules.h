@@ -10,6 +10,7 @@
 const std::string INTERNAL_PREFIX = "swa.";
 const std::string MAP_LIBRARY = INTERNAL_PREFIX + "maps";
 const std::string CHECK_LIBRARY = INTERNAL_PREFIX + "checks";
+const std::string MEMORY_LIBRARY = INTERNAL_PREFIX + "memory";
 
 struct LoadedProgram {
   std::unique_ptr<BlockExpr> Program;

@@ -107,6 +107,27 @@ TEST_F(JITOutputTest, Dep_Function_Declared_Differently_With_A_Map) {
   assertSwaOutput(program, "36 no error");
 }
 
+TEST_F(JITOutputTest, Dep_Malloc_Declared_Differently_With_A_List_Copy) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" {
+      func malloc(length int) *int;
+      func free(data *int);
+    }
+    start() int {
+      let ages []int;
+      if ints::add(&ages, 36) != zero { return 1; }
+      let same []int := ages;
+      let place *int := malloc(4);
+      free(place);
+      print(same[0]);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "36");
+}
+
 TEST_F(JITOutputTest, Module_Functions_Need_The_Module_Name) {
   std::string program = R"(
     dialect:english;

@@ -33,6 +33,7 @@ struct ParsedFile {
   std::vector<IdExpr *> calledNames;
   std::optional<Span> firstMap;
   std::optional<Span> firstIndex;
+  std::optional<Span> firstCollection;
 };
 
 struct ModuleReference {
@@ -104,6 +105,7 @@ ParsedFile parseFile(const std::string &source, size_t base,
   file.calledNames = parser.CalledNames();
   file.firstMap = parser.FirstMap();
   file.firstIndex = parser.FirstIndex();
+  file.firstCollection = parser.FirstCollection();
   return file;
 }
 
@@ -164,6 +166,9 @@ void addReferences(std::vector<ModuleReference> &pending,
   }
   if (file.firstIndex) {
     pending.push_back({CHECK_LIBRARY, *file.firstIndex, directory});
+  }
+  if (file.firstCollection) {
+    pending.push_back({MEMORY_LIBRARY, *file.firstCollection, directory});
   }
 }
 
