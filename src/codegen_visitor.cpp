@@ -1077,10 +1077,18 @@ void CodeGenVisitor::declareLocal(DeclarationExpr *expr, llvm::Type *type) {
                                     expr->span,
                                     driver->Builder.GetInsertBlock());
   }
-  if (onHeap) {
-    driver->currentSymbols->registerForCleanup(expr->Name, storage);
-  }
+  registerVariable(storage, expr->T.get());
   setLastValue(storage);
+}
+
+void CodeGenVisitor::registerVariable(llvm::Value *storage, const Type *type) {
+  const bool onHeap = driver->GetTypeSize(evaluate(const_cast<Type *>(type))) >
+                      STACK_LIMIT_BYTES;
+  const bool holdsCollections = type->HoldsCollection(driver->Structs);
+  if (onHeap || holdsCollections) {
+    driver->currentSymbols->registerForCleanup(
+        {storage, holdsCollections ? type : nullptr, onHeap});
+  }
 }
 
 void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
@@ -1565,13 +1573,12 @@ void CodeGenVisitor::Visit(DepExpr *expr) {}
 
 llvm::Value *CodeGenVisitor::copyParameter(llvm::Value *address,
                                            const std::string &name,
-                                           llvm::Type *type) {
+                                           const Type *swaType) {
+  auto *type = evaluate(const_cast<Type *>(swaType));
   auto *storage = createTemporary(type, name);
   copyInto(storage, address, type);
-  if (driver->GetTypeSize(type) > STACK_LIMIT_BYTES) {
-    std::string resource = name;
-    driver->currentSymbols->registerForCleanup(resource, storage);
-  }
+  replaceWithCopy(storage, swaType);
+  registerVariable(storage, swaType);
   return storage;
 }
 
@@ -1631,8 +1638,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
     llvm::Value *storage = nullptr;
     if (passedByAddress(argType)) {
       type = evaluate(expr->Proto->ArgsTypes[Idx - 1].get());
-      storage = copyParameter(value, ArgName, type);
-      replaceWithCopy(storage, argType);
+      storage = copyParameter(value, ArgName, argType);
     } else {
       storage = driver->Builder.CreateAlloca(type, nullptr, ArgName);
       driver->Builder.CreateStore(value, storage);
@@ -1678,7 +1684,6 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentReturnType = nullptr;
   currentFunctionSymbols = nullptr;
   parameters.clear();
-  handedOver.clear();
   functionBody = nullptr;
   if (debug) {
     debug->endFunction(driver->Builder);
@@ -1771,6 +1776,8 @@ void CodeGenVisitor::Visit(ReturnExpr *expr) {
                       expr->Value.get());
   }
   emitCleanupUpTo(currentFunctionSymbols);
+  handedOver.clear();
+  movedVariables.clear();
   driver->Builder.CreateBr(currentExitBlock);
 }
 void CodeGenVisitor::Visit(StrExpr *expr) {
@@ -2280,7 +2287,12 @@ void CodeGenVisitor::Visit(FloatExpr *expr) {
 void CodeGenVisitor::emitScopeCleanup(SymbolTable *scope) {
   const auto &resources = scope->getResourcesToFree();
   for (auto it = resources.rbegin(); it != resources.rend(); ++it) {
-    driver->Builder.CreateFree(*it);
+    if (it->collections && !movedVariables.count(it->storage)) {
+      freeCollections(it->storage, it->collections);
+    }
+    if (it->onHeap) {
+      driver->Builder.CreateFree(it->storage);
+    }
   }
 }
 

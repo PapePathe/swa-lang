@@ -118,13 +118,10 @@ size_t SymbolTable::depthOf(const std::string &name) const {
   return depth;
 }
 
-void SymbolTable::registerForCleanup(std::string &name, llvm::Value *ptr) {
-  // trach which variable holds this resource
-  // we need this in order to not free values
-  // that are used in return statements
-  resourcesToFree.push_back(ptr);
+void SymbolTable::registerForCleanup(const ScopeResource &resource) {
+  resourcesToFree.push_back(resource);
 }
 
-const std::vector<llvm::Value *> &SymbolTable::getResourcesToFree() const {
+const std::vector<ScopeResource> &SymbolTable::getResourcesToFree() const {
   return resourcesToFree;
 }

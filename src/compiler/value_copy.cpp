@@ -9,6 +9,7 @@
 #include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/IRBuilder.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -45,9 +46,23 @@ llvm::Value *CodeGenVisitor::copyArgument(llvm::Value *value,
   return driver->Builder.CreateLoad(value->getType(), storage);
 }
 
+static bool runsNoCode(const Expr *value) {
+  if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
+    return runsNoCode(any->Value.get());
+  }
+  if (const auto *error = dynamic_cast<const ErrorExpr *>(value)) {
+    return runsNoCode(error->Message.get());
+  }
+  return dynamic_cast<const IdExpr *>(value) ||
+         dynamic_cast<const ZeroExpr *>(value) ||
+         dynamic_cast<const NumberExpr *>(value) ||
+         dynamic_cast<const FloatExpr *>(value) ||
+         dynamic_cast<const BoolExpr *>(value) ||
+         dynamic_cast<const ByteExpr *>(value) ||
+         dynamic_cast<const StrExpr *>(value);
+}
+
 void CodeGenVisitor::handOver(const Expr *returned) {
-  handedOver.clear();
-  std::set<const llvm::Value *> variables;
   const auto add = [&](const Expr *value) {
     const auto *any = dynamic_cast<const ToAnyExpr *>(value);
     const auto *variable =
@@ -58,12 +73,17 @@ void CodeGenVisitor::handOver(const Expr *returned) {
     const auto *storage = driver->currentSymbols->lookup(variable->Name);
     if (!parameters.count(storage) &&
         !llvm::isa<llvm::GlobalVariable>(storage) &&
-        variables.insert(storage).second) {
+        movedVariables.insert(storage).second) {
       handedOver.insert(value);
     }
   };
 
   if (const auto *tuple = dynamic_cast<const TupleExpr *>(returned)) {
+    if (!std::all_of(
+            tuple->Values.begin(), tuple->Values.end(),
+            [](const auto &value) { return runsNoCode(value.get()); })) {
+      return;
+    }
     for (const auto &value : tuple->Values) {
       add(value.get());
     }
@@ -73,13 +93,26 @@ void CodeGenVisitor::handOver(const Expr *returned) {
 }
 
 void CodeGenVisitor::replaceWithCopy(llvm::Value *storage, const Type *type) {
+  applyToCollections(CollectionAction::Copy, storage, type);
+}
+
+void CodeGenVisitor::freeCollections(llvm::Value *storage, const Type *type) {
+  applyToCollections(CollectionAction::Free, storage, type);
+}
+
+void CodeGenVisitor::applyToCollections(CollectionAction action,
+                                        llvm::Value *storage,
+                                        const Type *type) {
   if (type->HoldsCollection(driver->Structs)) {
-    driver->Builder.CreateCall(copyFunction(type), {storage});
+    driver->Builder.CreateCall(collectionFunction(action, type), {storage});
   }
 }
 
-llvm::Function *CodeGenVisitor::copyFunction(const Type *type) {
-  const std::string name = "swa.copy." + type->GetName();
+llvm::Function *CodeGenVisitor::collectionFunction(CollectionAction action,
+                                                   const Type *type) {
+  const std::string name =
+      (action == CollectionAction::Copy ? "swa.copy." : "swa.free.") +
+      type->GetName();
   if (auto *existing = driver->Module->getFunction(name)) {
     return existing;
   }
@@ -93,32 +126,47 @@ llvm::Function *CodeGenVisitor::copyFunction(const Type *type) {
       llvm::Function::InternalLinkage, name, driver->Module.get());
   builder.SetInsertPoint(
       llvm::BasicBlock::Create(driver->Context, "entry", function));
-  emitCopy(function->getArg(0), type);
+  visitCollections(action, function->getArg(0), type);
   builder.CreateRetVoid();
   return function;
 }
 
-void CodeGenVisitor::emitCopy(llvm::Value *storage, const Type *type) {
+void CodeGenVisitor::visitCollections(CollectionAction action,
+                                      llvm::Value *storage, const Type *type) {
   auto &builder = driver->Builder;
   auto *lowered = evaluate(const_cast<Type *>(type));
-  const auto copyField = [&](unsigned index, const Type *field) {
-    replaceWithCopy(builder.CreateStructGEP(lowered, storage, index), field);
+  const auto visitField = [&](unsigned index, const Type *field) {
+    applyToCollections(action, builder.CreateStructGEP(lowered, storage, index),
+                       field);
   };
 
   switch (type->GetKind()) {
-  case TypeKind::Slice:
-    copyList(storage, static_cast<const TypeSlice *>(type)->T.get());
+  case TypeKind::Slice: {
+    const auto *element = static_cast<const TypeSlice *>(type)->T.get();
+    if (action == CollectionAction::Copy) {
+      copyList(storage, element);
+    } else {
+      freeList(storage, element);
+    }
     return;
-  case TypeKind::Map:
-    copyMap(storage, static_cast<const TypeMap *>(type));
+  }
+  case TypeKind::Map: {
+    const auto *map = static_cast<const TypeMap *>(type);
+    if (action == CollectionAction::Copy) {
+      copyMap(storage, map);
+    } else {
+      freeMap(storage, map);
+    }
     return;
+  }
   case TypeKind::Any:
-    copyAny(storage);
+    visitAny(action, storage);
     return;
   case TypeKind::Array: {
     const auto *array = static_cast<const TypeArray *>(type);
     emitLoop(array->Size, 1, [&](llvm::Value *index) {
-      replaceWithCopy(
+      applyToCollections(
+          action,
           builder.CreateGEP(lowered, storage, {builder.getInt64(0), index}),
           array->T.get());
     });
@@ -127,7 +175,7 @@ void CodeGenVisitor::emitCopy(llvm::Value *storage, const Type *type) {
   case TypeKind::Tuple: {
     const auto &types = static_cast<const TypeTuple *>(type)->Types;
     for (unsigned i = 0; i < types.size(); ++i) {
-      copyField(i, types[i].get());
+      visitField(i, types[i].get());
     }
     return;
   }
@@ -136,7 +184,7 @@ void CodeGenVisitor::emitCopy(llvm::Value *storage, const Type *type) {
         driver->Structs.at(static_cast<const TypeStruct *>(type)->Name)
             ->FieldTypes;
     for (unsigned i = 0; i < fields.size(); ++i) {
-      copyField(i, fields[i].get());
+      visitField(i, fields[i].get());
     }
     return;
   }
@@ -148,12 +196,7 @@ void CodeGenVisitor::emitCopy(llvm::Value *storage, const Type *type) {
 void CodeGenVisitor::copyList(llvm::Value *list, const Type *element) {
   auto &builder = driver->Builder;
   auto *type = evaluate(const_cast<Type *>(element));
-  auto *listType =
-      llvm::StructType::get(builder.getPtrTy(), builder.getInt32Ty());
-  auto *count = builder.CreateZExt(
-      builder.CreateLoad(builder.getInt32Ty(),
-                         builder.CreateStructGEP(listType, list, 1)),
-      builder.getInt64Ty());
+  auto *count = collectionSize(list);
   auto *bytes =
       builder.CreateMul(count, builder.getInt64(driver->GetTypeSize(type)));
   auto *data =
@@ -170,11 +213,6 @@ void CodeGenVisitor::copyList(llvm::Value *list, const Type *element) {
 
 void CodeGenVisitor::copyMap(llvm::Value *map, const TypeMap *type) {
   auto &builder = driver->Builder;
-  auto *pair =
-      llvm::StructType::get(driver->Context, {evaluate(type->Key.get()),
-                                              evaluate(type->Value.get())});
-  auto *mapType =
-      llvm::StructType::get(builder.getPtrTy(), builder.getInt32Ty());
   auto *bytes = builder.CreateZExt(
       builder.CreateCall(libraryFunction(MAP_LIBRARY, "memory_used"),
                          {map, mapShape(type)}),
@@ -185,25 +223,62 @@ void CodeGenVisitor::copyMap(llvm::Value *map, const TypeMap *type) {
   builder.CreateStore(data, map);
 
   if (type->Value->HoldsCollection(driver->Structs)) {
-    auto *count = builder.CreateZExt(
-        builder.CreateLoad(builder.getInt32Ty(),
-                           builder.CreateStructGEP(mapType, map, 1)),
-        builder.getInt64Ty());
-    emitLoopOver(count, [&](llvm::Value *index) {
+    auto *pair = pairType(type);
+    emitLoopOver(collectionSize(map), [&](llvm::Value *index) {
       auto *value = builder.CreateGEP(pair, data, {index, builder.getInt32(1)});
       replaceWithCopy(value, type->Value.get());
     });
   }
 }
 
-void CodeGenVisitor::copyAny(llvm::Value *any) {
+void CodeGenVisitor::freeList(llvm::Value *list, const Type *element) {
+  auto &builder = driver->Builder;
+  auto *data = builder.CreateLoad(builder.getPtrTy(), list);
+  if (element->HoldsCollection(driver->Structs)) {
+    auto *type = evaluate(const_cast<Type *>(element));
+    emitLoopOver(collectionSize(list), [&](llvm::Value *index) {
+      freeCollections(builder.CreateGEP(type, data, index), element);
+    });
+  }
+  builder.CreateFree(data);
+}
+
+void CodeGenVisitor::freeMap(llvm::Value *map, const TypeMap *type) {
+  auto &builder = driver->Builder;
+  auto *data = builder.CreateLoad(builder.getPtrTy(), map);
+  if (type->Value->HoldsCollection(driver->Structs)) {
+    auto *pair = pairType(type);
+    emitLoopOver(collectionSize(map), [&](llvm::Value *index) {
+      freeCollections(
+          builder.CreateGEP(pair, data, {index, builder.getInt32(1)}),
+          type->Value.get());
+    });
+  }
+  builder.CreateFree(data);
+}
+
+llvm::Value *CodeGenVisitor::collectionSize(llvm::Value *collection) {
+  auto &builder = driver->Builder;
+  auto *type = llvm::StructType::get(builder.getPtrTy(), builder.getInt32Ty());
+  return builder.CreateZExt(
+      builder.CreateLoad(builder.getInt32Ty(),
+                         builder.CreateStructGEP(type, collection, 1)),
+      builder.getInt64Ty());
+}
+
+llvm::StructType *CodeGenVisitor::pairType(const TypeMap *map) {
+  return llvm::StructType::get(
+      driver->Context, {evaluate(map->Key.get()), evaluate(map->Value.get())});
+}
+
+void CodeGenVisitor::visitAny(CollectionAction action, llvm::Value *any) {
   auto &builder = driver->Builder;
   auto *function = builder.GetInsertBlock()->getParent();
   auto *end = llvm::BasicBlock::Create(driver->Context, "any_end", function);
   auto *value = builder.CreateLoad(anyType(), any);
   auto *kinds = builder.CreateSwitch(builder.CreateExtractValue(value, 0), end);
 
-  const auto copyCollection = [&](AnyKind kind, const Type &type) {
+  const auto visitKind = [&](AnyKind kind, const Type &type) {
     auto *block =
         llvm::BasicBlock::Create(driver->Context, "any_collection", function);
     kinds->addCase(builder.getInt32(static_cast<uint32_t>(kind)), block);
@@ -211,19 +286,20 @@ void CodeGenVisitor::copyAny(llvm::Value *any) {
     auto *collection = fromAny(value, kind);
     auto *storage = createEntryAlloca(collection->getType(), "collection");
     builder.CreateStore(collection, storage);
-    replaceWithCopy(storage, &type);
-    builder.CreateStore(
-        toAny(builder.CreateLoad(collection->getType(), storage), &type), any);
+    applyToCollections(action, storage, &type);
+    if (action == CollectionAction::Copy) {
+      builder.CreateStore(
+          toAny(builder.CreateLoad(collection->getType(), storage), &type),
+          any);
+    }
     builder.CreateBr(end);
   };
 
   const Span span;
-  copyCollection(AnyKind::List,
-                 TypeSlice(std::make_unique<TypeAny>(span), span));
+  visitKind(AnyKind::List, TypeSlice(std::make_unique<TypeAny>(span), span));
   if (driver->Module->getFunction(MAP_LIBRARY + "::memory_used")) {
-    copyCollection(AnyKind::Map,
-                   TypeMap(std::make_unique<TypeString>(span),
-                           std::make_unique<TypeAny>(span), span));
+    visitKind(AnyKind::Map, TypeMap(std::make_unique<TypeString>(span),
+                                    std::make_unique<TypeAny>(span), span));
   }
   builder.SetInsertPoint(end);
 }
