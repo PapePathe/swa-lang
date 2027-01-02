@@ -251,17 +251,11 @@ TEST_F(JITOutputTest, Any_With_A_Map_Is_Not_Zero) {
 TEST_F(JITOutputTest, Print_Map_With_Keys) {
   std::string program = R"(
     dialect:english;
-    struct Pair { key string, value any }
-    struct Parts { data *Pair, count int }
-    dep "c" {
-      func memmove(data *map[string]any, same *map[string]any, bytes int) *Parts;
-    }
     start() int {
       let person map[string]any;
-      let pairs [3]Pair := [Pair{key: "name", value: "Awa"}, Pair{key: "age", value: 36}, Pair{key: "tall", value: true}];
-      let parts *Parts := memmove(&person, &person, 0);
-      parts.data := &pairs[0];
-      parts.count := 3;
+      person["name"] := "Awa";
+      person["age"] := 36;
+      person["tall"] := true;
       print(size(person));
       let value any := person;
       print("", value);
@@ -276,25 +270,16 @@ TEST_F(JITOutputTest, Print_Map_With_Keys) {
 TEST_F(JITOutputTest, Print_Map_In_A_Map) {
   std::string program = R"(
     dialect:english;
-    struct Pair { key string, value any }
-    struct Parts { data *Pair, count int }
-    dep "c" {
-      func memmove(data *map[string]any, same *map[string]any, bytes int) *Parts;
-    }
     start() int {
       let inner map[string]any;
-      let inner_pairs [1]Pair := [Pair{key: "city", value: "Dakar"}];
-      let parts *Parts := memmove(&inner, &inner, 0);
-      parts.data := &inner_pairs[0];
-      parts.count := 1;
+      inner["city"] := "Dakar";
       let empty map[string]any;
       let row [2]any := [1, zero];
       let list []any, err error := lists::copy(row);
-      let pairs [3]Pair := [Pair{key: "home", value: inner}, Pair{key: "none", value: empty}, Pair{key: "row", value: list}];
       let outer map[string]any;
-      parts := memmove(&outer, &outer, 0);
-      parts.data := &pairs[0];
-      parts.count := 3;
+      outer["home"] := inner;
+      outer["none"] := empty;
+      outer["row"] := list;
       let value any := outer;
       let same map[string]any, wrong error := value;
       print(value, size(same), err, wrong);
@@ -1412,25 +1397,16 @@ TEST_F(JITOutputTest, Error_Map_In_A_Dep_Function) {
 TEST_F(CliTest, Maps_In_A_Debug_Build) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
-    struct Pair { key string, value any }
-    struct Parts { data *Pair, count int }
-    dep "c" {
-      func memmove(data *map[string]any, same *map[string]any, bytes int) *Parts;
-    }
     start() int {
       let inner map[string]any;
-      let inner_pairs [1]Pair := [Pair{key: "city", value: "Dakar"}];
-      let parts *Parts := memmove(&inner, &inner, 0);
-      parts.data := &inner_pairs[0];
-      parts.count := 1;
+      inner["city"] := "Dakar";
       let empty map[string]any;
       let row [2]any := [1, zero];
       let list []any, err error := lists::copy(row);
-      let pairs [3]Pair := [Pair{key: "home", value: inner}, Pair{key: "none", value: empty}, Pair{key: "row", value: list}];
       let outer map[string]any;
-      parts := memmove(&outer, &outer, 0);
-      parts.data := &pairs[0];
-      parts.count := 3;
+      outer["home"] := inner;
+      outer["none"] := empty;
+      outer["row"] := list;
       let value any := outer;
       let same map[string]any, wrong error := value;
       print(value, size(same), err, wrong);
@@ -1450,25 +1426,16 @@ TEST_F(CliTest, Maps_In_A_Debug_Build) {
 TEST_F(CliTest, Maps_In_A_Release_Build) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
-    struct Pair { key string, value any }
-    struct Parts { data *Pair, count int }
-    dep "c" {
-      func memmove(data *map[string]any, same *map[string]any, bytes int) *Parts;
-    }
     start() int {
       let inner map[string]any;
-      let inner_pairs [1]Pair := [Pair{key: "city", value: "Dakar"}];
-      let parts *Parts := memmove(&inner, &inner, 0);
-      parts.data := &inner_pairs[0];
-      parts.count := 1;
+      inner["city"] := "Dakar";
       let empty map[string]any;
       let row [2]any := [1, zero];
       let list []any, err error := lists::copy(row);
-      let pairs [3]Pair := [Pair{key: "home", value: inner}, Pair{key: "none", value: empty}, Pair{key: "row", value: list}];
       let outer map[string]any;
-      parts := memmove(&outer, &outer, 0);
-      parts.data := &pairs[0];
-      parts.count := 3;
+      outer["home"] := inner;
+      outer["none"] := empty;
+      outer["row"] := list;
       let value any := outer;
       let same map[string]any, wrong error := value;
       print(value, size(same), err, wrong);

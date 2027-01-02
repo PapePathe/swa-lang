@@ -553,3 +553,25 @@ TEST_F(JITOutputTest, Any_Argument_Is_Separate_From_The_Pointer) {
 
   assertSwaOutput(program, "7 0");
 }
+
+TEST_F(JITOutputTest, Returned_List_Is_Separate_From_A_Later_Call) {
+  std::string program = R"(
+    dialect:english;
+    func clear(row *[]int) error {
+      ints::release(row);
+      return zero;
+    }
+    func make() ([]int, error) {
+      let row []int;
+      if ints::add(&row, 7) != zero { return row, zero; }
+      return row, clear(&row);
+    }
+    start() int {
+      let row []int, err error := make();
+      print(size(row), row[0], err);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "1 7 no error");
+}
