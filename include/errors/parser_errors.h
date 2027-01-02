@@ -68,6 +68,11 @@ public:
   explicit UnclosedCall(Span span) : SwaError(ErrorId::UnclosedCall, span) {}
 };
 
+class MissingComma : public SwaError {
+public:
+  explicit MissingComma(Span span) : SwaError(ErrorId::MissingComma, span) {}
+};
+
 class UnclosedIndex : public SwaError {
 public:
   explicit UnclosedIndex(Span span) : SwaError(ErrorId::UnclosedIndex, span) {}

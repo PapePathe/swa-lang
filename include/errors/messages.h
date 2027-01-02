@@ -23,6 +23,7 @@ enum class ErrorId {
   UnsupportedMapKey,
   ExpectedExpression,
   UnclosedCall,
+  MissingComma,
   UnclosedIndex,
   UnclosedArrayType,
   ArrayElementsNotSeparated,

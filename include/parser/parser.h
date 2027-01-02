@@ -67,6 +67,7 @@ private:
                                         Location start);
   std::unique_ptr<Expr> parseMultiAssignment(std::unique_ptr<Expr> first,
                                              Location start);
+  std::vector<std::unique_ptr<Expr>> parseValues();
   std::unique_ptr<Expr> parsePrintFormatted();
   std::unique_ptr<Expr> parseSize();
   std::unique_ptr<Expr> parseError();
