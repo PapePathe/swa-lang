@@ -4108,6 +4108,88 @@ TEST_F(CliTest, Test_With_Sanitize_And_A_Local_Library) {
   EXPECT_EQ(err, "");
 }
 
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Bytes) {
+  assertNoMemoryMistake("std/bytes.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Characters) {
+  assertNoMemoryMistake("std/characters.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Files) {
+  assertNoMemoryMistake("std/files.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Floats) {
+  assertNoMemoryMistake("std/floats.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Int64s) {
+  assertNoMemoryMistake("std/int64s.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Ints) {
+  assertNoMemoryMistake("std/ints.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Lists) {
+  assertNoMemoryMistake("std/lists.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Maps) {
+  assertNoMemoryMistake("std/maps.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Math) {
+  assertNoMemoryMistake("std/math.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Memory) {
+  assertNoMemoryMistake("std/memory.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Paths) {
+  assertNoMemoryMistake("std/paths.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Random) {
+  assertNoMemoryMistake("std/random.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_String_Lists) {
+  assertNoMemoryMistake("std/string_lists.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Strings) {
+  assertNoMemoryMistake("std/strings.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Errno) {
+#ifdef __APPLE__
+  assertNoMemoryMistake("std/macos/errno.swa");
+#else
+  assertNoMemoryMistake("std/linux/errno.swa");
+#endif
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Json) {
+  assertNoMemoryMistake("tests/std/json_tests.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Raylib) {
+  if (!isInstalled("raylib")) {
+    GTEST_SKIP() << "raylib is not installed";
+  }
+  assertNoMemoryMistake("std/raylib.swa");
+}
+
+TEST_F(CliTest, Sanitize_Finds_No_Mistake_In_Sqlite) {
+  if (!isInstalled("sqlite3")) {
+    GTEST_SKIP() << "sqlite3 is not installed";
+  }
+  assertNoMemoryMistake("std/sqlite.swa");
+}
+
 TEST_F(CliTest, Sanitize_Is_Refused_With_Run) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
