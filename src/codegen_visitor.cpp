@@ -1920,10 +1920,6 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
       args.push_back(result);
     }
 
-    const bool passesPointer =
-        std::any_of(expr->Args.begin(), expr->Args.end(), [](const auto &arg) {
-          return arg->datatype->GetKind() == TypeKind::Pointer;
-        });
     for (size_t i = 0; i < expr->Args.size(); ++i) {
       auto *argument = expr->Args[i].get();
       const size_t position = args.size();
@@ -1937,7 +1933,8 @@ llvm::Value *CodeGenVisitor::emitCall(CallExpr *expr, llvm::Value *result) {
       }
 
       auto *value = evaluateOperand(argument);
-      args.push_back(passesPointer ? copyArgument(value, argument) : value);
+      args.push_back(callCanChange(expr, i) ? copyArgument(value, argument)
+                                            : value);
     }
 
     auto *type = ft->getFunctionType();

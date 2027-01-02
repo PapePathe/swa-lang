@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 
 static bool readsStoredValue(const Expr *value) {
@@ -29,6 +30,102 @@ void CodeGenVisitor::ownStoredValue(llvm::Value *storage, const Expr *value) {
   if (readsStoredValue(value) && !handedOver.count(value)) {
     replaceWithCopy(storage, value->datatype.get());
   }
+}
+
+static bool holdsPointer(const Type *type, const StructTable &structs,
+                         std::set<std::string> &visited) {
+  const auto inside = [&](const auto &part) {
+    return holdsPointer(part.get(), structs, visited);
+  };
+
+  switch (type->GetKind()) {
+  case TypeKind::Pointer:
+    return true;
+  case TypeKind::Slice:
+    return inside(static_cast<const TypeSlice *>(type)->T);
+  case TypeKind::Array:
+    return inside(static_cast<const TypeArray *>(type)->T);
+  case TypeKind::Map:
+    return inside(static_cast<const TypeMap *>(type)->Value);
+  case TypeKind::Struct: {
+    const std::string &name = static_cast<const TypeStruct *>(type)->Name;
+    if (!visited.insert(name).second) {
+      return false;
+    }
+    const auto &fields = structs.at(name)->FieldTypes;
+    return std::any_of(fields.begin(), fields.end(), inside);
+  }
+  default:
+    return false;
+  }
+}
+
+static const IdExpr *rootVariable(const Expr *value) {
+  while (true) {
+    if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
+      value = any->Value.get();
+    } else if (const auto *field =
+                   dynamic_cast<const FieldAccessExpr *>(value)) {
+      value = field->Object.get();
+    } else if (const auto *element =
+                   dynamic_cast<const Array_Access_Expr *>(value)) {
+      value = element->Array.get();
+    } else {
+      return dynamic_cast<const IdExpr *>(value);
+    }
+  }
+}
+
+static bool runsNoCode(const Expr *value) {
+  if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
+    return runsNoCode(any->Value.get());
+  }
+  if (const auto *error = dynamic_cast<const ErrorExpr *>(value)) {
+    return runsNoCode(error->Message.get());
+  }
+  if (const auto *text = dynamic_cast<const ToStringExpr *>(value)) {
+    return runsNoCode(text->Value.get());
+  }
+  if (const auto *size = dynamic_cast<const SizeExpr *>(value)) {
+    return runsNoCode(size->Value.get());
+  }
+  if (const auto *address = dynamic_cast<const AddressOfExpr *>(value)) {
+    return runsNoCode(address->Target.get());
+  }
+  if (const auto *field = dynamic_cast<const FieldAccessExpr *>(value)) {
+    return runsNoCode(field->Object.get());
+  }
+  if (const auto *element = dynamic_cast<const Array_Access_Expr *>(value)) {
+    return runsNoCode(element->Array.get()) && runsNoCode(element->Index.get());
+  }
+  if (const auto *maths = dynamic_cast<const ArithmeticExpr *>(value)) {
+    return runsNoCode(maths->Left.get()) && runsNoCode(maths->Right.get());
+  }
+  return dynamic_cast<const IdExpr *>(value) ||
+         dynamic_cast<const ZeroExpr *>(value) ||
+         dynamic_cast<const NumberExpr *>(value) ||
+         dynamic_cast<const FloatExpr *>(value) ||
+         dynamic_cast<const BoolExpr *>(value) ||
+         dynamic_cast<const ByteExpr *>(value) ||
+         dynamic_cast<const StrExpr *>(value);
+}
+
+bool CodeGenVisitor::callCanChange(const CallExpr *call,
+                                   size_t position) const {
+  const auto *variable = rootVariable(call->Args[position].get());
+  if (variable && llvm::isa_and_nonnull<llvm::GlobalVariable>(
+                      driver->currentSymbols->lookup(variable->Name))) {
+    return true;
+  }
+  for (size_t i = 0; i < call->Args.size(); ++i) {
+    std::set<std::string> visited;
+    const auto *other = call->Args[i].get();
+    if (holdsPointer(other->datatype.get(), driver->Structs, visited) ||
+        (i > position && !runsNoCode(other))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 llvm::Value *CodeGenVisitor::copyArgument(llvm::Value *value,
@@ -68,22 +165,6 @@ void CodeGenVisitor::freeTemporaries(size_t first) {
     temporaries.pop_back();
     freeCollections(temporary.storage, temporary.type);
   }
-}
-
-static bool runsNoCode(const Expr *value) {
-  if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
-    return runsNoCode(any->Value.get());
-  }
-  if (const auto *error = dynamic_cast<const ErrorExpr *>(value)) {
-    return runsNoCode(error->Message.get());
-  }
-  return dynamic_cast<const IdExpr *>(value) ||
-         dynamic_cast<const ZeroExpr *>(value) ||
-         dynamic_cast<const NumberExpr *>(value) ||
-         dynamic_cast<const FloatExpr *>(value) ||
-         dynamic_cast<const BoolExpr *>(value) ||
-         dynamic_cast<const ByteExpr *>(value) ||
-         dynamic_cast<const StrExpr *>(value);
 }
 
 void CodeGenVisitor::handOver(const Expr *returned) {
