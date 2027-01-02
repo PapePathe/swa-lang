@@ -125,6 +125,38 @@ bool readFile(const std::filesystem::path &path, std::string &contents) {
   return true;
 }
 
+std::string writtenName(const ProtoExpr &function, const SourceManager &sm) {
+  if (function.Name != "main") {
+    return function.Name;
+  }
+
+  const Location start = function.span.start;
+  const auto [line, column] = sm.getLineCol(start);
+  const std::string code = sm.getLineSnippet(line, start).substr(column - 1);
+  return code.substr(0, code.find_first_of(" \t("));
+}
+
+void checkFunctionNames(const ParsedFile &file, const SourceManager &sm) {
+  std::map<std::string, Span> functions;
+  auto check = [&](const ProtoExpr &function) {
+    auto [first, added] = functions.emplace(function.Name, function.span);
+    if (!added) {
+      throw FunctionDefinedTwice(function.span, writtenName(function, sm),
+                                 sm.getLineCol(first->second.start).line);
+    }
+  };
+
+  for (const auto &stmt : file.program->Exprs) {
+    if (const auto *function = dynamic_cast<FuncExpr *>(stmt.get())) {
+      check(*function->Proto);
+    } else if (const auto *dep = dynamic_cast<DepExpr *>(stmt.get())) {
+      for (const auto &function : dep->Functions) {
+        check(*function);
+      }
+    }
+  }
+}
+
 void qualifyNames(ParsedFile &file, const std::string &module) {
   std::map<std::string, std::string> functions;
   for (auto &stmt : file.program->Exprs) {
@@ -222,6 +254,7 @@ LoadedProgram loadProgram(const std::string &source,
   const auto dialect = readDialectLine(source, 0);
   sm.setDialect(dialect.name.value);
   auto main = parseFile(source, 0, dialect);
+  checkFunctionNames(main, sm);
   const auto mainDirectory = std::filesystem::path(sourceName).parent_path();
   resolveLibraries(main, mainDirectory);
   std::vector<ModuleReference> pending;
@@ -263,6 +296,7 @@ LoadedProgram loadProgram(const std::string &source,
 
     size_t base = sm.addFile(contents, path.string());
     auto file = parseFile(contents, base, readDialectLine(contents, base));
+    checkFunctionNames(file, sm);
     resolveLibraries(file, path.parent_path());
     qualifyNames(file, module.name);
     addReferences(pending, file, path.parent_path());

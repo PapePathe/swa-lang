@@ -850,3 +850,181 @@ TEST_F(JITOutputTest, Error_Function_Inside_A_Test) {
 
   assertSwaTestOutput(program, expected_diagnostic);
 }
+
+TEST_F(JITOutputTest, Error_Function_Defined_Twice) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int) int { return 1; }
+    func add(a int) int { return 2; }
+    start() int {
+      print(add(1));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function add is defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     func add(a int) int { return 2; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " there is already a function named add on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Function_Defined_Twice) {
+  std::string program = R"(
+    dialecte:french;
+    fonction ajouter(a entier) entier { retourner 1; }
+    fonction ajouter(a entier) entier { retourner 2; }
+    demarrer() entier {
+      afficher(ajouter(1));
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: la fonction ajouter est définie deux fois\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     fonction ajouter(a entier) entier { retourner 2; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " il y a déjà une fonction nommée ajouter à la ligne 3\n"
+      "   | \x1B[1;36maide\x1B[0m: donnez un autre nom à cette fonction, ou "
+      "supprimez l'une des deux\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Function_Defined_Twice_With_Other_Arguments) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int) int { return a; }
+    func add(a int, b int) int { return a + b; }
+    start() int {
+      print(add(1));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function add is defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     func add(a int, b int) int { return a + b; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " there is already a function named add on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Start_Defined_Twice) {
+  std::string program = R"(
+    dialect:english;
+    start() int { return 0; }
+    start() int { return 1; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function start is defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     start() int { return 1; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " there is already a function named start on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Main_Defined_Twice) {
+  std::string program = R"(
+    dialect:english;
+    main() int { return 0; }
+    main() int { return 1; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function main is defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     main() int { return 1; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " there is already a function named main on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Start_Defined_Twice) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier { retourner 0; }
+    demarrer() entier { retourner 1; }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: la fonction demarrer est définie deux fois\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     demarrer() entier { retourner 1; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m il y a déjà une fonction nommée demarrer à la "
+      "ligne 3\n"
+      "   | \x1B[1;36maide\x1B[0m: donnez un autre nom à cette fonction, ou "
+      "supprimez l'une des deux\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
