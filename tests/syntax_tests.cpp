@@ -129,6 +129,188 @@ TEST_F(JITOutputTest, French_Error_Missing_Expression) {
   assertSwaOutput(program, expected_diagnostic);
 }
 
+TEST_F(JITOutputTest, Error_Missing_Comma_In_A_Print) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(4 15);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: a comma is missing\n"
+      "  --> swa_source:4:15\n"
+      "   |\n"
+      " 4 |       print(4 15);\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this is read as another value\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a comma before it, or an operator "
+      "such as +\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Missing_Comma_In_A_Print) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(4 15);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: il manque une virgule\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |       afficher(4 15);\n"
+      "   |                  "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m ceci est lu comme une autre "
+      "valeur\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez une virgule avant, ou un opérateur "
+      "comme +\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Comma_In_A_Formatted_Print) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print_f("%d" 15);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: a comma is missing\n"
+      "  --> swa_source:4:20\n"
+      "   |\n"
+      " 4 |       print_f(\"%d\" 15);\n"
+      "   |                    "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this is read as another value\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a comma before it, or an operator "
+      "such as +\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Comma_In_A_Function_Call) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int { return a + b; }
+    start() int {
+      print(add(1 25));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: a comma is missing\n"
+      "  --> swa_source:5:19\n"
+      "   |\n"
+      " 5 |       print(add(1 25));\n"
+      "   |                   "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this is read as another value\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a comma before it, or an operator "
+      "such as +\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Missing_Comma_Before_A_Not) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ready bool := true;
+      print(ready ! ready);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: a comma is missing\n"
+      "  --> swa_source:5:19\n"
+      "   |\n"
+      " 5 |       print(ready ! ready);\n"
+      "   |                   "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B["
+      "0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m this is read "
+      "as another value\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write a comma before it, or an operator "
+      "such as +\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Unclosed_Call_In_A_Print) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int { return a + b; }
+    start() int {
+      print(add(1, 2);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unclosed function call parameter block\n"
+      "  --> swa_source:5:21\n"
+      "   |\n"
+      " 5 |       print(add(1, 2);\n"
+      "   |                     "
+      "\x1B[1;31m^\x1B[0m expected a closing ')' to match the open "
+      "parenthesis\n"
+      "   | \x1B[1;36mhelp\x1B[0m: add a closing parenthesis to terminate the "
+      "call parameters list\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Unclosed_Print) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(4;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: unclosed function call parameter block\n"
+      "  --> swa_source:4:13\n"
+      "   |\n"
+      " 4 |       print(4;\n"
+      "   |             "
+      "\x1B[1;31m^\x1B[0m expected a closing ')' to match the open "
+      "parenthesis\n"
+      "   | \x1B[1;36mhelp\x1B[0m: add a closing parenthesis to terminate the "
+      "call parameters list\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Comma_After_The_Last_Value) {
+  std::string program = R"(
+    dialect:english;
+    func add(a int, b int) int { return a + b; }
+    start() int {
+      print(4, add(1, 2,),);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "4 3");
+}
+
 TEST_F(JITOutputTest, MissingSemiColonVarDecl) {
   std::string program = R"(
     dialect:english;

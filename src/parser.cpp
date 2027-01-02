@@ -305,28 +305,33 @@ void Parser::parseTest() {
   tests.push_back(std::move(t));
 }
 
-std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
-  auto span = callee->span;
+std::vector<std::unique_ptr<Expr>> Parser::parseValues() {
   expect(TokenType::OPEN_PAREN);
+  std::vector<std::unique_ptr<Expr>> values;
 
-  std::vector<std::unique_ptr<Expr>> args;
-
-  while (current().type != TokenType::CLOSE_PAREN && !isAtEnd()) {
-    if (current().type == TokenType::SEMICOLON ||
-        current().type == TokenType::CLOSE_CURLY) {
-      break;
+  while (current().type != TokenType::CLOSE_PAREN &&
+         current().type != TokenType::SEMICOLON &&
+         current().type != TokenType::CLOSE_CURLY && !isAtEnd()) {
+    const bool separated =
+        values.empty() || previous().type == TokenType::COMMA;
+    values.push_back(parseExpression());
+    if (!separated) {
+      throw MissingComma(values.back()->span);
     }
-    auto arg = parseExpression(0);
-    args.push_back(std::move(arg));
 
     if (current().type == TokenType::COMMA) {
       expect(TokenType::COMMA);
     }
   }
 
-  auto lasttok =
-      expect(TokenType::CLOSE_PAREN, [](Span s) { return UnclosedCall(s); });
-  span.end = lasttok.span.end;
+  expect(TokenType::CLOSE_PAREN, [](Span s) { return UnclosedCall(s); });
+  return values;
+}
+
+std::unique_ptr<Expr> Parser::parseFunctionCall(std::unique_ptr<Expr> callee) {
+  auto span = callee->span;
+  auto args = parseValues();
+  span.end = previous().span.end;
 
   if (auto name = dynamic_cast<IdExpr *>(callee.get())) {
     calledNames.push_back(name);
@@ -671,19 +676,7 @@ std::unique_ptr<Expr> Parser::parseToString() {
 std::unique_ptr<Expr> Parser::parsePrintFormatted() {
   auto tok = expect(TokenType::PRINT_F);
   auto span = tok.span;
-  expect(TokenType::OPEN_PAREN);
-  std::vector<std::unique_ptr<Expr>> values;
-
-  while (current().type != TokenType::CLOSE_PAREN && !isAtEnd()) {
-    auto v = parseExpression();
-    values.push_back(std::move(v));
-
-    if (current().type == TokenType::COMMA) {
-      expect(TokenType::COMMA);
-    }
-  }
-
-  expect(TokenType::CLOSE_PAREN);
+  auto values = parseValues();
   auto lasttok = expect(TokenType::SEMICOLON, [tok](Span s) {
     return FormattedPrintWithoutSemicolon(s, tok.value);
   });
@@ -704,19 +697,7 @@ std::unique_ptr<Expr> Parser::parsePrintFormatted() {
 std::unique_ptr<Expr> Parser::parsePrint() {
   auto tok = expect(TokenType::PRINT);
   auto span = tok.span;
-  expect(TokenType::OPEN_PAREN);
-  std::vector<std::unique_ptr<Expr>> values;
-
-  while (current().type != TokenType::CLOSE_PAREN && !isAtEnd()) {
-    auto v = parseExpression();
-    values.push_back(std::move(v));
-
-    if (current().type == TokenType::COMMA) {
-      expect(TokenType::COMMA);
-    }
-  }
-
-  expect(TokenType::CLOSE_PAREN);
+  auto values = parseValues();
   auto lasttok = expect(TokenType::SEMICOLON, [tok](Span s) {
     return StatementWithoutSemicolon(s, tok.value);
   });
