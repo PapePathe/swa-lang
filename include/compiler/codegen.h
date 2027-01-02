@@ -60,7 +60,8 @@ private:
                                        const std::string &name);
   void releaseExpressionStorage();
   llvm::Value *copyParameter(llvm::Value *address, const std::string &name,
-                             llvm::Type *type);
+                             const Type *swaType);
+  void registerVariable(llvm::Value *storage, const Type *type);
   llvm::Value *emitCall(CallExpr *expr, llvm::Value *result);
   void declareLocal(DeclarationExpr *expr, llvm::Type *type);
   bool declareConstant(DeclarationExpr *expr, llvm::Type *type);
@@ -69,15 +70,25 @@ private:
   void copyInto(llvm::Value *storage, llvm::Value *source, llvm::Type *type);
   std::set<const llvm::Value *> parameters;
   std::set<const Expr *> handedOver;
+  std::set<const llvm::Value *> movedVariables;
   void handOver(const Expr *returned);
   void ownStoredValue(llvm::Value *storage, const Expr *value);
   llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);
+  enum class CollectionAction { Copy, Free };
   void replaceWithCopy(llvm::Value *storage, const Type *type);
-  llvm::Function *copyFunction(const Type *type);
-  void emitCopy(llvm::Value *storage, const Type *type);
+  void freeCollections(llvm::Value *storage, const Type *type);
+  void applyToCollections(CollectionAction action, llvm::Value *storage,
+                          const Type *type);
+  llvm::Function *collectionFunction(CollectionAction action, const Type *type);
+  void visitCollections(CollectionAction action, llvm::Value *storage,
+                        const Type *type);
   void copyList(llvm::Value *list, const Type *element);
   void copyMap(llvm::Value *map, const TypeMap *type);
-  void copyAny(llvm::Value *any);
+  void freeList(llvm::Value *list, const Type *element);
+  void freeMap(llvm::Value *map, const TypeMap *type);
+  llvm::Value *collectionSize(llvm::Value *collection);
+  llvm::StructType *pairType(const TypeMap *map);
+  void visitAny(CollectionAction action, llvm::Value *any);
   void emitLoopOver(llvm::Value *count,
                     const std::function<void(llvm::Value *)> &emitBody);
   void emitArrayLiteralInto(Array_Init_Expr *literal, llvm::Value *storage,
