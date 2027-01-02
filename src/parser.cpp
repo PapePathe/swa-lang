@@ -983,11 +983,24 @@ std::unique_ptr<Expr> Parser::parseDep() {
                                    std::move(functions), span);
 }
 
+void Parser::refuseFunctionInBlock() {
+  const Token keyword = current();
+  if (keyword.type == TokenType::MAIN) {
+    throw FunctionInBlock(keyword.span, keyword.value);
+  }
+  if (keyword.type == TokenType::FUNCTION &&
+      tokens[pos + 1].type == TokenType::IDENTIFIER) {
+    const Token &name = tokens[pos + 1];
+    throw FunctionInBlock(Span::merge(keyword.span, name.span), name.value);
+  }
+}
+
 std::unique_ptr<BlockExpr> Parser::parseBlock() {
   auto span = expect(TokenType::OPEN_CURLY).span;
   std::vector<std::unique_ptr<Expr>> stmts;
   addComments(stmts);
   while (current().type != TokenType::CLOSE_CURLY && !isAtEnd()) {
+    refuseFunctionInBlock();
     auto stmt = parseStatement();
     if (stmt != nullptr) {
       stmts.push_back(std::move(stmt));
