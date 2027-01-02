@@ -65,6 +65,23 @@ protected:
     return line;
   }
 
+  bool isInstalled(const std::string &library) {
+    const std::string command = "cc -shared -o " + (dir / "probe").string() +
+                                " -l" + library + " > /dev/null 2>&1";
+    return std::system(command.c_str()) == 0;
+  }
+
+  void assertNoMemoryMistake(const std::string &file) {
+    std::filesystem::current_path(dir);
+    std::string out, err;
+    EXPECT_EQ(
+        run({"test", std::string(SWA_SOURCE_DIR) + "/" + file, "--sanitize"},
+            out, err),
+        0)
+        << out << err;
+    EXPECT_NE(out.find("[PASS]"), std::string::npos) << out;
+  }
+
   void copyPostgresExample() {
     std::filesystem::copy_file(std::string(SWA_SOURCE_DIR) +
                                    "/examples/postgres/postgres.swa",
