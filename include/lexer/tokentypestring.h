@@ -126,6 +126,8 @@ inline std::string tokenTypeToString(TokenType type) {
     return "DOUBLE_STAR";
   case TokenType::AMPERSAND:
     return "AMPERSAND";
+  case TokenType::BAR:
+    return "BAR";
   case TokenType::VARIADIC:
     return "VARIADIC";
   case TokenType::DIALECT:

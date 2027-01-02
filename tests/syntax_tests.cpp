@@ -301,3 +301,128 @@ TEST_F(JITOutputTest, Error_Comment_Without_Dialect_Line) {
                "dialect:english;\n"
                "\n");
 }
+
+TEST_F(JITOutputTest, Error_Single_Bar_In_A_Print) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(4 | 1);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: | is not an operator\n"
+      "  --> swa_source:4:15\n"
+      "   |\n"
+      " 4 |       print(4 | 1);\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m there is only one bar here\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write || to say \"or\"\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Single_Bar_In_An_If) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ready bool := false;
+      if ready | true {
+        print("yes");
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: | is not an operator\n"
+      "  --> swa_source:5:16\n"
+      "   |\n"
+      " 5 |       if ready | true {\n"
+      "   |                "
+      "\x1B[1;31m^\x1B[0m there is only one bar here\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write || to say \"or\"\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Single_Bar_In_A_Declaration) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      let ready bool := true | false;
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: | is not an operator\n"
+      "  --> swa_source:4:30\n"
+      "   |\n"
+      " 4 |       let ready bool := true | false;\n"
+      "   |                              "
+      "\x1B[1;31m^\x1B[0m there is only one bar here\n"
+      "   | \x1B[1;36mhelp\x1B[0m: write || to say \"or\"\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Single_Bar) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      afficher(4 | 1);
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: | n'est pas un opérateur\n"
+      "  --> swa_source:4:18\n"
+      "   |\n"
+      " 4 |       afficher(4 | 1);\n"
+      "   |                  "
+      "\x1B[1;31m^\x1B[0m il n'y a qu'une seule barre ici\n"
+      "   | \x1B[1;36maide\x1B[0m: écrivez || pour dire \"ou\"\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Two_Dots) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      print(4 .. 1);
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: Expected expression but got ..\n"
+      "  --> swa_source:4:15\n"
+      "   |\n"
+      " 4 |       print(4 .. 1);\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Bar_In_A_String_A_Byte_And_A_Comment) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      # one | bar
+      print("a|b", '|', true || false);
+      return 0;
+    }
+  )";
+
+  assertSwaOutput(program, "a|b 124 true");
+}

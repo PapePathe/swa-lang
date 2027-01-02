@@ -279,6 +279,8 @@ std::vector<Token> Lexer::tokenize() {
           get();
           auto tok = Token(TokenType::OR, "||", {startPosition}, {pos});
           tokens.push_back(tok);
+        } else {
+          tokens.push_back(Token(TokenType::BAR, "|", {startPosition}, {pos}));
         }
         break;
       }
@@ -290,6 +292,9 @@ std::vector<Token> Lexer::tokenize() {
             auto tok =
                 Token(TokenType::VARIADIC, "...", {startPosition}, {pos});
             tokens.push_back(tok);
+          } else {
+            tokens.push_back(
+                Token(TokenType::UNKNOWN, "..", {startPosition}, {pos}));
           }
         } else {
           auto tok = Token(TokenType::DOT, ".", {startPosition}, {pos});

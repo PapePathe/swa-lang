@@ -181,6 +181,27 @@ TEST_F(LexerTest, DistinguishesSingleFromDouble) {
   AssertTokenSpan(tokens[4], TokenType::END_OF_FILE, "", 9, 9);
 }
 
+TEST_F(LexerTest, Bars) {
+  auto tokens = getTokens("| || |||", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 5);
+  AssertTokenSpan(tokens[0], TokenType::BAR, "|", 0, 1);
+  AssertTokenSpan(tokens[1], TokenType::OR, "||", 2, 4);
+  AssertTokenSpan(tokens[2], TokenType::OR, "||", 5, 7);
+  AssertTokenSpan(tokens[3], TokenType::BAR, "|", 7, 8);
+  AssertTokenSpan(tokens[4], TokenType::END_OF_FILE, "", 8, 8);
+}
+
+TEST_F(LexerTest, Dots) {
+  auto tokens = getTokens(". .. ...", KEYWORDS_ENGLISH);
+
+  ASSERT_EQ(tokens.size(), 4);
+  AssertTokenSpan(tokens[0], TokenType::DOT, ".", 0, 1);
+  AssertTokenSpan(tokens[1], TokenType::UNKNOWN, "..", 2, 4);
+  AssertTokenSpan(tokens[2], TokenType::VARIADIC, "...", 5, 8);
+  AssertTokenSpan(tokens[3], TokenType::END_OF_FILE, "", 8, 8);
+}
+
 TEST_F(LexerTest, EmptyString) {
   auto tokens = getTokens("", KEYWORDS_ENGLISH);
 
