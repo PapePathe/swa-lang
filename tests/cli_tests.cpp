@@ -2322,6 +2322,49 @@ TEST_F(CliTest, Module_Cannot_Define_Start) {
   EXPECT_NE(out.find("a module cannot define start"), std::string::npos) << out;
 }
 
+TEST_F(CliTest, Module_With_A_Function_Defined_Twice) {
+  writeSource("tools.swa", R"(dialect:english;
+func add() int { return 1; }
+func add() int { return 2; }
+)");
+  auto path = writeSource("main.swa", R"(dialect:english;
+start() int { print(tools::add()); return 0; }
+)");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 1);
+  EXPECT_EQ(out,
+            "\x1B[1;31merror\x1B[0m: the function add is defined twice\n"
+            "  --> " +
+                (dir / "examples" / "tools.swa").string() +
+                ":3:1\n"
+                "   |\n"
+                " 3 | func add() int { return 2; }\n"
+                "   | " +
+                underline(14) +
+                " there is already a function named add on line 2\n"
+                "   | \x1B[1;36mhelp\x1B[0m: give this function another name, "
+                "or remove one of the two\n"
+                "\n");
+}
+
+TEST_F(CliTest, Two_Modules_With_The_Same_Function_Name) {
+  writeSource("left.swa", R"(dialect:english;
+func add() int { return 1; }
+)");
+  writeSource("right.swa", R"(dialect:english;
+func add() int { return 2; }
+)");
+  auto path = writeSource("main.swa", R"(dialect:english;
+func add() int { return 3; }
+start() int { print(add(), left::add(), right::add()); return 0; }
+)");
+
+  std::string out, err;
+  EXPECT_EQ(run({"run", path}, out, err), 0) << out;
+  EXPECT_EQ(out, "3 1 2");
+}
+
 TEST_F(CliTest, Build_Links_Dep_Library) {
   auto path = writeSource("root.swa", R"(
     dialect:english;

@@ -29,6 +29,13 @@ public:
   explicit StartInModule(Span span) : SwaError(ErrorId::StartInModule, span) {}
 };
 
+class FunctionDefinedTwice : public SwaError {
+public:
+  FunctionDefinedTwice(Span span, const std::string &name, size_t firstLine)
+      : SwaError(ErrorId::FunctionDefinedTwice, span,
+                 {{"name", name}, {"line", std::to_string(firstLine)}}) {}
+};
+
 class UnknownModule : public SwaError {
 public:
   UnknownModule(Span span, const std::string &module, const std::string &file)

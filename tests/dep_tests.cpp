@@ -378,3 +378,73 @@ TEST_F(JITOutputTest, Global_Named_Printf) {
 
   assertSwaOutput(program, "5");
 }
+
+TEST_F(JITOutputTest, Error_Function_With_The_Name_Of_A_Dep_Function) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func strlen(text string) int; }
+    func strlen(text string) int { return 99; }
+    start() int {
+      print(strlen("abc"));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function strlen is defined twice\n"
+      "  --> swa_source:4:5\n"
+      "   |\n"
+      " 4 |     func strlen(text string) int { return 99; }\n"
+      "   |     "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " there is already a function named strlen on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Dep_Function_Declared_Twice) {
+  std::string program = R"(
+    dialect:english;
+    dep "c" { func strlen(text string) int; }
+    dep "m" { func strlen(text string) int; }
+    start() int {
+      print(strlen("abc"));
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function strlen is defined twice\n"
+      "  --> swa_source:4:15\n"
+      "   |\n"
+      " 4 |     dep \"m\" { func strlen(text string) int; }\n"
+      "   |               "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m"
+      " there is already a function named strlen on line 3\n"
+      "   | \x1B[1;36mhelp\x1B[0m: give this function another name, or remove "
+      "one of the two\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
