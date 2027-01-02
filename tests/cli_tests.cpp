@@ -4102,6 +4102,404 @@ TEST_F(CliTest, Argument_Releases_The_List_Of_Another_Argument) {
   EXPECT_EQ(readFile("err.txt"), "");
 }
 
+TEST_F(CliTest, Replaced_List_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    start() int {
+      let row []int := make(1);
+      row := make(2);
+      print(row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "2");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, French_Replaced_List_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialecte:french;
+    fonction creer(valeur entier) []entier {
+      variable ligne []entier;
+      variable err erreur := ints::add(&ligne, valeur);
+      si err != zero { retourner ligne; }
+      retourner ligne;
+    }
+    demarrer() entier {
+      variable ligne []entier := creer(1);
+      ligne := creer(2);
+      afficher(ligne[0]);
+      retourner 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "2");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, List_Assigned_To_Itself) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    start() int {
+      let row []int := make(3);
+      row := row;
+      print(row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "3");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, List_Replaced_By_A_Function_That_Received_It) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    func same(items []int) []int {
+      return items;
+    }
+    start() int {
+      let row []int := make(4);
+      row := same(row);
+      print(row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "4");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Field_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    struct Box { items []int }
+    start() int {
+      let box Box;
+      box.items := make(1);
+      box.items := make(5);
+      print(box.items[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "5");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Struct_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    struct Box { items []int }
+    start() int {
+      let box Box := Box{items: make(1)};
+      box := Box{items: box.items};
+      print(box.items[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "1");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Element_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    start() int {
+      let rows [2][]int := [make(1), make(2)];
+      rows[0] := rows[1];
+      print(rows[0][0], rows[1][0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "2 2");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Map_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let ages map[string]int;
+      let others map[string]int;
+      ages["Awa"] := 30;
+      ages := others;
+      print(size(ages));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "0");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Value_Of_A_Key_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    start() int {
+      let rows map[string][]int;
+      rows["a"] := make(1);
+      rows["a"] := make(2);
+      print(size(rows));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "1");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Replaced_Any_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 7) != zero { return 1; }
+      let value any := row;
+      value := row;
+      value := 8;
+      print(value);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "8");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, List_Stored_Inside_Itself) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    start() int {
+      let row []any;
+      if lists::add(&row, 7) != zero { return 1; }
+      row[0] := row;
+      let inside []any, err error := row[0];
+      if err != zero { return 1; }
+      print(size(inside), inside[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "1 7");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, List_Replaced_With_Its_Error_Is_Freed) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    func read() ([]int, error) {
+      return make(6), zero;
+    }
+    start() int {
+      let row []int := make(1);
+      let err error := zero;
+      row, err := read();
+      if err != zero { return 1; }
+      print(row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "6");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Function_Replaces_The_List_It_Received) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    func replace(items []int) int {
+      let i int := 0;
+      while i < 10 {
+        if i = 5 { return items[0]; }
+        items := make(i);
+        i := i + 1;
+      }
+      return 0;
+    }
+    start() int {
+      let row []int := make(42);
+      let last int := replace(row);
+      print(last, row[0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "4 42");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Function_Replaces_An_Item_Of_A_List_It_Received_Twice) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    func replace(rows [][]int, first []int) int {
+      rows[0] := make(8);
+      return first[0];
+    }
+    start() int {
+      let rows [2][]int := [make(1), make(2)];
+      let kept int := replace(rows, rows[0]);
+      print(kept, rows[0][0]);
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "1 8");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
+TEST_F(CliTest, Value_Grows_The_List_That_Receives_It) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    func make(value int) []int {
+      let row []int;
+      let err error := ints::add(&row, value);
+      if err != zero { return row; }
+      return row;
+    }
+    func grow(items *[]int) int {
+      let i int := 0;
+      while i < 1000 {
+        if ints::add(items, 9) != zero { return 1; }
+        i := i + 1;
+      }
+      return 5;
+    }
+    start() int {
+      let row []int := make(1);
+      row[0] := grow(&row);
+      print(row[0], size(row));
+      return 0;
+    }
+  )swa");
+  std::filesystem::current_path(dir);
+
+  std::string out, err;
+  ASSERT_EQ(run({"build", path, "-o", "program", "--sanitize"}, out, err), 0) << out;
+  EXPECT_EQ(WEXITSTATUS(std::system("ASAN_OPTIONS=detect_leaks=1 ./program > out.txt 2> err.txt")), 0);
+  EXPECT_EQ(readFile("out.txt"), "5 1001");
+  EXPECT_EQ(readFile("err.txt"), "");
+}
+
 TEST_F(CliTest, Sanitize_Does_Not_Report_A_Forgotten_Release) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
