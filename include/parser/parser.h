@@ -79,6 +79,7 @@ private:
   std::unique_ptr<Expr> parseFunction();
   std::unique_ptr<ProtoExpr> parsePrototype(const std::string &name, Span span);
   std::unique_ptr<Expr> parseDep();
+  void refuseFunctionInBlock();
   std::unique_ptr<BlockExpr> parseBlock();
   std::unique_ptr<Expr> parseDeclaration();
   std::unique_ptr<Expr>

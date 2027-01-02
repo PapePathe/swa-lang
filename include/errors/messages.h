@@ -18,6 +18,7 @@ enum class ErrorId {
   UnexpectedToken,
   UnexpectedType,
   ReservedName,
+  FunctionInBlock,
   IncompleteMap,
   UnsupportedMapKey,
   ExpectedExpression,

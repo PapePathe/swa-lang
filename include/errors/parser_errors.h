@@ -30,6 +30,12 @@ public:
       : SwaError(ErrorId::ReservedName, span, {{"name", name}}) {}
 };
 
+class FunctionInBlock : public SwaError {
+public:
+  FunctionInBlock(Span span, const std::string &name)
+      : SwaError(ErrorId::FunctionInBlock, span, {{"name", name}}) {}
+};
+
 class IncompleteMap : public SwaError {
 public:
   explicit IncompleteMap(Span span)

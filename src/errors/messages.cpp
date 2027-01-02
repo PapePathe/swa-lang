@@ -71,6 +71,11 @@ static const Messages ENGLISH = {
         {ErrorId::ReservedName,
          {"{name} cannot be a name", "it is a word of the language",
           "choose another name"}},
+        {ErrorId::FunctionInBlock,
+         {"the function {name} cannot be declared here",
+          "a function must be outside the other functions and blocks",
+          "move the whole function {name} out of the braces that surround "
+          "it"}},
         {ErrorId::IncompleteMap,
          {"incomplete map type", "the types of the keys and values are missing",
           "write them, such as {map}[{string}]{float}"}},
@@ -488,6 +493,11 @@ static const Messages FRENCH = {
         {ErrorId::ReservedName,
          {"{name} ne peut pas être un nom", "c'est un mot du langage",
           "choisissez un autre nom"}},
+        {ErrorId::FunctionInBlock,
+         {"la fonction {name} ne peut pas être déclarée ici",
+          "une fonction doit être en dehors des autres fonctions et des blocs",
+          "déplacez toute la fonction {name} hors des accolades qui "
+          "l'entourent"}},
         {ErrorId::IncompleteMap,
          {"type de map incomplet",
           "il manque le type des clés et celui des valeurs",

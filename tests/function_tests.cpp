@@ -682,3 +682,171 @@ TEST_F(JITOutputTest, ThrowsErrorOnInvalidMainSignature5) {
 
   assertSwaOutput(input, expected_diagnostic);
 }
+
+TEST_F(JITOutputTest, Error_Function_Inside_A_Function) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      func hidden() int { return 1; }
+      print(hidden());
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function hidden cannot be declared here\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       func hidden() int { return 1; }\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a function must be outside the other functions and blocks\n"
+      "   | \x1B[1;36mhelp\x1B[0m: move the whole function hidden out of the "
+      "braces that surround it\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, French_Error_Function_Inside_A_Function) {
+  std::string program = R"(
+    dialecte:french;
+    demarrer() entier {
+      fonction cachee() entier { retourner 1; }
+      afficher(cachee());
+      retourner 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merreur\x1B[0m: la fonction cachee ne peut pas être déclarée "
+      "ici\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       fonction cachee() entier { retourner 1; }\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " une fonction doit être en dehors des autres fonctions et des blocs\n"
+      "   | \x1B[1;36maide\x1B[0m: déplacez toute la fonction cachee hors des "
+      "accolades qui l'entourent\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Function_Inside_An_If) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      if 1 < 2 {
+        func hidden() int { return 1; }
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function hidden cannot be declared here\n"
+      "  --> swa_source:5:9\n"
+      "   |\n"
+      " 5 |         func hidden() int { return 1; }\n"
+      "   |         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a function must be outside the other functions and blocks\n"
+      "   | \x1B[1;36mhelp\x1B[0m: move the whole function hidden out of the "
+      "braces that surround it\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Function_Inside_A_While) {
+  std::string program = R"(
+    dialect:english;
+    start() int {
+      while 1 < 2 {
+        func hidden() int { return 1; }
+      }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function hidden cannot be declared here\n"
+      "  --> swa_source:5:9\n"
+      "   |\n"
+      " 5 |         func hidden() int { return 1; }\n"
+      "   |         "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a function must be outside the other functions and blocks\n"
+      "   | \x1B[1;36mhelp\x1B[0m: move the whole function hidden out of the "
+      "braces that surround it\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Start_Inside_A_Function) {
+  std::string program = R"(
+    dialect:english;
+    func outer() int {
+      start() int { return 1; }
+      return 0;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function start cannot be declared here\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       start() int { return 1; }\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a function must be outside the other functions and blocks\n"
+      "   | \x1B[1;36mhelp\x1B[0m: move the whole function start out of the "
+      "braces that surround it\n"
+      "\n";
+
+  assertSwaOutput(program, expected_diagnostic);
+}
+
+TEST_F(JITOutputTest, Error_Function_Inside_A_Test) {
+  std::string program = R"(
+    dialect:english;
+    test "hidden" {
+      func hidden() int { return 1; }
+      assert_equal hidden(), 1;
+    }
+  )";
+
+  std::string expected_diagnostic =
+      "\x1B[1;31merror\x1B[0m: the function hidden cannot be declared here\n"
+      "  --> swa_source:4:7\n"
+      "   |\n"
+      " 4 |       func hidden() int { return 1; }\n"
+      "   |       "
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      "\x1B[1;31m^\x1B[0m\x1B[1;31m^\x1B[0m"
+      " a function must be outside the other functions and blocks\n"
+      "   | \x1B[1;36mhelp\x1B[0m: move the whole function hidden out of the "
+      "braces that surround it\n"
+      "\n";
+
+  assertSwaTestOutput(program, expected_diagnostic);
+}
