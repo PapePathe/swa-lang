@@ -18,7 +18,7 @@ TEST_F(JITOutputTest, Map_Write_Then_Read) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error");
+  assertSanitizedOutput(program, "36 no error");
 }
 
 TEST_F(JITOutputTest, Map_Read_A_Missing_Key) {
@@ -33,7 +33,7 @@ TEST_F(JITOutputTest, Map_Read_A_Missing_Key) {
     }
   )";
 
-  assertSwaOutput(program, "0 the map does not have this key");
+  assertSanitizedOutput(program, "0 the map does not have this key");
 }
 
 TEST_F(JITOutputTest, Map_Read_From_An_Empty_Map) {
@@ -47,7 +47,7 @@ TEST_F(JITOutputTest, Map_Read_From_An_Empty_Map) {
     }
   )";
 
-  assertSwaOutput(program, "0 the map does not have this key");
+  assertSanitizedOutput(program, "0 the map does not have this key");
 }
 
 TEST_F(JITOutputTest, Map_Write_A_Key_Twice) {
@@ -63,7 +63,7 @@ TEST_F(JITOutputTest, Map_Write_A_Key_Twice) {
     }
   )";
 
-  assertSwaOutput(program, "37 no error 1");
+  assertSanitizedOutput(program, "37 no error 1");
 }
 
 TEST_F(JITOutputTest, Map_Missing_Text_Is_Empty) {
@@ -77,7 +77,7 @@ TEST_F(JITOutputTest, Map_Missing_Text_Is_Empty) {
     }
   )";
 
-  assertSwaOutput(program, "[  ] the map does not have this key");
+  assertSanitizedOutput(program, "[  ] the map does not have this key");
 }
 
 TEST_F(JITOutputTest, Map_Read_Into_Existing_Variables) {
@@ -94,7 +94,7 @@ TEST_F(JITOutputTest, Map_Read_Into_Existing_Variables) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error");
+  assertSanitizedOutput(program, "36 no error");
 }
 
 TEST_F(JITOutputTest, Map_Count_Words) {
@@ -118,7 +118,7 @@ TEST_F(JITOutputTest, Map_Count_Words) {
     }
   )";
 
-  assertSwaOutput(program, "3 no error 3");
+  assertSanitizedOutput(program, "3 no error 3");
 }
 
 TEST_F(JITOutputTest, Map_Keeps_Many_Keys) {
@@ -137,7 +137,7 @@ TEST_F(JITOutputTest, Map_Keeps_Many_Keys) {
     }
   )";
 
-  assertSwaOutput(program, "998001 no error 1000");
+  assertSanitizedOutput(program, "998001 no error 1000");
 }
 
 TEST_F(JITOutputTest, Map_With_Int64_Keys) {
@@ -153,7 +153,7 @@ TEST_F(JITOutputTest, Map_With_Int64_Keys) {
     }
   )";
 
-  assertSwaOutput(program, "big no error");
+  assertSanitizedOutput(program, "big no error");
 }
 
 TEST_F(JITOutputTest, Map_With_Byte_Keys) {
@@ -168,7 +168,7 @@ TEST_F(JITOutputTest, Map_With_Byte_Keys) {
     }
   )";
 
-  assertSwaOutput(program, "1 no error");
+  assertSanitizedOutput(program, "1 no error");
 }
 
 TEST_F(JITOutputTest, Map_With_Bool_Keys) {
@@ -184,7 +184,7 @@ TEST_F(JITOutputTest, Map_With_Bool_Keys) {
     }
   )";
 
-  assertSwaOutput(program, "no no error");
+  assertSanitizedOutput(program, "no no error");
 }
 
 TEST_F(JITOutputTest, Map_With_Struct_Values) {
@@ -203,7 +203,7 @@ TEST_F(JITOutputTest, Map_With_Struct_Values) {
     }
   )";
 
-  assertSwaOutput(program, "Awa 36 no error");
+  assertSanitizedOutput(program, "Awa 36 no error");
 }
 
 TEST_F(JITOutputTest, Map_With_Array_Values) {
@@ -218,7 +218,7 @@ TEST_F(JITOutputTest, Map_With_Array_Values) {
     }
   )";
 
-  assertSwaOutput(program, "[5, 6] no error");
+  assertSanitizedOutput(program, "[5, 6] no error");
 }
 
 TEST_F(JITOutputTest, Map_With_List_Values) {
@@ -237,7 +237,7 @@ TEST_F(JITOutputTest, Map_With_List_Values) {
     }
   )";
 
-  assertSwaOutput(program, "5 1 no error");
+  assertSanitizedOutput(program, "5 1 no error");
 }
 
 TEST_F(JITOutputTest, Map_With_Map_Values) {
@@ -255,7 +255,7 @@ TEST_F(JITOutputTest, Map_With_Map_Values) {
     }
   )";
 
-  assertSwaOutput(program, "7 no error no error");
+  assertSanitizedOutput(program, "7 no error no error");
 }
 
 TEST_F(JITOutputTest, Map_Of_Any_Read_As_An_Int) {
@@ -270,7 +270,7 @@ TEST_F(JITOutputTest, Map_Of_Any_Read_As_An_Int) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error");
+  assertSanitizedOutput(program, "36 no error");
 }
 
 TEST_F(JITOutputTest, Map_Of_Any_Read_As_Another_Type) {
@@ -285,7 +285,7 @@ TEST_F(JITOutputTest, Map_Of_Any_Read_As_Another_Type) {
     }
   )";
 
-  assertSwaOutput(program, "0 the value is a string, not an int");
+  assertSanitizedOutput(program, "0 the value is a string, not an int");
 }
 
 TEST_F(JITOutputTest, Map_Of_Any_Read_A_Missing_Key) {
@@ -299,7 +299,7 @@ TEST_F(JITOutputTest, Map_Of_Any_Read_A_Missing_Key) {
     }
   )";
 
-  assertSwaOutput(program, "0 the map does not have this key");
+  assertSanitizedOutput(program, "0 the map does not have this key");
 }
 
 TEST_F(JITOutputTest, Map_Of_Any_Read_As_Any) {
@@ -315,7 +315,7 @@ TEST_F(JITOutputTest, Map_Of_Any_Read_As_Any) {
     }
   )";
 
-  assertSwaOutput(program, "Awa no error no error");
+  assertSanitizedOutput(program, "Awa no error no error");
 }
 
 TEST_F(JITOutputTest, Map_Of_Any_Printed) {
@@ -331,7 +331,7 @@ TEST_F(JITOutputTest, Map_Of_Any_Printed) {
     }
   )";
 
-  assertSwaOutput(program, "{\"name\": \"Awa\", \"age\": 36}");
+  assertSanitizedOutput(program, "{\"name\": \"Awa\", \"age\": 36}");
 }
 
 TEST_F(JITOutputTest, Map_Parameter_Read) {
@@ -352,7 +352,7 @@ TEST_F(JITOutputTest, Map_Parameter_Read) {
     }
   )";
 
-  assertSwaOutput(program, "36 -1");
+  assertSanitizedOutput(program, "36 -1");
 }
 
 TEST_F(JITOutputTest, Map_Pointer_Read_And_Written) {
@@ -376,8 +376,8 @@ TEST_F(JITOutputTest, Map_Pointer_Read_And_Written) {
     }
   )";
 
-  assertSwaOutput(program,
-                  "no error the map does not have this key37 no error");
+  assertSanitizedOutput(program,
+                        "no error the map does not have this key37 no error");
 }
 
 TEST_F(JITOutputTest, Map_Field_Written) {
@@ -395,7 +395,7 @@ TEST_F(JITOutputTest, Map_Field_Written) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error");
+  assertSanitizedOutput(program, "36 no error");
 }
 
 TEST_F(JITOutputTest, Map_In_An_Array_Written) {
@@ -410,7 +410,7 @@ TEST_F(JITOutputTest, Map_In_An_Array_Written) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error 0");
+  assertSanitizedOutput(program, "36 no error 0");
 }
 
 TEST_F(JITOutputTest, Map_Returned_Then_Read) {
@@ -428,7 +428,7 @@ TEST_F(JITOutputTest, Map_Returned_Then_Read) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error");
+  assertSanitizedOutput(program, "36 no error");
 }
 
 TEST_F(JITOutputTest, Map_Write_From_Several_Results) {
@@ -447,7 +447,7 @@ TEST_F(JITOutputTest, Map_Write_From_Several_Results) {
     }
   )";
 
-  assertSwaOutput(program, "36 no error no error");
+  assertSanitizedOutput(program, "36 no error no error");
 }
 
 TEST_F(JITOutputTest, Map_With_A_Struct_Named_Shape) {
@@ -466,7 +466,7 @@ TEST_F(JITOutputTest, Map_With_A_Struct_Named_Shape) {
     }
   )";
 
-  assertSwaOutput(program, "3 36 no error");
+  assertSanitizedOutput(program, "3 36 no error");
 }
 
 TEST_F(JITOutputTest, Error_Map_Read_Into_One_Variable) {
@@ -882,7 +882,7 @@ TEST_F(JITOutputTest, Map_Write_After_It_Is_Stored_In_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "{} 1");
+  assertSanitizedOutput(program, "{} 1");
 }
 
 TEST_F(JITOutputTest, Map_Written_In_Itself) {
@@ -898,7 +898,8 @@ TEST_F(JITOutputTest, Map_Written_In_Itself) {
     }
   )";
 
-  assertSwaOutput(program, "{\"name\": \"Awa\", \"me\": {\"name\": \"Awa\"}}");
+  assertSanitizedOutput(program,
+                        "{\"name\": \"Awa\", \"me\": {\"name\": \"Awa\"}}");
 }
 
 TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_An_Any) {
@@ -914,7 +915,7 @@ TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "{} 1 no error");
+  assertSanitizedOutput(program, "{} 1 no error");
 }
 
 TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_A_Map) {
@@ -934,7 +935,7 @@ TEST_F(JITOutputTest, Map_Write_In_A_Map_Read_From_A_Map) {
     }
   )";
 
-  assertSwaOutput(program, "2 1 no error");
+  assertSanitizedOutput(program, "2 1 no error");
 }
 
 TEST_F(JITOutputTest, Map_List_Read_From_A_Map_Grows) {
@@ -954,7 +955,7 @@ TEST_F(JITOutputTest, Map_List_Read_From_A_Map_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "2 1 no error");
+  assertSanitizedOutput(program, "2 1 no error");
 }
 
 TEST_F(JITOutputTest, French_List_Read_From_A_Map_Grows) {
@@ -975,7 +976,7 @@ TEST_F(JITOutputTest, French_List_Read_From_A_Map_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "2 1");
+  assertSanitizedOutput(program, "2 1");
 }
 
 TEST_F(JITOutputTest, Map_Write_The_Same_List_In_A_Loop) {
@@ -999,7 +1000,7 @@ TEST_F(JITOutputTest, Map_Write_The_Same_List_In_A_Loop) {
     }
   )";
 
-  assertSwaOutput(program, "0 1 2");
+  assertSanitizedOutput(program, "0 1 2");
 }
 
 TEST_F(CliTest, Map_Access_In_A_Debug_Build) {

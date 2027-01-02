@@ -15,7 +15,7 @@ TEST_F(JITOutputTest, Copied_List_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, Assigned_List_Is_Separate) {
@@ -32,7 +32,7 @@ TEST_F(JITOutputTest, Assigned_List_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, Copy_Of_An_Empty_List) {
@@ -47,7 +47,7 @@ TEST_F(JITOutputTest, Copy_Of_An_Empty_List) {
     }
   )";
 
-  assertSwaOutput(program, "0 1");
+  assertSanitizedOutput(program, "0 1");
 }
 
 TEST_F(JITOutputTest, Copied_List_Of_Texts_Is_Separate) {
@@ -63,7 +63,7 @@ TEST_F(JITOutputTest, Copied_List_Of_Texts_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "Moussa Awa");
+  assertSanitizedOutput(program, "Moussa Awa");
 }
 
 TEST_F(JITOutputTest, Copied_Struct_Has_Its_Own_List) {
@@ -81,7 +81,7 @@ TEST_F(JITOutputTest, Copied_Struct_Has_Its_Own_List) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, Copied_Nested_Struct_Has_Its_Own_List) {
@@ -99,7 +99,7 @@ TEST_F(JITOutputTest, Copied_Nested_Struct_Has_Its_Own_List) {
     }
   )";
 
-  assertSwaOutput(program, "9 1 Awa");
+  assertSanitizedOutput(program, "9 1 Awa");
 }
 
 TEST_F(JITOutputTest, Copied_Array_Of_Structs_Has_Its_Own_Lists) {
@@ -116,7 +116,7 @@ TEST_F(JITOutputTest, Copied_Array_Of_Structs_Has_Its_Own_Lists) {
     }
   )";
 
-  assertSwaOutput(program, "0 1");
+  assertSanitizedOutput(program, "0 1");
 }
 
 TEST_F(JITOutputTest, List_Read_From_A_Struct_Is_Separate) {
@@ -134,7 +134,7 @@ TEST_F(JITOutputTest, List_Read_From_A_Struct_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "1");
+  assertSanitizedOutput(program, "1");
 }
 
 TEST_F(JITOutputTest, List_Stored_In_A_Struct_Is_Separate) {
@@ -151,7 +151,7 @@ TEST_F(JITOutputTest, List_Stored_In_A_Struct_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "1 9");
+  assertSanitizedOutput(program, "1 9");
 }
 
 TEST_F(JITOutputTest, List_Stored_In_A_Map_Is_Separate) {
@@ -170,7 +170,7 @@ TEST_F(JITOutputTest, List_Stored_In_A_Map_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "1 9");
+  assertSanitizedOutput(program, "1 9");
 }
 
 TEST_F(JITOutputTest, Copied_Map_Is_Separate) {
@@ -190,7 +190,7 @@ TEST_F(JITOutputTest, Copied_Map_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "1 1 2 12");
+  assertSanitizedOutput(program, "1 1 2 12");
 }
 
 TEST_F(JITOutputTest, Copied_Map_With_Many_Keys) {
@@ -211,7 +211,7 @@ TEST_F(JITOutputTest, Copied_Map_With_Many_Keys) {
     }
   )";
 
-  assertSwaOutput(program, "1000 1998");
+  assertSanitizedOutput(program, "1000 1998");
 }
 
 TEST_F(JITOutputTest, Map_Read_From_A_Map_Is_Separate) {
@@ -249,7 +249,7 @@ TEST_F(JITOutputTest, Copied_Any_Has_Its_Own_List) {
     }
   )";
 
-  assertSwaOutput(program, "[1] [1]");
+  assertSanitizedOutput(program, "[1] [1]");
 }
 
 TEST_F(JITOutputTest, Copied_Any_Is_Copied_With_Everything_Inside) {
@@ -267,7 +267,7 @@ TEST_F(JITOutputTest, Copied_Any_Is_Copied_With_Everything_Inside) {
     }
   )";
 
-  assertSwaOutput(program, "[[1]] 9");
+  assertSanitizedOutput(program, "[[1]] 9");
 }
 
 TEST_F(JITOutputTest, Copied_Any_Without_A_List) {
@@ -282,7 +282,7 @@ TEST_F(JITOutputTest, Copied_Any_Without_A_List) {
     }
   )";
 
-  assertSwaOutput(program, "5 Awa");
+  assertSanitizedOutput(program, "5 Awa");
 }
 
 TEST_F(JITOutputTest, Struct_With_A_List_Of_Itself) {
@@ -297,7 +297,7 @@ TEST_F(JITOutputTest, Struct_With_A_List_Of_Itself) {
     }
   )";
 
-  assertSwaOutput(program, "Awa 0");
+  assertSanitizedOutput(program, "Awa 0");
 }
 
 TEST_F(JITOutputTest, Assign_A_Struct_To_Itself) {
@@ -331,7 +331,7 @@ TEST_F(JITOutputTest, Returned_List_Keeps_Its_Values) {
     }
   )";
 
-  assertSwaOutput(program, "3 3");
+  assertSanitizedOutput(program, "3 3");
 }
 
 TEST_F(JITOutputTest, Returned_Parameter_Is_Separate) {
@@ -349,7 +349,7 @@ TEST_F(JITOutputTest, Returned_Parameter_Is_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "1");
+  assertSanitizedOutput(program, "1");
 }
 
 TEST_F(JITOutputTest, Returned_Values_Are_Separate) {
@@ -370,7 +370,7 @@ TEST_F(JITOutputTest, Returned_Values_Are_Separate) {
     }
   )";
 
-  assertSwaOutput(program, "9 1");
+  assertSanitizedOutput(program, "9 1");
 }
 
 TEST_F(JITOutputTest, Struct_Argument_Has_Its_Own_List) {
@@ -389,7 +389,7 @@ TEST_F(JITOutputTest, Struct_Argument_Has_Its_Own_List) {
     }
   )";
 
-  assertSwaOutput(program, "1");
+  assertSanitizedOutput(program, "1");
 }
 
 TEST_F(JITOutputTest, Struct_Argument_Can_Be_Released_On_Both_Sides) {
@@ -410,7 +410,7 @@ TEST_F(JITOutputTest, Struct_Argument_Can_Be_Released_On_Both_Sides) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, Array_Of_Structs_Argument_Has_Its_Own_Lists) {
@@ -429,7 +429,7 @@ TEST_F(JITOutputTest, Array_Of_Structs_Argument_Has_Its_Own_Lists) {
     }
   )";
 
-  assertSwaOutput(program, "1");
+  assertSanitizedOutput(program, "1");
 }
 
 TEST_F(JITOutputTest, Struct_Argument_By_Pointer_Can_Change) {
@@ -448,7 +448,7 @@ TEST_F(JITOutputTest, Struct_Argument_By_Pointer_Can_Change) {
     }
   )";
 
-  assertSwaOutput(program, "99");
+  assertSanitizedOutput(program, "99");
 }
 
 TEST_F(JITOutputTest, List_Argument_Next_To_Its_Pointer) {
@@ -469,7 +469,7 @@ TEST_F(JITOutputTest, List_Argument_Next_To_Its_Pointer) {
     }
   )";
 
-  assertSwaOutput(program, "1");
+  assertSanitizedOutput(program, "1");
 }
 
 TEST_F(JITOutputTest, Map_Argument_Next_To_Its_Pointer) {
@@ -490,7 +490,7 @@ TEST_F(JITOutputTest, Map_Argument_Next_To_Its_Pointer) {
     }
   )";
 
-  assertSwaOutput(program, "36");
+  assertSanitizedOutput(program, "36");
 }
 
 TEST_F(JITOutputTest, Copy_With_A_Function_Named_Exit) {
@@ -509,7 +509,7 @@ TEST_F(JITOutputTest, Copy_With_A_Function_Named_Exit) {
     }
   )";
 
-  assertSwaOutput(program, "7 bye");
+  assertSanitizedOutput(program, "7 bye");
 }
 
 TEST_F(JITOutputTest, List_Added_To_Itself) {
@@ -529,7 +529,7 @@ TEST_F(JITOutputTest, List_Added_To_Itself) {
     }
   )";
 
-  assertSwaOutput(program, "3 2 7");
+  assertSanitizedOutput(program, "3 2 7");
 }
 
 TEST_F(JITOutputTest, Any_Argument_Is_Separate_From_The_Pointer) {
@@ -551,7 +551,7 @@ TEST_F(JITOutputTest, Any_Argument_Is_Separate_From_The_Pointer) {
     }
   )";
 
-  assertSwaOutput(program, "7 0");
+  assertSanitizedOutput(program, "7 0");
 }
 
 TEST_F(JITOutputTest, Returned_List_Is_Separate_From_A_Later_Call) {
@@ -573,5 +573,5 @@ TEST_F(JITOutputTest, Returned_List_Is_Separate_From_A_Later_Call) {
     }
   )";
 
-  assertSwaOutput(program, "1 7 no error");
+  assertSanitizedOutput(program, "1 7 no error");
 }
