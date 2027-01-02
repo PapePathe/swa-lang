@@ -299,13 +299,6 @@ TEST_F(JITOutputTest, Any_Slice_Parameter) {
 TEST_F(JITOutputTest, Any_Holds_A_List) {
   std::string program = R"swa(
     dialect:english;
-    struct View {
-      data *any,
-      count int
-    }
-    dep "c" {
-      func memcpy(to *[]any, from *View, count int) *byte;
-    }
     func total(value any) int {
       let n int, not_int error := value;
       if not_int = zero {
@@ -324,10 +317,8 @@ TEST_F(JITOutputTest, Any_Holds_A_List) {
       return sum;
     }
     start() int {
-      let row [3]any := [1, "a", 40];
-      let view View := View{data: &row[0], count: 3};
-      let list []any;
-      memcpy(&list, &view, 16);
+      let list []any, copied error := lists::copy([1, "a", 40]);
+      if copied != zero { return 1; }
       let x any := list;
       let nested [2]any := [x, 2];
       let items []any, err error := x;
