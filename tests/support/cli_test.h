@@ -1,5 +1,7 @@
 #pragma once
 
+#include "temporary_directory.h"
+
 #include <cli.h>
 #include <gtest/gtest.h>
 
@@ -23,8 +25,7 @@ protected:
   std::filesystem::path previousDir;
 
   void SetUp() override {
-    dir = std::filesystem::temp_directory_path() / "swa_cli_test";
-    std::filesystem::remove_all(dir);
+    dir = createTemporaryDirectory("swa_cli_test");
     std::filesystem::create_directories(dir / "examples");
     previousDir = std::filesystem::current_path();
   }
