@@ -17,6 +17,8 @@ private:
   std::unique_ptr<SwaCompilerDriver> compile(const std::string &source,
                                              const std::string &sourceName,
                                              SourceManager &sm, bool testMode);
+  void generateExecutable(SwaCompilerDriver &driver, const std::string &linker,
+                          const std::string &outputPath);
 
 public:
   bool Debug = false;
@@ -34,7 +36,9 @@ public:
            const std::string &sourceName = "swa_source");
 };
 
-void link(const std::string &objectFile, const std::string &executableName,
+std::string findLinker();
+void link(const std::string &linker, const std::string &objectFile,
+          const std::string &executableName,
           const std::set<std::string> &libraries = {}, bool sanitize = false);
 void addSanitizer(llvm::Module *module, llvm::TargetMachine *targetMachine);
 void verifyModule(llvm::Module *module);

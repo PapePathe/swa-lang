@@ -2000,10 +2000,19 @@ void CodeGenVisitor::Visit(Test_Expr *expr) {
 
   const bool wasInsideFunction = driver->InsideFunction;
   driver->InsideFunction = true;
+  auto *debug = driver->DebugInfo.get();
+  if (debug) {
+    debug->beginFunction(testFunc, expr->Name, nullptr, expr->span);
+  }
+  functionBody = expr->Body.get();
   expr->Body->Accept(*this);
+  functionBody = nullptr;
   driver->InsideFunction = wasInsideFunction;
   releaseExpressionStorage();
   driver->Builder.CreateRetVoid();
+  if (debug) {
+    debug->endFunction(driver->Builder);
+  }
   if (oldInsertPoint) {
     driver->Builder.SetInsertPoint(oldInsertPoint);
   }
@@ -2166,6 +2175,8 @@ void CodeGenVisitor::generateTestEntrypoint(
   auto printfTy = llvm::FunctionType::get(driver->Builder.getInt32Ty(),
                                           driver->Builder.getPtrTy(), true);
   auto printfunc = driver->Module->getOrInsertFunction("printf", printfTy);
+  auto flush = driver->Module->getOrInsertFunction(
+      "fflush", driver->Builder.getInt32Ty(), driver->Builder.getPtrTy());
 
   auto *anyFailed =
       driver->Builder.CreateAlloca(driver->Builder.getInt1Ty(), nullptr);
@@ -2177,6 +2188,8 @@ void CodeGenVisitor::generateTestEntrypoint(
       std::string runMsg = "[RUN] " + testMangledName + "\n";
       driver->Builder.CreateCall(printfunc,
                                  {driver->Builder.CreateGlobalString(runMsg)});
+      driver->Builder.CreateCall(
+          flush, {llvm::ConstantPointerNull::get(driver->Builder.getPtrTy())});
 
       auto *flag = testFailedFlag();
       driver->Builder.CreateStore(driver->Builder.getFalse(), flag);

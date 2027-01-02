@@ -3416,7 +3416,102 @@ TEST_F(CliTest, Sanitize_Is_Refused_In_A_Release_Build) {
   EXPECT_FALSE(std::filesystem::exists("program"));
 }
 
-TEST_F(CliTest, Sanitize_Is_Only_For_Build) {
+TEST_F(CliTest, Test_With_Sanitize_Reports_A_Write_Outside_The_Memory) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    struct Numbers { at [1000000]int }
+    dep "c" { func malloc(bytes int64) *Numbers; }
+    test "good" {
+      assert_equal 1, 1;
+    }
+    test "too far" {
+      let data *Numbers := malloc(16);
+      data.at[4] := 7;
+    }
+    test "last" {
+      assert_equal 1, 1;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_NE(run({"test", path, "--sanitize"}, out, err), 0);
+  EXPECT_EQ(out, "[RUN] swa_test_good\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n"
+                 "[RUN] swa_test_too_far\n");
+  EXPECT_NE(err.find("heap-buffer-overflow"), std::string::npos) << err;
+  EXPECT_NE(err.find("program.swa:10"), std::string::npos) << err;
+}
+
+TEST_F(CliTest, Test_With_Sanitize_Is_Silent_For_A_Correct_File) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    test "a list" {
+      let row []int;
+      assert_equal ints::add(&row, 7), zero;
+      assert_equal row[0], 7;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path, "--sanitize"}, out, err), 0);
+  EXPECT_EQ(out, "[RUN] swa_test_a_list\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Test_With_Sanitize_Continues_After_A_Failed_Assertion) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    test "wrong" {
+      assert_equal 1, 2;
+    }
+    test "right" {
+      assert_equal 1, 1;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path, "--sanitize"}, out, err), 1);
+  EXPECT_EQ(out, "[RUN] swa_test_wrong\n"
+                 "  -> \x1B[31m[FAIL]\x1B[0m Expected 2, but got 1\n"
+                 "[RUN] swa_test_right\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Test_With_Sanitize_When_There_Is_No_Memory_Left) {
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    dep "c" { func malloc(bytes int64) *byte; }
+    test "no memory" {
+      assert_equal malloc(1000000000000000000) = zero, true;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path, "--sanitize"}, out, err), 0) << err;
+  EXPECT_EQ(out, "[RUN] swa_test_no_memory\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+}
+
+TEST_F(CliTest, Test_With_Sanitize_And_A_Local_Library) {
+  buildTripleLibrary();
+  auto path = writeSource("program.swa", R"swa(
+    dialect:english;
+    dep "./vendor/triple" { func triple(x int) int; }
+    test "triple" {
+      assert_equal triple(14), 42;
+    }
+  )swa");
+
+  std::string out, err;
+  EXPECT_EQ(run({"test", path, "--sanitize"}, out, err), 0);
+  EXPECT_EQ(out, "[RUN] swa_test_triple\n"
+                 "  -> \x1B[32m[PASS]\x1B[0m\n");
+  EXPECT_EQ(err, "");
+}
+
+TEST_F(CliTest, Sanitize_Is_Refused_With_Run) {
   auto path = writeSource("program.swa", R"swa(
     dialect:english;
     start() int {
