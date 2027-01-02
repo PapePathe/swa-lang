@@ -73,6 +73,7 @@ private:
   std::set<const llvm::Value *> movedVariables;
   void handOver(const Expr *returned);
   void ownStoredValue(llvm::Value *storage, const Expr *value);
+  bool callCanChange(const CallExpr *call, size_t position) const;
   llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);
   struct Temporary {
     llvm::Value *storage;
