@@ -13,7 +13,7 @@ TEST_F(JITOutputTest, Slice_Variable_Copy) {
     }
   )";
 
-  assertSwaOutput(program, "ok");
+  assertSanitizedOutput(program, "ok");
 }
 
 TEST_F(JITOutputTest, List_Parameter_Can_Be_Used) {
@@ -34,7 +34,7 @@ TEST_F(JITOutputTest, List_Parameter_Can_Be_Used) {
     }
   )";
 
-  assertSwaOutput(program, "6");
+  assertSanitizedOutput(program, "6");
 }
 
 TEST_F(JITOutputTest, Own_Slice_Can_Be_Kept) {
@@ -60,7 +60,7 @@ TEST_F(JITOutputTest, Own_Slice_Can_Be_Kept) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Error_Address_Of_A_List_Parameter) {
@@ -106,7 +106,7 @@ TEST_F(JITOutputTest, Returned_List_Parameter_Is_A_Copy) {
     }
   )";
 
-  assertSwaOutput(program, "7 9");
+  assertSanitizedOutput(program, "7 9");
 }
 
 TEST_F(JITOutputTest, Returned_List_Parameter_With_Error) {
@@ -125,7 +125,7 @@ TEST_F(JITOutputTest, Returned_List_Parameter_With_Error) {
     }
   )";
 
-  assertSwaOutput(program, "7 9 no error");
+  assertSanitizedOutput(program, "7 9 no error");
 }
 
 TEST_F(JITOutputTest, Copied_List_Parameter) {
@@ -144,7 +144,7 @@ TEST_F(JITOutputTest, Copied_List_Parameter) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, Copied_List_Parameter_With_The_Same_Name) {
@@ -163,7 +163,7 @@ TEST_F(JITOutputTest, Copied_List_Parameter_With_The_Same_Name) {
     }
   )";
 
-  assertSwaOutput(program, "2 1");
+  assertSanitizedOutput(program, "2 1");
 }
 
 TEST_F(JITOutputTest, Assigned_List_Parameter) {
@@ -183,7 +183,7 @@ TEST_F(JITOutputTest, Assigned_List_Parameter) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, List_Parameter_In_A_Struct) {
@@ -203,7 +203,7 @@ TEST_F(JITOutputTest, List_Parameter_In_A_Struct) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, List_Parameter_In_An_Array) {
@@ -222,7 +222,7 @@ TEST_F(JITOutputTest, List_Parameter_In_An_Array) {
     }
   )";
 
-  assertSwaOutput(program, "9 7");
+  assertSanitizedOutput(program, "9 7");
 }
 
 TEST_F(JITOutputTest, French_Error_Address_Of_A_List_Parameter) {
@@ -261,7 +261,7 @@ TEST_F(JITOutputTest, Stored_List_Can_Be_Read) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied) {
@@ -276,7 +276,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_An_Any) {
@@ -292,7 +292,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "[1] 2");
+  assertSanitizedOutput(program, "[1] 2");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Assigned) {
@@ -308,7 +308,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Assigned) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_A_Struct) {
@@ -324,7 +324,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_A_Struct) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_A_Field) {
@@ -341,7 +341,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_A_Field) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_An_Array) {
@@ -356,7 +356,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Stored_In_An_Array) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Passed_As_Any) {
@@ -375,7 +375,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Passed_As_Any) {
     }
   )";
 
-  assertSwaOutput(program, "[1] 2");
+  assertSanitizedOutput(program, "[1] 2");
 }
 
 TEST_F(JITOutputTest, List_Stored_In_Itself) {
@@ -391,7 +391,7 @@ TEST_F(JITOutputTest, List_Stored_In_Itself) {
     }
   )";
 
-  assertSwaOutput(program, "[1, [1]]");
+  assertSanitizedOutput(program, "[1, [1]]");
 }
 
 TEST_F(JITOutputTest, List_Copied_Twice) {
@@ -409,7 +409,7 @@ TEST_F(JITOutputTest, List_Copied_Twice) {
     }
   )";
 
-  assertSwaOutput(program, "7 8 9");
+  assertSanitizedOutput(program, "7 8 9");
 }
 
 TEST_F(JITOutputTest, List_Returned_Twice) {
@@ -429,7 +429,7 @@ TEST_F(JITOutputTest, List_Returned_Twice) {
     }
   )";
 
-  assertSwaOutput(program, "8 7");
+  assertSanitizedOutput(program, "8 7");
 }
 
 TEST_F(JITOutputTest, List_Lent_To_Function_Can_Grow) {
@@ -449,7 +449,7 @@ TEST_F(JITOutputTest, List_Lent_To_Function_Can_Grow) {
     }
   )";
 
-  assertSwaOutput(program, "00");
+  assertSanitizedOutput(program, "00");
 }
 
 TEST_F(JITOutputTest, Stored_Variable_With_New_List_Can_Grow) {
@@ -471,7 +471,7 @@ TEST_F(JITOutputTest, Stored_Variable_With_New_List_Can_Grow) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied_In_One_Branch) {
@@ -489,7 +489,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied_In_One_Branch) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Stored_In_Branch_That_Returns) {
@@ -511,7 +511,7 @@ TEST_F(JITOutputTest, List_Stored_In_Branch_That_Returns) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, List_Copied_In_A_Loop) {
@@ -531,7 +531,7 @@ TEST_F(JITOutputTest, List_Copied_In_A_Loop) {
     }
   )";
 
-  assertSwaOutput(program, "2 1");
+  assertSanitizedOutput(program, "2 1");
 }
 
 TEST_F(JITOutputTest, List_Declared_In_Loop_Can_Be_Given) {
@@ -553,7 +553,7 @@ TEST_F(JITOutputTest, List_Declared_In_Loop_Can_Be_Given) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, List_Stored_Before_Break) {
@@ -571,7 +571,7 @@ TEST_F(JITOutputTest, List_Stored_Before_Break) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied_Before_Break) {
@@ -590,7 +590,7 @@ TEST_F(JITOutputTest, List_Grows_After_It_Is_Copied_Before_Break) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Copied_Before_Continue) {
@@ -613,7 +613,7 @@ TEST_F(JITOutputTest, List_Copied_Before_Continue) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, List_Renewed_In_Loop_Can_Be_Given) {
@@ -640,7 +640,7 @@ TEST_F(JITOutputTest, List_Renewed_In_Loop_Can_Be_Given) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, List_Read_From_Any_Can_Be_Read) {
@@ -655,7 +655,7 @@ TEST_F(JITOutputTest, List_Read_From_Any_Can_Be_Read) {
     }
   )";
 
-  assertSwaOutput(program, "0 no error");
+  assertSanitizedOutput(program, "0 no error");
 }
 
 TEST_F(JITOutputTest, List_Read_From_Any_Grows) {
@@ -672,7 +672,7 @@ TEST_F(JITOutputTest, List_Read_From_Any_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "[1] 2 no error");
+  assertSanitizedOutput(program, "[1] 2 no error");
 }
 
 TEST_F(JITOutputTest, List_Read_From_Any_Is_Stored) {
@@ -692,7 +692,7 @@ TEST_F(JITOutputTest, List_Read_From_Any_Is_Stored) {
     }
   )";
 
-  assertSwaOutput(program, "[1, 2] [1] no error");
+  assertSanitizedOutput(program, "[1, 2] [1] no error");
 }
 
 TEST_F(JITOutputTest, List_Read_From_Any_Grows_In_The_Next_Turn) {
@@ -731,7 +731,7 @@ TEST_F(JITOutputTest, French_List_Grows_After_It_Is_Copied) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, French_List_Copied_In_A_Loop) {
@@ -751,7 +751,7 @@ TEST_F(JITOutputTest, French_List_Copied_In_A_Loop) {
     }
   )";
 
-  assertSwaOutput(program, "2 1");
+  assertSanitizedOutput(program, "2 1");
 }
 
 TEST_F(JITOutputTest, French_List_Read_From_Any_Grows) {
@@ -769,7 +769,7 @@ TEST_F(JITOutputTest, French_List_Read_From_Any_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "[1] 2");
+  assertSanitizedOutput(program, "[1] 2");
 }
 
 TEST_F(JITOutputTest, Slice_Accepts_Arrays_Of_Any_Size) {
@@ -792,7 +792,7 @@ TEST_F(JITOutputTest, Slice_Accepts_Arrays_Of_Any_Size) {
     }
   )";
 
-  assertSwaOutput(program, "3 15");
+  assertSanitizedOutput(program, "3 15");
 }
 
 TEST_F(JITOutputTest, Slice_Accepts_Array_Values) {
@@ -817,7 +817,7 @@ TEST_F(JITOutputTest, Slice_Accepts_Array_Values) {
     }
   )";
 
-  assertSwaOutput(program, "15 14 110");
+  assertSanitizedOutput(program, "15 14 110");
 }
 
 TEST_F(JITOutputTest, Slice_Accepts_Matrix_Row) {
@@ -839,7 +839,7 @@ TEST_F(JITOutputTest, Slice_Accepts_Matrix_Row) {
     }
   )";
 
-  assertSwaOutput(program, "7");
+  assertSanitizedOutput(program, "7");
 }
 
 TEST_F(JITOutputTest, Slice_Of_Empty_Array) {
@@ -861,7 +861,7 @@ TEST_F(JITOutputTest, Slice_Of_Empty_Array) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Slice_Changes_The_Callers_Array) {
@@ -882,7 +882,7 @@ TEST_F(JITOutputTest, Slice_Changes_The_Callers_Array) {
     }
   )";
 
-  assertSwaOutput(program, "[2, 4, 6]");
+  assertSanitizedOutput(program, "[2, 4, 6]");
 }
 
 TEST_F(JITOutputTest, Slice_Passed_To_Another_Function) {
@@ -910,7 +910,7 @@ TEST_F(JITOutputTest, Slice_Passed_To_Another_Function) {
     }
   )";
 
-  assertSwaOutput(program, "20");
+  assertSanitizedOutput(program, "20");
 }
 
 TEST_F(JITOutputTest, Slice_Of_Rows) {
@@ -925,7 +925,7 @@ TEST_F(JITOutputTest, Slice_Of_Rows) {
     }
   )";
 
-  assertSwaOutput(program, "6");
+  assertSanitizedOutput(program, "6");
 }
 
 TEST_F(JITOutputTest, Slice_Of_Floats_And_Strings) {
@@ -943,7 +943,7 @@ TEST_F(JITOutputTest, Slice_Of_Floats_And_Strings) {
     }
   )";
 
-  assertSwaOutput(program, "2.5 Awa");
+  assertSanitizedOutput(program, "2.5 Awa");
 }
 
 TEST_F(JITOutputTest, Size_Of_Array) {
@@ -957,7 +957,7 @@ TEST_F(JITOutputTest, Size_Of_Array) {
     }
   )";
 
-  assertSwaOutput(program, "5 2 3 2");
+  assertSanitizedOutput(program, "5 2 3 2");
 }
 
 TEST_F(JITOutputTest, Error_Variable_Named_Size) {
@@ -995,7 +995,7 @@ TEST_F(JITOutputTest, Size_In_French) {
     }
   )";
 
-  assertSwaOutput(program, "5");
+  assertSanitizedOutput(program, "5");
 }
 
 TEST_F(JITOutputTest, Size_In_Wolof) {
@@ -1008,7 +1008,7 @@ TEST_F(JITOutputTest, Size_In_Wolof) {
     }
   )";
 
-  assertSwaOutput(program, "5");
+  assertSanitizedOutput(program, "5");
 }
 
 TEST_F(JITOutputTest, Error_Slice_Of_Another_Type) {
@@ -1223,7 +1223,7 @@ TEST_F(JITOutputTest, Every_Kind_Of_List_With_A_Map) {
     }
   )swa";
 
-  assertSwaOutput(program, "999 1.5 97 Awa 999 1");
+  assertSanitizedOutput(program, "999 1.5 97 Awa 999 1");
 }
 
 TEST_F(JITOutputTest, Pointer_Taken_Before_A_List_Is_Stored) {
@@ -1241,7 +1241,7 @@ TEST_F(JITOutputTest, Pointer_Taken_Before_A_List_Is_Stored) {
     }
   )";
 
-  assertSwaOutput(program, "0 1");
+  assertSanitizedOutput(program, "0 1");
 }
 
 TEST_F(JITOutputTest, Error_Address_Of_A_List_Of_Any_Parameter) {
