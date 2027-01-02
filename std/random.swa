@@ -1,0 +1,220 @@
+dialect:english;
+
+dep "c" {
+  func getentropy(number *int64, bytes int64) int;
+  func wmemcpy(to *float, from *int, count int64) *float;
+}
+
+func between(low int, high int) (int, error) {
+  if low > high {
+    return 0, error("the first number must not be bigger than the second one");
+  }
+  let first int64 := int64s::from_int(low);
+  let count int64 := int64s::from_int(high) - first + 1;
+  let number int64, err error := below(count);
+  if err != zero {
+    return 0, err;
+  }
+  return int64s::to_int(first + number);
+}
+
+test "between stays inside the limits" {
+  let i int := 0;
+  let outside int := 0;
+  while i < 1000 {
+    let dice int, err error := between(1, 6);
+    if err != zero || dice < 1 || dice > 6 {
+      outside := outside + 1;
+    }
+    i := i + 1;
+  }
+  assert_equal outside, 0;
+}
+
+test "between gives every number" {
+  let seen [6]int;
+  let i int := 0;
+  while i < 1000 {
+    let dice int, err error := between(0, 5);
+    if err = zero && dice >= 0 && dice < 6 {
+      seen[dice] := 1;
+    }
+    i := i + 1;
+  }
+  assert_equal ints::sum(seen), 6;
+}
+
+test "between two equal numbers" {
+  let number int, err error := between(7, 7);
+  assert_equal err, zero;
+  assert_equal number, 7;
+}
+
+test "between two negative numbers" {
+  let number int, err error := between(-3, -2);
+  assert_equal err, zero;
+  assert_true number = -3 || number = -2;
+}
+
+test "between the smallest and the biggest int" {
+  let first int, err error := between(-2147483648, 2147483647);
+  assert_equal err, zero;
+  let same int := 0;
+  let i int := 0;
+  while i < 10 {
+    let next int, err error := between(-2147483648, 2147483647);
+    if err != zero || next = first {
+      same := same + 1;
+    }
+    i := i + 1;
+  }
+  assert_less_than same, 10;
+}
+
+test "between with the biggest number first" {
+  let number int, err error := between(6, 1);
+  assert_equal string(err), "the first number must not be bigger than the second one";
+  assert_equal number, 0;
+}
+
+func fraction() (float, error) {
+  let number int64, err error := below(8388608);
+  if err != zero {
+    return 0.0, err;
+  }
+  let small int, err error := int64s::to_int(number);
+  if err != zero {
+    return 0.0, err;
+  }
+  let bits int := 1065353216 + small;
+  let result float := 0.0;
+  wmemcpy(&result, &bits, 1);
+  return result - 1.0, zero;
+}
+
+test "fraction stays from 0 up to 1" {
+  let i int := 0;
+  let outside int := 0;
+  while i < 1000 {
+    let number float, err error := fraction();
+    if err != zero || number < 0.0 || number >= 1.0 {
+      outside := outside + 1;
+    }
+    i := i + 1;
+  }
+  assert_equal outside, 0;
+}
+
+test "fraction gives small and big numbers" {
+  let i int := 0;
+  let small int := 0;
+  let big int := 0;
+  while i < 1000 {
+    let number float, err error := fraction();
+    if err = zero && number < 0.1 {
+      small := 1;
+    }
+    if err = zero && number > 0.9 {
+      big := 1;
+    }
+    i := i + 1;
+  }
+  assert_equal small, 1;
+  assert_equal big, 1;
+}
+
+func order(count int) ([]int, error) {
+  let places []int;
+  if count < 0 {
+    return places, error("the count cannot be negative");
+  }
+  let err error := ints::resize(&places, count);
+  if err != zero {
+    return places, err;
+  }
+  let i int := 0;
+  while i < count {
+    let other int, err error := between(0, i);
+    if err != zero {
+      ints::release(&places);
+      return places, err;
+    }
+    places[i] := places[other];
+    places[other] := i;
+    i := i + 1;
+  }
+  return places, zero;
+}
+
+test "order has each place once" {
+  let places []int, err error := order(100);
+  assert_equal err, zero;
+  let seen [100]int;
+  let i int := 0;
+  while i < size(places) {
+    let place int := places[i];
+    if place >= 0 && place < 100 {
+      seen[place] := seen[place] + 1;
+    }
+    i := i + 1;
+  }
+  assert_equal size(places), 100;
+  assert_equal ints::smallest(seen), 1;
+  assert_equal ints::biggest(seen), 1;
+}
+
+test "order changes the places" {
+  let places []int, err error := order(100);
+  assert_equal err, zero;
+  let moved int := 0;
+  let i int := 0;
+  while i < size(places) {
+    if places[i] != i {
+      moved := moved + 1;
+    }
+    i := i + 1;
+  }
+  assert_greater_than moved, 0;
+}
+
+test "order of one place" {
+  let places []int, err error := order(1);
+  assert_equal err, zero;
+  assert_equal size(places), 1;
+  assert_equal places[0], 0;
+}
+
+test "order of nothing" {
+  let places []int, err error := order(0);
+  assert_equal err, zero;
+  assert_equal size(places), 0;
+}
+
+test "order of a negative count" {
+  let places []int, err error := order(-1);
+  assert_equal string(err), "the count cannot be negative";
+  assert_equal size(places), 0;
+}
+
+func below(count int64) (int64, error) {
+  let biggest int64 := 9223372036854775807;
+  let share int64, err error := int64s::divide(biggest, count);
+  if err != zero {
+    return 0, err;
+  }
+  let fair int64 := share * count;
+  let number int64 := fair;
+  while number >= fair {
+    if getentropy(&number, 8) != 0 {
+      return 0, error("the computer cannot give a random number");
+    }
+    if number < 0 {
+      number := number + biggest + 1;
+    }
+  }
+  let times int64, err error := int64s::divide(number, count);
+  if err != zero {
+    return 0, err;
+  }
+  return number - times * count, zero;
+}

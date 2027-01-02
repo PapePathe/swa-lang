@@ -1,0 +1,22 @@
+dialecte:french;
+
+demarrer() entier {
+  variable prenoms [4]chaine := ["Awa", "Moussa", "Fatou", "Ibrahima"];
+  variable ordre []entier, err erreur := random::order(taille(prenoms));
+  si err != zero {
+    afficher(err);
+    retourner 1;
+  }
+
+  variable i entier := 0;
+  tantque i < taille(ordre) {
+    variable de entier, err erreur := random::between(1, 6);
+    si err != zero {
+      afficher(err);
+      retourner 1;
+    }
+    afficher_f("%s lance le dé : %d\n", prenoms[ordre[i]], de);
+    i := i + 1;
+  }
+  retourner 0;
+}
