@@ -22,6 +22,7 @@ enum class ErrorId {
   IncompleteMap,
   UnsupportedMapKey,
   ExpectedExpression,
+  SingleBar,
   UnclosedCall,
   UnclosedIndex,
   UnclosedArrayType,

@@ -19,6 +19,9 @@
 
 Parser::Parser(std::vector<Token> source) {
   for (auto &token : source) {
+    if (token.type == TokenType::BAR) {
+      throw SingleBar(token.span);
+    }
     auto &destination = token.type == TokenType::COMMENT ? comments : tokens;
     destination.push_back(std::move(token));
   }

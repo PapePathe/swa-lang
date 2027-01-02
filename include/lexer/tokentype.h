@@ -62,6 +62,7 @@ enum class TokenType {
   MODULO,
   DOUBLE_STAR,
   AMPERSAND,
+  BAR,
   VARIADIC,
   DIALECT,
   ZERO,

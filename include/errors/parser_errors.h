@@ -63,6 +63,11 @@ public:
       : SwaError(ErrorId::ExpectedExpression, span, {{"token", token}}) {}
 };
 
+class SingleBar : public SwaError {
+public:
+  explicit SingleBar(Span span) : SwaError(ErrorId::SingleBar, span) {}
+};
+
 class UnclosedCall : public SwaError {
 public:
   explicit UnclosedCall(Span span) : SwaError(ErrorId::UnclosedCall, span) {}
