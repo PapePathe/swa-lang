@@ -16,7 +16,7 @@ TEST_F(JITOutputTest, Map_Starts_Empty) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_In_An_Any) {
@@ -30,7 +30,7 @@ TEST_F(JITOutputTest, Map_In_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "{}");
+  assertSanitizedOutput(program, "{}");
 }
 
 TEST_F(JITOutputTest, Map_Read_From_An_Any) {
@@ -45,7 +45,7 @@ TEST_F(JITOutputTest, Map_Read_From_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "0 no error");
+  assertSanitizedOutput(program, "0 no error");
 }
 
 TEST_F(JITOutputTest, Map_Read_From_An_Any_That_Holds_An_Int) {
@@ -59,7 +59,7 @@ TEST_F(JITOutputTest, Map_Read_From_An_Any_That_Holds_An_Int) {
     }
   )";
 
-  assertSwaOutput(program, "0 the value is an int, not a map");
+  assertSanitizedOutput(program, "0 the value is an int, not a map");
 }
 
 TEST_F(JITOutputTest, String_Read_From_An_Any_That_Holds_A_Map) {
@@ -74,7 +74,7 @@ TEST_F(JITOutputTest, String_Read_From_An_Any_That_Holds_A_Map) {
     }
   )";
 
-  assertSwaOutput(program, "the value is a map, not a string");
+  assertSanitizedOutput(program, "the value is a map, not a string");
 }
 
 TEST_F(JITOutputTest, List_Read_From_An_Any_That_Holds_A_Map) {
@@ -89,7 +89,7 @@ TEST_F(JITOutputTest, List_Read_From_An_Any_That_Holds_A_Map) {
     }
   )";
 
-  assertSwaOutput(program, "0 the value is a map, not a list");
+  assertSanitizedOutput(program, "0 the value is a map, not a list");
 }
 
 TEST_F(JITOutputTest, Map_In_A_Struct) {
@@ -103,7 +103,7 @@ TEST_F(JITOutputTest, Map_In_A_Struct) {
     }
   )";
 
-  assertSwaOutput(program, "Dakar 0");
+  assertSanitizedOutput(program, "Dakar 0");
 }
 
 TEST_F(JITOutputTest, Map_As_Parameter) {
@@ -119,7 +119,7 @@ TEST_F(JITOutputTest, Map_As_Parameter) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, Map_Returned) {
@@ -136,7 +136,7 @@ TEST_F(JITOutputTest, Map_Returned) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_Returned_With_An_Error) {
@@ -153,7 +153,7 @@ TEST_F(JITOutputTest, Map_Returned_With_An_Error) {
     }
   )";
 
-  assertSwaOutput(program, "0 no error");
+  assertSanitizedOutput(program, "0 no error");
 }
 
 TEST_F(JITOutputTest, Map_In_An_Array_Of_Any) {
@@ -167,7 +167,7 @@ TEST_F(JITOutputTest, Map_In_An_Array_Of_Any) {
     }
   )";
 
-  assertSwaOutput(program, "[{}, 7]");
+  assertSanitizedOutput(program, "[{}, 7]");
 }
 
 TEST_F(JITOutputTest, Array_Of_Maps) {
@@ -180,7 +180,7 @@ TEST_F(JITOutputTest, Array_Of_Maps) {
     }
   )";
 
-  assertSwaOutput(program, "2 0");
+  assertSanitizedOutput(program, "2 0");
 }
 
 TEST_F(JITOutputTest, Slice_Of_Maps) {
@@ -193,7 +193,7 @@ TEST_F(JITOutputTest, Slice_Of_Maps) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_Assigned) {
@@ -214,7 +214,7 @@ TEST_F(JITOutputTest, Map_Assigned) {
     }
   )";
 
-  assertSwaOutput(program, "00");
+  assertSanitizedOutput(program, "00");
 }
 
 TEST_F(JITOutputTest, Map_Pointer_As_Parameter) {
@@ -231,7 +231,7 @@ TEST_F(JITOutputTest, Map_Pointer_As_Parameter) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Any_With_A_Map_Is_Not_Zero) {
@@ -245,7 +245,7 @@ TEST_F(JITOutputTest, Any_With_A_Map_Is_Not_Zero) {
     }
   )";
 
-  assertSwaOutput(program, "false true");
+  assertSanitizedOutput(program, "false true");
 }
 
 TEST_F(JITOutputTest, Print_Map_With_Keys) {
@@ -263,8 +263,8 @@ TEST_F(JITOutputTest, Print_Map_With_Keys) {
     }
   )";
 
-  assertSwaOutput(program,
-                  "3 {\"name\": \"Awa\", \"age\": 36, \"tall\": true}");
+  assertSanitizedOutput(program,
+                        "3 {\"name\": \"Awa\", \"age\": 36, \"tall\": true}");
 }
 
 TEST_F(JITOutputTest, Print_Map_In_A_Map) {
@@ -287,8 +287,9 @@ TEST_F(JITOutputTest, Print_Map_In_A_Map) {
     }
   )";
 
-  assertSwaOutput(program, "{\"home\": {\"city\": \"Dakar\"}, \"none\": {}, "
-                           "\"row\": [1, zero]} 3 no error no error");
+  assertSanitizedOutput(program,
+                        "{\"home\": {\"city\": \"Dakar\"}, \"none\": {}, "
+                        "\"row\": [1, zero]} 3 no error no error");
 }
 
 TEST_F(JITOutputTest, Map_Of_Int_To_Int) {
@@ -301,7 +302,7 @@ TEST_F(JITOutputTest, Map_Of_Int_To_Int) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Int64_To_Int64) {
@@ -314,7 +315,7 @@ TEST_F(JITOutputTest, Map_Of_Int64_To_Int64) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Error_Map_Of_Int_Instead_Of_Int64) {
@@ -353,7 +354,7 @@ TEST_F(JITOutputTest, Map_Key_Types) {
     }
   )";
 
-  assertSwaOutput(program, "0 0 0 0");
+  assertSanitizedOutput(program, "0 0 0 0");
 }
 
 TEST_F(JITOutputTest, Map_Value_Types) {
@@ -374,7 +375,7 @@ TEST_F(JITOutputTest, Map_Value_Types) {
     }
   )";
 
-  assertSwaOutput(program, "0 0 0 0 0 0 0 0");
+  assertSanitizedOutput(program, "0 0 0 0 0 0 0 0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Lists) {
@@ -388,7 +389,7 @@ TEST_F(JITOutputTest, Map_Of_Lists) {
     }
   )";
 
-  assertSwaOutput(program, "0 0");
+  assertSanitizedOutput(program, "0 0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Maps) {
@@ -401,7 +402,7 @@ TEST_F(JITOutputTest, Map_Of_Maps) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Structs_In_The_Same_Struct) {
@@ -415,7 +416,7 @@ TEST_F(JITOutputTest, Map_Of_Structs_In_The_Same_Struct) {
     }
   )";
 
-  assertSwaOutput(program, "root 0");
+  assertSanitizedOutput(program, "root 0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Int_Values_As_Parameter) {
@@ -431,7 +432,7 @@ TEST_F(JITOutputTest, Map_Of_Int_Values_As_Parameter) {
     }
   )";
 
-  assertSwaOutput(program, "0");
+  assertSanitizedOutput(program, "0");
 }
 
 TEST_F(JITOutputTest, Map_Of_Int_Keys_Returned_With_An_Error) {
@@ -448,7 +449,7 @@ TEST_F(JITOutputTest, Map_Of_Int_Keys_Returned_With_An_Error) {
     }
   )";
 
-  assertSwaOutput(program, "0 no error");
+  assertSanitizedOutput(program, "0 no error");
 }
 
 TEST_F(JITOutputTest, Error_Map_With_Another_Type_Of_Value) {
@@ -858,7 +859,7 @@ TEST_F(JITOutputTest, Map_Of_Int_Values_Grows_After_It_Is_Copied) {
     }
   )";
 
-  assertSwaOutput(program, "2 1");
+  assertSanitizedOutput(program, "2 1");
 }
 
 TEST_F(JITOutputTest, Error_Print_Map_Of_Int_Values) {
@@ -1006,7 +1007,7 @@ TEST_F(JITOutputTest, Map_Grows_After_It_Is_Stored_In_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "{\"name\": \"Awa\"} 2");
+  assertSanitizedOutput(program, "{\"name\": \"Awa\"} 2");
 }
 
 TEST_F(JITOutputTest, Map_Grows_After_It_Is_Copied) {
@@ -1021,7 +1022,7 @@ TEST_F(JITOutputTest, Map_Grows_After_It_Is_Copied) {
     }
   )";
 
-  assertSwaOutput(program, "1 0");
+  assertSanitizedOutput(program, "1 0");
 }
 
 TEST_F(JITOutputTest, French_Map_Grows_After_It_Is_Stored_In_An_Any) {
@@ -1036,7 +1037,7 @@ TEST_F(JITOutputTest, French_Map_Grows_After_It_Is_Stored_In_An_Any) {
     }
   )";
 
-  assertSwaOutput(program, "{} 1");
+  assertSanitizedOutput(program, "{} 1");
 }
 
 TEST_F(JITOutputTest, Map_Copied_In_A_Loop) {
@@ -1056,7 +1057,7 @@ TEST_F(JITOutputTest, Map_Copied_In_A_Loop) {
     }
   )";
 
-  assertSwaOutput(program, "0 1 2");
+  assertSanitizedOutput(program, "0 1 2");
 }
 
 TEST_F(JITOutputTest, French_Map_Copied_In_A_Loop) {
@@ -1076,7 +1077,7 @@ TEST_F(JITOutputTest, French_Map_Copied_In_A_Loop) {
     }
   )";
 
-  assertSwaOutput(program, "{} {\"Awa\": 0} 1");
+  assertSanitizedOutput(program, "{} {\"Awa\": 0} 1");
 }
 
 TEST_F(JITOutputTest, Map_Read_From_Any_Grows) {
@@ -1093,7 +1094,7 @@ TEST_F(JITOutputTest, Map_Read_From_Any_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "{} 1");
+  assertSanitizedOutput(program, "{} 1");
 }
 
 TEST_F(JITOutputTest, French_Map_Read_From_Any_Grows) {
@@ -1110,7 +1111,7 @@ TEST_F(JITOutputTest, French_Map_Read_From_Any_Grows) {
     }
   )";
 
-  assertSwaOutput(program, "{} 1");
+  assertSanitizedOutput(program, "{} 1");
 }
 
 TEST_F(JITOutputTest, Error_Grow_Map_Parameter) {
@@ -1179,7 +1180,7 @@ TEST_F(JITOutputTest, Returned_Map_Parameter_Is_A_Copy) {
     }
   )";
 
-  assertSwaOutput(program, "1 2");
+  assertSanitizedOutput(program, "1 2");
 }
 
 TEST_F(JITOutputTest, Error_Compare_Maps) {
