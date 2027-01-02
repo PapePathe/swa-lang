@@ -922,6 +922,8 @@ std::unique_ptr<Expr> Parser::parseFunction() {
   auto proto = parsePrototype(name, span);
   auto enclosingAddresses = std::move(addressedNames);
   addressedNames.clear();
+  auto enclosingChanges = std::move(changedNames);
+  changedNames.clear();
   auto body = parseBlock();
   span.end = body->span.end;
 
@@ -929,6 +931,8 @@ std::unique_ptr<Expr> Parser::parseFunction() {
       std::make_unique<FuncExpr>(std::move(proto), std::move(body), span);
   function->AddressedNames = std::move(addressedNames);
   addressedNames = std::move(enclosingAddresses);
+  function->ChangedNames = std::move(changedNames);
+  changedNames = std::move(enclosingChanges);
   return function;
 }
 

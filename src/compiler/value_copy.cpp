@@ -32,6 +32,34 @@ void CodeGenVisitor::ownStoredValue(llvm::Value *storage, const Expr *value) {
   }
 }
 
+void CodeGenVisitor::ownReplacements(llvm::Value *parameter, const Type *type) {
+  if (!type->HoldsCollection(driver->Structs)) {
+    return;
+  }
+  auto *lowered = evaluate(const_cast<Type *>(type));
+  auto *replacement = createEntryAlloca(lowered, "replacement");
+  initializeStorage(replacement, lowered, nullptr);
+  registerVariable(replacement, type);
+  replacements[parameter] = replacement;
+}
+
+void CodeGenVisitor::replaceValue(llvm::Value *storage, llvm::Value *value,
+                                  const Type *type) {
+  auto *lowered = evaluate(const_cast<Type *>(type));
+  if (type->HoldsCollection(driver->Structs)) {
+    const auto replacement = replacements.find(storage);
+    auto *owned =
+        replacement == replacements.end() ? storage : replacement->second;
+    auto *old = createExpressionStorage(lowered, "old_value");
+    copyInto(old, owned, lowered);
+    temporaries.push_back({old, type});
+    if (owned != storage) {
+      copyInto(owned, value, lowered);
+    }
+  }
+  copyInto(storage, value, lowered);
+}
+
 static bool holdsPointer(const Type *type, const StructTable &structs,
                          std::set<std::string> &visited) {
   const auto inside = [&](const auto &part) {
@@ -110,6 +138,14 @@ static bool runsNoCode(const Expr *value) {
          dynamic_cast<const StrExpr *>(value);
 }
 
+static bool holdsCollections(const Type *list, const StructTable &structs) {
+  if (const auto *slice = dynamic_cast<const TypeSlice *>(list)) {
+    return slice->T->HoldsCollection(structs);
+  }
+  const auto *array = dynamic_cast<const TypeArray *>(list);
+  return array && array->T->HoldsCollection(structs);
+}
+
 bool CodeGenVisitor::callCanChange(const CallExpr *call,
                                    size_t position) const {
   const auto *variable = rootVariable(call->Args[position].get());
@@ -120,7 +156,13 @@ bool CodeGenVisitor::callCanChange(const CallExpr *call,
   for (size_t i = 0; i < call->Args.size(); ++i) {
     std::set<std::string> visited;
     const auto *other = call->Args[i].get();
-    if (holdsPointer(other->datatype.get(), driver->Structs, visited) ||
+    const auto *otherVariable = rootVariable(other);
+    const bool sharesItems =
+        i != position && variable && otherVariable &&
+        variable->Name == otherVariable->Name &&
+        holdsCollections(other->datatype.get(), driver->Structs);
+    if (sharesItems ||
+        holdsPointer(other->datatype.get(), driver->Structs, visited) ||
         (i > position && !runsNoCode(other))) {
       return true;
     }

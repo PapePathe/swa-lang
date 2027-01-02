@@ -367,6 +367,7 @@ public:
   std::unique_ptr<BlockExpr> Body;
   std::string Module = "";
   std::set<std::string> AddressedNames;
+  std::set<std::string> ChangedNames;
   FuncExpr(std::unique_ptr<ProtoExpr> p, std::unique_ptr<BlockExpr> b, Span s)
       : Proto(std::move(p)), Body(std::move(b)), Expr(s) {}
 
