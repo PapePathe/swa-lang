@@ -243,9 +243,12 @@ llvm::DIType *DebugInfoEmitter::structType(const TypeStruct *swaType) {
 }
 
 llvm::DISubroutineType *DebugInfoEmitter::functionType(const ProtoExpr *proto) {
-  std::vector<llvm::Metadata *> signature = {type(proto->Ret.get())};
-  for (const auto &argType : proto->ArgsTypes) {
-    signature.push_back(type(argType.get()));
+  std::vector<llvm::Metadata *> signature = {nullptr};
+  if (proto) {
+    signature = {type(proto->Ret.get())};
+    for (const auto &argType : proto->ArgsTypes) {
+      signature.push_back(type(argType.get()));
+    }
   }
   return builder.createSubroutineType(builder.getOrCreateTypeArray(signature));
 }

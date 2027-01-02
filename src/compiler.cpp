@@ -200,12 +200,62 @@ int SwaCompiler::Run(const std::string &_source,
   });
 }
 
+namespace {
+
+class TemporaryFile {
+  llvm::SmallString<128> path;
+
+public:
+  explicit TemporaryFile(const std::string &extension) {
+    if (auto ec = llvm::sys::fs::createTemporaryFile("swa", extension, path)) {
+      throw std::runtime_error("cannot create a temporary file: " +
+                               ec.message());
+    }
+  }
+  TemporaryFile(const TemporaryFile &) = delete;
+  TemporaryFile &operator=(const TemporaryFile &) = delete;
+  ~TemporaryFile() { llvm::sys::fs::remove(path); }
+
+  std::string Path() const { return path.str().str(); }
+};
+
+} // namespace
+
+void SwaCompiler::generateExecutable(SwaCompilerDriver &driver,
+                                     const std::string &linker,
+                                     const std::string &outputPath) {
+  auto targetMachine =
+      createHostTargetMachine(EmitDebugInfo ? llvm::CodeGenOptLevel::None
+                                            : llvm::CodeGenOptLevel::Default);
+  if (Sanitize) {
+    addSanitizer(driver.Module.get(), targetMachine.get());
+  }
+  const TemporaryFile object("o");
+  emitObjectFile(driver.Module.get(), targetMachine.get(), object.Path());
+  link(linker, object.Path(), outputPath, driver.DepLibraries, Sanitize);
+}
+
+static int runProgram(const std::string &program) {
+  std::string problem;
+  const int status = llvm::sys::ExecuteAndWait(program, {program}, std::nullopt,
+                                               {}, 0, 0, &problem);
+  if (status < 0) {
+    throw std::runtime_error("the tests stopped: " + problem);
+  }
+  return status;
+}
+
 int SwaCompiler::Test(const std::string &_source,
                       const std::string &sourceName) {
   SourceManager sm(_source, sourceName);
   return reportErrors(sm, [&] {
     auto driver = compile(_source, sourceName, sm, true);
-    return runMain(*driver);
+    if (!Sanitize) {
+      return runMain(*driver);
+    }
+    const TemporaryFile program("test");
+    generateExecutable(*driver, findLinker(), program.Path());
+    return runProgram(program.Path());
   });
 }
 
@@ -215,27 +265,10 @@ int SwaCompiler::Build(const std::string &_source,
   SourceManager sm(_source, sourceName);
   return reportErrors(sm, [&] {
     auto driver = compile(_source, sourceName, sm, false);
-
-    auto targetMachine =
-        createHostTargetMachine(EmitDebugInfo ? llvm::CodeGenOptLevel::None
-                                              : llvm::CodeGenOptLevel::Default);
-    llvm::SmallString<128> objectFile;
-    if (auto ec = llvm::sys::fs::createTemporaryFile("swa", "o", objectFile)) {
-      throw std::runtime_error("cannot create a temporary object file: " +
-                               ec.message());
-    }
-    try {
-      if (Sanitize) {
-        addSanitizer(driver->Module.get(), targetMachine.get());
-      }
-      emitObjectFile(driver->Module.get(), targetMachine.get(),
-                     objectFile.str().str());
-      link(objectFile.str().str(), outputPath, driver->DepLibraries, Sanitize);
-    } catch (...) {
-      llvm::sys::fs::remove(objectFile);
-      throw;
-    }
-    llvm::sys::fs::remove(objectFile);
+    const std::string linker = findLinker();
+    std::cout << "Linking executable: " << outputPath << "..." << std::endl;
+    generateExecutable(*driver, linker, outputPath);
+    std::cout << "Successfully generated " << outputPath << std::endl;
     return 0;
   });
 }
@@ -262,7 +295,8 @@ static void turnOffLeakReports(llvm::Module &module) {
       llvm::Function::ExternalLinkage, "__asan_default_options", module);
   builder.SetInsertPoint(
       llvm::BasicBlock::Create(module.getContext(), "entry", options));
-  builder.CreateRet(builder.CreateGlobalString("detect_leaks=0"));
+  builder.CreateRet(
+      builder.CreateGlobalString("detect_leaks=0:allocator_may_return_null=1"));
 }
 
 void addSanitizer(llvm::Module *module, llvm::TargetMachine *targetMachine) {
@@ -343,9 +377,9 @@ static void linkLibraryFile(std::vector<std::string> &args,
                "-Xlinker", executableFolder + "/" + relativeFolder});
 }
 
-void link(const std::string &objectFile, const std::string &executableName,
+void link(const std::string &linker, const std::string &objectFile,
+          const std::string &executableName,
           const std::set<std::string> &libraries, bool sanitize) {
-  const std::string linker = findLinker();
   std::vector<std::string> args = {linker, objectFile, "-o", executableName};
   for (const auto &library : libraries) {
     if (isLibraryPath(library)) {
@@ -359,7 +393,6 @@ void link(const std::string &objectFile, const std::string &executableName,
     args.push_back("-fsanitize=address");
   }
 
-  std::cout << "Linking executable: " << executableName << "..." << std::endl;
   std::vector<llvm::StringRef> argRefs(args.begin(), args.end());
   int result = llvm::sys::ExecuteAndWait(linker, argRefs);
 
@@ -371,8 +404,6 @@ void link(const std::string &objectFile, const std::string &executableName,
     throw std::runtime_error("Linking failed with exit code " +
                              std::to_string(result) + help);
   }
-
-  std::cout << "Successfully generated " << executableName << std::endl;
 }
 
 void verifyModule(llvm::Module *module) {

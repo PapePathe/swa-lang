@@ -10,7 +10,7 @@ namespace {
 
 const char *USAGE =
     "Usage: swa run <file> [--emit-llvm] [--debug]\n"
-    "       swa test <file> [--emit-llvm] [--debug]\n"
+    "       swa test <file> [--sanitize] [--emit-llvm] [--debug]\n"
     "       swa build <file> [-o <output>] [--release | --sanitize] "
     "[--emit-llvm] [--debug]\n"
     "       swa --version\n";
@@ -73,7 +73,7 @@ int runCli(const std::vector<std::string> &args) {
       swa.Debug = true;
     } else if (command == "build" && args[i] == "--release") {
       release = true;
-    } else if (command == "build" && args[i] == "--sanitize") {
+    } else if (command != "run" && args[i] == "--sanitize") {
       swa.Sanitize = true;
     } else if (command == "build" && args[i] == "-o") {
       if (i + 1 == args.size()) {
@@ -103,6 +103,7 @@ int runCli(const std::vector<std::string> &args) {
       return swa.Run(source, path);
     }
     if (command == "test") {
+      swa.EmitDebugInfo = swa.Sanitize;
       return swa.Test(source, path);
     }
 
