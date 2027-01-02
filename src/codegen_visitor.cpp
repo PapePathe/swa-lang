@@ -871,6 +871,7 @@ void CodeGenVisitor::Visit(BlockExpr *expr) {
       debug->setLocation(driver->Builder, e->span);
     }
     e->Accept(*this);
+    freeTemporaries();
   }
   codegenvisittrace("finish block expr");
 
@@ -1135,6 +1136,7 @@ void CodeGenVisitor::initializeStorage(llvm::Value *storage, llvm::Type *type,
     return;
   }
 
+  markStored(value);
   auto *source = evaluate(value);
   if (type->isAggregateType() && source->getType()->isPointerTy()) {
     copyInto(storage, source, type);
@@ -1396,6 +1398,7 @@ void CodeGenVisitor::Visit(StructLiteralExpr *expr) {
   auto *type = evaluate(expr->datatype.get());
   auto *storage = createExpressionStorage(type, "struct_literal");
   emitStructLiteralInto(expr, storage, type);
+  ownTemporary(storage, expr);
   setLastValue(storage);
 }
 
@@ -1426,6 +1429,7 @@ void CodeGenVisitor::Visit(WhileExpr *expr) {
   driver->Builder.CreateBr(condBlock);
   driver->Builder.SetInsertPoint(condBlock);
   auto *cond = loadIfAddress(evaluate(expr->Cond.get()));
+  freeTemporaries();
   driver->Builder.CreateCondBr(cond, bodyBlock, endBlock);
 
   driver->Builder.SetInsertPoint(bodyBlock);
@@ -1484,6 +1488,7 @@ void CodeGenVisitor::Visit(AssignExpr *expr) {
     return;
   }
 
+  markStored(expr->Value.get());
   auto *value = evaluate(expr->Value.get());
 
   if (type->isAggregateType() && value->getType()->isPointerTy()) {
@@ -1498,6 +1503,7 @@ void CodeGenVisitor::Visit(AssignExpr *expr) {
 
 void CodeGenVisitor::Visit(IfExpr *expr) {
   auto *cond = loadIfAddress(evaluate(expr->Cond.get()));
+  freeTemporaries();
   auto *function = driver->Builder.GetInsertBlock()->getParent();
 
   auto *thenBlock =
@@ -1774,6 +1780,7 @@ void CodeGenVisitor::Visit(ReturnExpr *expr) {
     handOver(expr->Value.get());
     initializeStorage(currentReturnStorage, currentReturnType,
                       expr->Value.get());
+    freeTemporaries();
   }
   emitCleanupUpTo(currentFunctionSymbols);
   handedOver.clear();
@@ -1878,13 +1885,20 @@ void CodeGenVisitor::Visit(UnaryNotExpr *expr) {
 
 void CodeGenVisitor::Visit(CallExpr *expr) {
   if (!passedByAddress(expr->datatype.get())) {
-    setLastValue(emitCall(expr, nullptr));
+    auto *value = emitCall(expr, nullptr);
+    if (expr->datatype->HoldsCollection(driver->Structs)) {
+      auto *storage = createEntryAlloca(value->getType(), "call_result");
+      driver->Builder.CreateStore(value, storage);
+      ownTemporary(storage, expr);
+    }
+    setLastValue(value);
     return;
   }
 
   auto *result =
       createExpressionStorage(evaluate(expr->datatype.get()), "call_result");
   emitCall(expr, result);
+  ownTemporary(result, expr);
   setLastValue(result);
 }
 
@@ -1970,7 +1984,9 @@ llvm::Value *CodeGenVisitor::emitShortCircuit(Expr *leftExpr, Expr *rightExpr,
   }
 
   driver->Builder.SetInsertPoint(rightBlock);
+  const size_t firstTemporary = temporaries.size();
   auto *right = loadIfAddress(evaluate(rightExpr));
+  freeTemporaries(firstTemporary);
   auto *rightEndBlock = driver->Builder.GetInsertBlock();
   driver->Builder.CreateBr(endBlock);
 
@@ -2276,6 +2292,7 @@ void CodeGenVisitor::Visit(Array_Init_Expr *expr) {
   auto *type = llvm::cast<llvm::ArrayType>(evaluate(expr->datatype.get()));
   auto *storage = createExpressionStorage(type, "array_literal");
   emitArrayLiteralInto(expr, storage, type);
+  ownTemporary(storage, expr);
   setLastValue(storage);
 }
 

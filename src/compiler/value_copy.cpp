@@ -19,10 +19,8 @@ static bool readsStoredValue(const Expr *value) {
   if (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
     return readsStoredValue(any->Value.get());
   }
-  if (const auto *any = dynamic_cast<const FromAnyExpr *>(value)) {
-    return readsStoredValue(any->Value.get());
-  }
-  return dynamic_cast<const IdExpr *>(value) ||
+  return dynamic_cast<const FromAnyExpr *>(value) ||
+         dynamic_cast<const IdExpr *>(value) ||
          dynamic_cast<const FieldAccessExpr *>(value) ||
          dynamic_cast<const Array_Access_Expr *>(value);
 }
@@ -40,10 +38,36 @@ llvm::Value *CodeGenVisitor::copyArgument(llvm::Value *value,
       kind != TypeKind::Any) {
     return value;
   }
+  if (!readsStoredValue(argument)) {
+    return value;
+  }
   auto *storage = createEntryAlloca(value->getType(), "argument");
   driver->Builder.CreateStore(value, storage);
-  ownStoredValue(storage, argument);
+  replaceWithCopy(storage, argument->datatype.get());
+  ownTemporary(storage, argument);
   return driver->Builder.CreateLoad(value->getType(), storage);
+}
+
+void CodeGenVisitor::markStored(const Expr *value) {
+  while (const auto *any = dynamic_cast<const ToAnyExpr *>(value)) {
+    value = any->Value.get();
+  }
+  storedValues.insert(value);
+}
+
+void CodeGenVisitor::ownTemporary(llvm::Value *storage, const Expr *value) {
+  const Type *type = value->datatype.get();
+  if (type->HoldsCollection(driver->Structs) && !storedValues.count(value)) {
+    temporaries.push_back({storage, type});
+  }
+}
+
+void CodeGenVisitor::freeTemporaries(size_t first) {
+  while (temporaries.size() > first) {
+    const Temporary temporary = temporaries.back();
+    temporaries.pop_back();
+    freeCollections(temporary.storage, temporary.type);
+  }
 }
 
 static bool runsNoCode(const Expr *value) {

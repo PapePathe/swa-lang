@@ -74,6 +74,15 @@ private:
   void handOver(const Expr *returned);
   void ownStoredValue(llvm::Value *storage, const Expr *value);
   llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);
+  struct Temporary {
+    llvm::Value *storage;
+    const Type *type;
+  };
+  std::vector<Temporary> temporaries;
+  std::set<const Expr *> storedValues;
+  void markStored(const Expr *value);
+  void ownTemporary(llvm::Value *storage, const Expr *value);
+  void freeTemporaries(size_t first = 0);
   enum class CollectionAction { Copy, Free };
   void replaceWithCopy(llvm::Value *storage, const Type *type);
   void freeCollections(llvm::Value *storage, const Type *type);
