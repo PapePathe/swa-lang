@@ -16,6 +16,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -72,6 +73,9 @@ private:
   std::set<const Expr *> handedOver;
   std::set<const llvm::Value *> movedVariables;
   void handOver(const Expr *returned);
+  std::map<const llvm::Value *, llvm::Value *> replacements;
+  void ownReplacements(llvm::Value *parameter, const Type *type);
+  void replaceValue(llvm::Value *storage, llvm::Value *value, const Type *type);
   void ownStoredValue(llvm::Value *storage, const Expr *value);
   bool callCanChange(const CallExpr *call, size_t position) const;
   llvm::Value *copyArgument(llvm::Value *value, const Expr *argument);

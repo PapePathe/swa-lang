@@ -606,10 +606,27 @@ llvm::Value *CodeGenVisitor::mapKey(Array_Access_Expr *access) {
 
 void CodeGenVisitor::storeInMap(Array_Access_Expr *access, llvm::Value *key,
                                 llvm::Value *value) {
+  auto &builder = driver->Builder;
+  const auto *type = indexedMap(access->Array.get());
   auto *map = mapAddress(access->Array.get());
-  driver->Builder.CreateCall(
-      libraryFunction(MAP_LIBRARY, "store"),
-      {map, mapShape(indexedMap(access->Array.get())), key, value});
+  auto *shape = mapShape(type);
+
+  if (type->Value->HoldsCollection(driver->Structs)) {
+    auto *place = builder.CreateCall(libraryFunction(MAP_LIBRARY, "find"),
+                                     {map, shape, key});
+    auto *function = builder.GetInsertBlock()->getParent();
+    auto *found =
+        llvm::BasicBlock::Create(driver->Context, "old_value", function);
+    auto *store =
+        llvm::BasicBlock::Create(driver->Context, "store_value", function);
+    builder.CreateCondBr(builder.CreateIsNull(place), store, found);
+    builder.SetInsertPoint(found);
+    freeCollections(place, type->Value.get());
+    builder.CreateBr(store);
+    builder.SetInsertPoint(store);
+  }
+  builder.CreateCall(libraryFunction(MAP_LIBRARY, "store"),
+                     {map, shape, key, value});
 }
 
 void CodeGenVisitor::readFromMap(Array_Access_Expr *access) {
@@ -1004,23 +1021,23 @@ void CodeGenVisitor::Visit(MultiDeclarationExpr *expr) {
 }
 
 void CodeGenVisitor::Visit(MultiAssignExpr *expr) {
+  auto *type =
+      llvm::cast<llvm::StructType>(evaluate(expr->Value->datatype.get()));
+  auto *values = createTemporary(type, "values");
+  initializeStorage(values, type, expr->Value.get());
+
   std::vector<llvm::Value *> storages;
   for (auto &target : expr->Targets) {
     auto *access = mapAccess(target.get());
     storages.push_back(access ? mapKey(access) : evaluate(target.get()));
   }
 
-  auto *type =
-      llvm::cast<llvm::StructType>(evaluate(expr->Value->datatype.get()));
-  auto *values = createTemporary(type, "values");
-  initializeStorage(values, type, expr->Value.get());
-
   for (unsigned i = 0; i < storages.size(); ++i) {
     auto *value = driver->Builder.CreateStructGEP(type, values, i);
     if (auto *access = mapAccess(expr->Targets[i].get())) {
       storeInMap(access, storages[i], value);
     } else {
-      copyInto(storages[i], value, type->getElementType(i));
+      replaceValue(storages[i], value, expr->Targets[i]->datatype.get());
     }
   }
   releaseTemporary(values, type);
@@ -1470,35 +1487,34 @@ void CodeGenVisitor::Visit(AssignExpr *expr) {
     return;
   }
 
-  auto *storage = evaluate(expr->Target.get());
+  const Type *targetType = expr->Target->datatype.get();
   auto *type = evaluate(expr->Target->datatype.get());
 
   if (arrayOperation(expr->Value.get())) {
-    emitArrayMathsInto(expr->Value.get(), storage,
+    emitArrayMathsInto(expr->Value.get(), evaluate(expr->Target.get()),
                        llvm::cast<llvm::ArrayType>(type));
     return;
   }
 
-  if (passedByAddress(expr->Target->datatype.get()) &&
-      dynamic_cast<CallExpr *>(expr->Value.get())) {
-    auto *result = createTemporary(type, "call_result");
-    initializeStorage(result, type, expr->Value.get());
-    copyInto(storage, result, type);
-    releaseTemporary(result, type);
+  if (targetType->HoldsCollection(driver->Structs) ||
+      (passedByAddress(targetType) &&
+       dynamic_cast<CallExpr *>(expr->Value.get()))) {
+    auto *value = createTemporary(type, "new_value");
+    initializeStorage(value, type, expr->Value.get());
+    replaceValue(evaluate(expr->Target.get()), value, targetType);
+    releaseTemporary(value, type);
     return;
   }
 
-  markStored(expr->Value.get());
   auto *value = evaluate(expr->Value.get());
-
   if (type->isAggregateType() && value->getType()->isPointerTy()) {
-    driver->Builder.CreateMemMove(storage, llvm::MaybeAlign(), value,
-                                  llvm::MaybeAlign(),
+    driver->Builder.CreateMemMove(evaluate(expr->Target.get()),
+                                  llvm::MaybeAlign(), value, llvm::MaybeAlign(),
                                   driver->GetTypeSize(type));
   } else {
-    driver->Builder.CreateStore(loadIfAddress(value), storage);
+    value = loadIfAddress(value);
+    driver->Builder.CreateStore(value, evaluate(expr->Target.get()));
   }
-  ownStoredValue(storage, expr->Value.get());
 }
 
 void CodeGenVisitor::Visit(IfExpr *expr) {
@@ -1651,6 +1667,9 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
     }
     driver->currentSymbols->define(ArgName, storage, type);
     parameters.insert(storage);
+    if (expr->ChangedNames.count(ArgName) && !passedByAddress(argType)) {
+      ownReplacements(storage, argType);
+    }
     if (debug) {
       debug->declareParameter(storage, ArgName, Idx,
                               expr->Proto->ArgsTypes[Idx - 1].get(),
@@ -1690,6 +1709,7 @@ void CodeGenVisitor::Visit(FuncExpr *expr) {
   currentReturnType = nullptr;
   currentFunctionSymbols = nullptr;
   parameters.clear();
+  replacements.clear();
   functionBody = nullptr;
   if (debug) {
     debug->endFunction(driver->Builder);
