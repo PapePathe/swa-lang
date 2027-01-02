@@ -3,6 +3,7 @@ dialect:english;
 dep "c" {
   func memmove(values *[]any, same *[]any, bytes int) *AnyParts;
   func memcpy(values *[]any, same *[]any, bytes int) *AnyBox;
+  func memset(data *any, letter int, bytes int64) *any;
   func realloc(data *any, bytes int64) *any;
   func free(data *any);
 }
@@ -16,6 +17,33 @@ struct AnyBox {
   all []any,
 }
 
+func clear_from(values *[]any, first int) {
+  let box *AnyBox := memcpy(values, values, 0);
+  let i int := first;
+  while i < size(box.all) {
+    box.all[i] := zero;
+    i := i + 1;
+  }
+}
+
+test "clear_from keeps the first values" {
+  let values []any;
+  assert_equal add(&values, 1), zero;
+  assert_equal add(&values, 2), zero;
+  clear_from(&values, 1);
+  let first int, err error := values[0];
+  assert_equal err, zero;
+  assert_equal first, 1;
+  assert_equal values[1], zero;
+}
+
+test "clear_from the end changes nothing" {
+  let values []any;
+  assert_equal add(&values, 1), zero;
+  clear_from(&values, 1);
+  assert_not_equal values[0], zero;
+}
+
 func resize(values *[]any, count int) error {
   if count < 0 {
     return error("the size cannot be negative");
@@ -25,19 +53,19 @@ func resize(values *[]any, count int) error {
     return zero;
   }
 
+  clear_from(values, count);
   let parts *AnyParts := memmove(values, values, 0);
   let data *any := realloc(parts.data, int64s::from_int(count) * 16);
   if data = zero {
     return error("there is no memory left");
   }
-  let i int := parts.count;
+  let old_count int := parts.count;
   parts.data := data;
   parts.count := count;
 
-  let box *AnyBox := memcpy(values, values, 0);
-  while i < count {
-    box.all[i] := zero;
-    i := i + 1;
+  if count > old_count {
+    let box *AnyBox := memcpy(values, values, 0);
+    memset(&box.all[old_count], 0, int64s::from_int(count - old_count) * 16);
   }
   return zero;
 }
@@ -67,6 +95,15 @@ test "resize to a smaller size" {
   assert_equal resize(&values, 1), zero;
   assert_equal size(values), 1;
   release(&values);
+}
+
+test "resize to a smaller then a bigger size gives zero" {
+  let values []any;
+  assert_equal add(&values, 1), zero;
+  assert_equal add(&values, 2), zero;
+  assert_equal resize(&values, 1), zero;
+  assert_equal resize(&values, 2), zero;
+  assert_equal values[1], zero;
 }
 
 test "resize to zero" {
@@ -168,6 +205,7 @@ func remove_last(values *[]any) (any, error) {
   }
   let box *AnyBox := memcpy(values, values, 0);
   let last any := box.all[parts.count - 1];
+  box.all[parts.count - 1] := zero;
   parts.count := parts.count - 1;
   return last, zero;
 }
@@ -182,6 +220,20 @@ test "remove_last returns the last value" {
   assert_equal not_a_text, zero;
   assert_equal name, "Awa";
   release(&values);
+}
+
+test "remove_last returns a list" {
+  let row []any;
+  assert_equal add(&row, 7), zero;
+  let table []any;
+  assert_equal add(&table, row), zero;
+  let last any, err error := remove_last(&table);
+  assert_equal err, zero;
+  let found []any, not_a_list error := last;
+  assert_equal not_a_list, zero;
+  let number int, not_an_int error := found[0];
+  assert_equal not_an_int, zero;
+  assert_equal number, 7;
 }
 
 test "remove_last makes the list shorter" {
@@ -243,6 +295,7 @@ test "copy of an empty list" {
 }
 
 func release(values *[]any) {
+  clear_from(values, 0);
   let parts *AnyParts := memmove(values, values, 0);
   free(parts.data);
   parts.data := zero;
@@ -254,6 +307,16 @@ test "release empties the list" {
   assert_equal add(&values, 1), zero;
   release(&values);
   assert_equal size(values), 0;
+}
+
+test "release a list of lists" {
+  let row []any;
+  assert_equal add(&row, 7), zero;
+  let table []any;
+  assert_equal add(&table, row), zero;
+  release(&table);
+  assert_equal size(table), 0;
+  assert_equal size(row), 1;
 }
 
 test "release twice" {
