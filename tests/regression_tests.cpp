@@ -1,3 +1,5 @@
+#include "support/temporary_directory.h"
+
 #include <compiler/compiler.h>
 
 #include <gtest/gtest.h>
@@ -90,21 +92,21 @@ std::string passedTest(const std::string &name) {
   std::_Exit(EXIT_SUCCESS);
 }
 
-[[noreturn]] void checkBuiltProgramOutput(const std::filesystem::path &dir,
-                                          const std::string &program,
+[[noreturn]] void checkBuiltProgramOutput(const std::string &program,
                                           const std::string &expected) {
-  std::filesystem::create_directories(dir);
+  const auto dir = createTemporaryDirectory("swa_regression_build");
   std::filesystem::current_path(dir);
 
   SwaCompiler swa;
   swa.Build(program);
 
-  if (std::system("./output > stdout.txt") != 0) {
-    exitWithResult(false, expected, "<built program failed to run>");
-  }
+  const bool failed = std::system("./output > stdout.txt") != 0;
+  const std::string actual =
+      failed ? "<built program failed to run>" : readFile(dir / "stdout.txt");
 
-  const std::string actual = readFile(dir / "stdout.txt");
-  exitWithResult(actual == expected, expected, actual);
+  std::filesystem::current_path(dir.parent_path());
+  std::filesystem::remove_all(dir);
+  exitWithResult(!failed && actual == expected, expected, actual);
 }
 
 } // namespace
@@ -137,14 +139,8 @@ protected:
 
   void expectBuiltProgramOutput(const std::string &program,
                                 const std::string &expected) {
-    const auto dir =
-        std::filesystem::temp_directory_path() / "swa_regression_build";
-    std::filesystem::remove_all(dir);
-
-    EXPECT_EXIT(checkBuiltProgramOutput(dir, program, expected),
+    EXPECT_EXIT(checkBuiltProgramOutput(program, expected),
                 ::testing::ExitedWithCode(EXIT_SUCCESS), "");
-
-    std::filesystem::remove_all(dir);
   }
 };
 

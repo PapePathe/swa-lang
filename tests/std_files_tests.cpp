@@ -1,5 +1,6 @@
 #include "support/cli_test.h"
 #include "support/jit_output_test.h"
+#include "support/temporary_directory.h"
 
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -16,9 +17,7 @@ protected:
   std::filesystem::path previousDir;
 
   void SetUp() override {
-    dir = std::filesystem::temp_directory_path() / "swa_files_test";
-    std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
+    dir = createTemporaryDirectory("swa_files_test");
     previousDir = std::filesystem::current_path();
     std::filesystem::current_path(dir);
   }
